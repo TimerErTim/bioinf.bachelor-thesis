@@ -40,6 +40,7 @@
 // ------------------------------------------------------------
 #let pal = gh.gh-light
 #let acc = gh.gh-accents
+#let eval-data = json("data/midterm_eval.json")
 
 #let card(
   heading,
@@ -438,15 +439,20 @@
 )
 
 // ------------------------------------------------------------
-// 05 — Live Simulation Output: CA Gas Exchange & Thermal Niches (~0:55)
+// 05 — Live Simulation Output: Multi-Gas Mixture & Competitive Biogeography (~0:55)
 // ------------------------------------------------------------
 #scene(
   tag => {
     show: gh.content-slide.with(
-      title: "Principle in action: CA gas diffusion & emergent thermal niches",
+      title: "Principle in action: multi-gas diffusion & competitive biogeography",
     )
 
-    let render-plume(label, max-lbl, rows) = {
+    let render-multigas-plume(snap) = {
+      let co2-grid = snap.co2
+      let ch4-grid = snap.ch4
+      let h = co2-grid.len()
+      let max-co2 = calc.round(snap.max_co2, digits: 1)
+      let max-ch4 = calc.round(snap.max_ch4, digits: 1)
       block(
         width: 100%,
         fill: pal.bg-canvas,
@@ -461,35 +467,40 @@
             size: 11pt,
             weight: 700,
             fill: acc.blue.light,
-            label,
+            [Tick #snap.tick],
           ),
           text(
             font: ("JetBrains Mono", "DejaVu Sans Mono"),
-            size: 10.5pt,
+            size: 10pt,
             fill: pal.fg-muted,
-            max-lbl,
+            [CO₂ #max-co2 · CH₄ #max-ch4],
           ),
         )
         #v(4pt)
         #align(center)[
-          #cetz.canvas(length: 0.25cm, {
+          #cetz.canvas(length: 0.22cm, {
             import cetz.draw: *
-            for (y, row) in rows.enumerate() {
-              for (x, val) in row.enumerate() {
-                let norm = calc.min(1.0, calc.sqrt(val / 25.0))
-                let fill-col = if val <= 0.005 {
+            for y in range(h) {
+              let co2-row = co2-grid.at(y)
+              let ch4-row = ch4-grid.at(y)
+              for x in range(co2-row.len()) {
+                let b = calc.min(1.0, calc.sqrt(co2-row.at(x) / 22.0))
+                let o = calc.min(1.0, calc.sqrt(ch4-row.at(x) / 22.0))
+                let fill-col = if b + o <= 0.025 {
                   rgb("#f6f8fa")
                 } else {
+                  let base-w = calc.max(0.0, 1.0 - calc.min(1.0, b + o))
                   color.mix(
-                    (acc.blue.light, norm * 100%),
-                    (rgb("#ddf4ff"), (1.0 - norm) * 100%),
+                    (acc.blue.light, b * 100%),
+                    (acc.orange.light, o * 100%),
+                    (rgb("#f6f8fa"), base-w * 100%),
                   )
                 }
                 rect(
-                  (x, 15 - y),
-                  (x + 1, 16 - y),
+                  (x, h - 1 - y),
+                  (x + 1, h - y),
                   fill: fill-col,
-                  stroke: 0.2pt + rgb("#eaeef2"),
+                  stroke: 0.18pt + rgb("#eaeef2"),
                 )
               }
             }
@@ -498,1188 +509,11 @@
       ]
     }
 
-    let plume-t0 = (
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        100.00,
-        100.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        100.00,
-        100.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-    )
-    let plume-t4 = (
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.01,
-        0.06,
-        0.21,
-        0.43,
-        0.60,
-        0.60,
-        0.43,
-        0.21,
-        0.06,
-        0.01,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.06,
-        0.37,
-        1.07,
-        2.04,
-        2.77,
-        2.77,
-        2.04,
-        1.07,
-        0.37,
-        0.06,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.21,
-        1.07,
-        3.00,
-        5.60,
-        7.54,
-        7.54,
-        5.60,
-        3.00,
-        1.07,
-        0.21,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.43,
-        2.04,
-        5.60,
-        10.25,
-        13.71,
-        13.71,
-        10.25,
-        5.60,
-        2.04,
-        0.43,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.60,
-        2.77,
-        7.54,
-        13.71,
-        18.32,
-        18.32,
-        13.71,
-        7.54,
-        2.77,
-        0.60,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.60,
-        2.77,
-        7.54,
-        13.71,
-        18.32,
-        18.32,
-        13.71,
-        7.54,
-        2.77,
-        0.60,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.43,
-        2.04,
-        5.60,
-        10.25,
-        13.71,
-        13.71,
-        10.25,
-        5.60,
-        2.04,
-        0.43,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.21,
-        1.07,
-        3.00,
-        5.60,
-        7.54,
-        7.54,
-        5.60,
-        3.00,
-        1.07,
-        0.21,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.06,
-        0.37,
-        1.07,
-        2.04,
-        2.77,
-        2.77,
-        2.04,
-        1.07,
-        0.37,
-        0.06,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.01,
-        0.06,
-        0.21,
-        0.43,
-        0.60,
-        0.60,
-        0.43,
-        0.21,
-        0.06,
-        0.01,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-      (
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-        0.00,
-      ),
-    )
-    let plume-t15 = (
-      (
-        0.05,
-        0.08,
-        0.14,
-        0.23,
-        0.33,
-        0.44,
-        0.53,
-        0.58,
-        0.58,
-        0.53,
-        0.44,
-        0.33,
-        0.23,
-        0.14,
-        0.08,
-        0.05,
-      ),
-      (
-        0.08,
-        0.13,
-        0.21,
-        0.34,
-        0.50,
-        0.66,
-        0.80,
-        0.88,
-        0.88,
-        0.80,
-        0.66,
-        0.50,
-        0.34,
-        0.21,
-        0.13,
-        0.08,
-      ),
-      (
-        0.14,
-        0.21,
-        0.36,
-        0.57,
-        0.83,
-        1.11,
-        1.33,
-        1.46,
-        1.46,
-        1.33,
-        1.11,
-        0.83,
-        0.57,
-        0.36,
-        0.21,
-        0.14,
-      ),
-      (
-        0.23,
-        0.34,
-        0.57,
-        0.91,
-        1.33,
-        1.75,
-        2.11,
-        2.32,
-        2.32,
-        2.11,
-        1.75,
-        1.33,
-        0.91,
-        0.57,
-        0.34,
-        0.23,
-      ),
-      (
-        0.33,
-        0.50,
-        0.83,
-        1.33,
-        1.93,
-        2.55,
-        3.06,
-        3.36,
-        3.36,
-        3.06,
-        2.55,
-        1.93,
-        1.33,
-        0.83,
-        0.50,
-        0.33,
-      ),
-      (
-        0.44,
-        0.66,
-        1.11,
-        1.75,
-        2.55,
-        3.36,
-        4.04,
-        4.43,
-        4.43,
-        4.04,
-        3.36,
-        2.55,
-        1.75,
-        1.11,
-        0.66,
-        0.44,
-      ),
-      (
-        0.53,
-        0.80,
-        1.33,
-        2.11,
-        3.06,
-        4.04,
-        4.86,
-        5.32,
-        5.32,
-        4.86,
-        4.04,
-        3.06,
-        2.11,
-        1.33,
-        0.80,
-        0.53,
-      ),
-      (
-        0.58,
-        0.88,
-        1.46,
-        2.32,
-        3.36,
-        4.43,
-        5.32,
-        5.83,
-        5.83,
-        5.32,
-        4.43,
-        3.36,
-        2.32,
-        1.46,
-        0.88,
-        0.58,
-      ),
-      (
-        0.58,
-        0.88,
-        1.46,
-        2.32,
-        3.36,
-        4.43,
-        5.32,
-        5.83,
-        5.83,
-        5.32,
-        4.43,
-        3.36,
-        2.32,
-        1.46,
-        0.88,
-        0.58,
-      ),
-      (
-        0.53,
-        0.80,
-        1.33,
-        2.11,
-        3.06,
-        4.04,
-        4.86,
-        5.32,
-        5.32,
-        4.86,
-        4.04,
-        3.06,
-        2.11,
-        1.33,
-        0.80,
-        0.53,
-      ),
-      (
-        0.44,
-        0.66,
-        1.11,
-        1.75,
-        2.55,
-        3.36,
-        4.04,
-        4.43,
-        4.43,
-        4.04,
-        3.36,
-        2.55,
-        1.75,
-        1.11,
-        0.66,
-        0.44,
-      ),
-      (
-        0.33,
-        0.50,
-        0.83,
-        1.33,
-        1.93,
-        2.55,
-        3.06,
-        3.36,
-        3.36,
-        3.06,
-        2.55,
-        1.93,
-        1.33,
-        0.83,
-        0.50,
-        0.33,
-      ),
-      (
-        0.23,
-        0.34,
-        0.57,
-        0.91,
-        1.33,
-        1.75,
-        2.11,
-        2.32,
-        2.32,
-        2.11,
-        1.75,
-        1.33,
-        0.91,
-        0.57,
-        0.34,
-        0.23,
-      ),
-      (
-        0.14,
-        0.21,
-        0.36,
-        0.57,
-        0.83,
-        1.11,
-        1.33,
-        1.46,
-        1.46,
-        1.33,
-        1.11,
-        0.83,
-        0.57,
-        0.36,
-        0.21,
-        0.14,
-      ),
-      (
-        0.08,
-        0.13,
-        0.21,
-        0.34,
-        0.50,
-        0.66,
-        0.80,
-        0.88,
-        0.88,
-        0.80,
-        0.66,
-        0.50,
-        0.34,
-        0.21,
-        0.13,
-        0.08,
-      ),
-      (
-        0.05,
-        0.08,
-        0.14,
-        0.23,
-        0.33,
-        0.44,
-        0.53,
-        0.58,
-        0.58,
-        0.53,
-        0.44,
-        0.33,
-        0.23,
-        0.14,
-        0.08,
-        0.05,
-      ),
-    )
-    let plume-t40 = (
-      (
-        0.92,
-        0.96,
-        1.04,
-        1.14,
-        1.26,
-        1.36,
-        1.44,
-        1.48,
-        1.48,
-        1.44,
-        1.36,
-        1.26,
-        1.14,
-        1.04,
-        0.96,
-        0.92,
-      ),
-      (
-        0.96,
-        1.01,
-        1.09,
-        1.20,
-        1.31,
-        1.42,
-        1.50,
-        1.55,
-        1.55,
-        1.50,
-        1.42,
-        1.31,
-        1.20,
-        1.09,
-        1.01,
-        0.96,
-      ),
-      (
-        1.04,
-        1.09,
-        1.18,
-        1.29,
-        1.42,
-        1.54,
-        1.62,
-        1.67,
-        1.67,
-        1.62,
-        1.54,
-        1.42,
-        1.29,
-        1.18,
-        1.09,
-        1.04,
-      ),
-      (
-        1.14,
-        1.20,
-        1.29,
-        1.42,
-        1.56,
-        1.69,
-        1.78,
-        1.84,
-        1.84,
-        1.78,
-        1.69,
-        1.56,
-        1.42,
-        1.29,
-        1.20,
-        1.14,
-      ),
-      (
-        1.26,
-        1.31,
-        1.42,
-        1.56,
-        1.71,
-        1.85,
-        1.96,
-        2.01,
-        2.01,
-        1.96,
-        1.85,
-        1.71,
-        1.56,
-        1.42,
-        1.31,
-        1.26,
-      ),
-      (
-        1.36,
-        1.42,
-        1.54,
-        1.69,
-        1.85,
-        2.00,
-        2.12,
-        2.18,
-        2.18,
-        2.12,
-        2.00,
-        1.85,
-        1.69,
-        1.54,
-        1.42,
-        1.36,
-      ),
-      (
-        1.44,
-        1.50,
-        1.62,
-        1.78,
-        1.96,
-        2.12,
-        2.24,
-        2.31,
-        2.31,
-        2.24,
-        2.12,
-        1.96,
-        1.78,
-        1.62,
-        1.50,
-        1.44,
-      ),
-      (
-        1.48,
-        1.55,
-        1.67,
-        1.84,
-        2.01,
-        2.18,
-        2.31,
-        2.37,
-        2.37,
-        2.31,
-        2.18,
-        2.01,
-        1.84,
-        1.67,
-        1.55,
-        1.48,
-      ),
-      (
-        1.48,
-        1.55,
-        1.67,
-        1.84,
-        2.01,
-        2.18,
-        2.31,
-        2.37,
-        2.37,
-        2.31,
-        2.18,
-        2.01,
-        1.84,
-        1.67,
-        1.55,
-        1.48,
-      ),
-      (
-        1.44,
-        1.50,
-        1.62,
-        1.78,
-        1.96,
-        2.12,
-        2.24,
-        2.31,
-        2.31,
-        2.24,
-        2.12,
-        1.96,
-        1.78,
-        1.62,
-        1.50,
-        1.44,
-      ),
-      (
-        1.36,
-        1.42,
-        1.54,
-        1.69,
-        1.85,
-        2.00,
-        2.12,
-        2.18,
-        2.18,
-        2.12,
-        2.00,
-        1.85,
-        1.69,
-        1.54,
-        1.42,
-        1.36,
-      ),
-      (
-        1.26,
-        1.31,
-        1.42,
-        1.56,
-        1.71,
-        1.85,
-        1.96,
-        2.01,
-        2.01,
-        1.96,
-        1.85,
-        1.71,
-        1.56,
-        1.42,
-        1.31,
-        1.26,
-      ),
-      (
-        1.14,
-        1.20,
-        1.29,
-        1.42,
-        1.56,
-        1.69,
-        1.78,
-        1.84,
-        1.84,
-        1.78,
-        1.69,
-        1.56,
-        1.42,
-        1.29,
-        1.20,
-        1.14,
-      ),
-      (
-        1.04,
-        1.09,
-        1.18,
-        1.29,
-        1.42,
-        1.54,
-        1.62,
-        1.67,
-        1.67,
-        1.62,
-        1.54,
-        1.42,
-        1.29,
-        1.18,
-        1.09,
-        1.04,
-      ),
-      (
-        0.96,
-        1.01,
-        1.09,
-        1.20,
-        1.31,
-        1.42,
-        1.50,
-        1.55,
-        1.55,
-        1.50,
-        1.42,
-        1.31,
-        1.20,
-        1.09,
-        1.01,
-        0.96,
-      ),
-      (
-        0.92,
-        0.96,
-        1.04,
-        1.14,
-        1.26,
-        1.36,
-        1.44,
-        1.48,
-        1.48,
-        1.44,
-        1.36,
-        1.26,
-        1.14,
-        1.04,
-        0.96,
-        0.92,
-      ),
-    )
-
-    let niche-rows = (
-      ".........CCCCCCCCCCCCCCC........",
-      ".........CCCCCCCCCCCCCCC........",
-      "..........CCCCCCCCCCCCC.........",
-      "...........CCCCCCCCCCC..........",
-      "............WWWWWWWWW...........",
-      "..........WWWWWWWWWWWWW.........",
-      "..........WWWWWWWWWWWWW.........",
-      ".........WWWWWWWWWWWWWWW........",
-      ".........WWWWWWWWWWWWWWW........",
-      ".........WWWWWWWWWWWWWWW........",
-      "..........WWWWWWWWWWWWW.........",
-      "...........WWWWWWWWWWW..........",
-      ".............WWWWWWW............",
-      "................................",
-      "................................",
-      "................................",
-    )
+    let goe-meta = eval-data.goe_meta
+    let goe-rows = eval-data.goe_map
 
     grid(
-      columns: (1.02fr, 0.98fr),
+      columns: (1.04fr, 0.96fr),
       gutter: 20pt,
       block(
         width: 100%,
@@ -1690,21 +524,21 @@
       )[
         #text(
           font: ("JetBrains Mono", "DejaVu Sans Mono"),
-          size: 12.5pt,
+          size: 12pt,
           weight: 700,
           fill: acc.blue.light,
-          "CA GAS DIFFUSION (16×16 O₂ PLUME · Σ = 400.00 EXACT)",
+          "MULTI-GAS MIXTURE (20×14 · Σ CO₂ = Σ CH₄ = 400.00)",
         )
         #v(6pt)
         #grid(
           columns: (1fr, 1fr),
           gutter: 8pt,
-          render-plume("Tick 0", "max 100.0", plume-t0),
-          render-plume("Tick 4", "max 18.3", plume-t4),
-
-          render-plume("Tick 15", "max 5.8", plume-t15),
-          render-plume("Tick 40", "max 2.4", plume-t40),
+          ..eval-data.multigas_plumes.map(render-multigas-plume),
         )
+        #v(6pt)
+        #text(size: 13pt, fill: pal.fg-muted)[
+          - #text(weight: 700, fill: acc.blue.light)[CO₂] ($0.85 times$ diffusivity) vs. #text(weight: 700, fill: acc.orange.light)[CH₄] ($1.25 times$ diffusivity): lighter CH₄ spreads faster and mixes across center.
+        ]
       ],
       tag("nichemap")[
         #block(
@@ -1716,21 +550,23 @@
         )[
           #text(
             font: ("JetBrains Mono", "DejaVu Sans Mono"),
-            size: 12.5pt,
+            size: 12pt,
             weight: 700,
-            fill: acc.orange.light,
-            "EMERGENT NICHES (32×16 PLANET · TICK 80)",
+            fill: acc.green.light,
+            [COMPETITIVE BIOGEOGRAPHY (32×16 · TICK #goe-meta.final_tick)],
           )
           #v(6pt)
           #align(center)[
-            #cetz.canvas(length: 0.36cm, {
+            #cetz.canvas(length: 0.35cm, {
               import cetz.draw: *
-              for (y, row) in niche-rows.enumerate() {
+              for (y, row) in goe-rows.enumerate() {
                 for (x, ch) in row.clusters().enumerate() {
-                  let fill-col = if ch == "W" {
-                    acc.orange.light
-                  } else if ch == "C" {
+                  let fill-col = if ch == "C" {
+                    acc.green.light
+                  } else if ch == "A" {
                     acc.blue.light
+                  } else if ch == "M" {
+                    acc.orange.light
                   } else {
                     rgb("#eaeef2")
                   }
@@ -1746,27 +582,27 @@
                 font: ("JetBrains Mono", "DejaVu Sans Mono"),
                 size: 10pt,
                 fill: acc.blue.light,
-                "260 K",
+                "265 K",
               ))
               content((-0.4, 8.0), anchor: "east", text(
                 font: ("JetBrains Mono", "DejaVu Sans Mono"),
                 size: 10pt,
                 fill: acc.orange.light,
-                "305 K",
+                "302 K",
               ))
               content((-0.4, 0.5), anchor: "east", text(
                 font: ("JetBrains Mono", "DejaVu Sans Mono"),
                 size: 10pt,
                 fill: acc.blue.light,
-                "260 K",
+                "265 K",
               ))
             })
           ]
           #v(8pt)
-          #text(size: 14.5pt, fill: pal.fg-muted)[
-            - #text(weight: 700, fill: acc.blue.light)[Cold specialist] ($T^* = 264 "K"$): 70 polar cells.
-            - #text(weight: 700, fill: acc.orange.light)[Warm specialist] ($T^* = 302 "K"$): 124 equatorial cells.
-            - *No hand-coded boundaries:* regional segregation emerges from local thermal fitness + migration.
+          #text(size: 13.5pt, fill: pal.fg-muted)[
+            - #text(weight: 700, fill: acc.green.light)[Cyanobacteria] (#goe-meta.cyanobacteria_cells cells): tropics; emits O₂, builds UV-shielding O₃.
+            - #text(weight: 700, fill: acc.blue.light)[Aerobe generalist] (#goe-meta.aerobe_cells cells): temperate belts; gated by O₂ threshold.
+            - #text(weight: 700, fill: acc.orange.light)[Methanogen] (#goe-meta.methanogen_cells cells): O₂-poisoned anaerobe pushed to polar refugia.
           ]
         ]
       ],
@@ -1837,13 +673,21 @@
 )
 
 // ------------------------------------------------------------
-// 06 — Current Results: Verified Kernel & Measured Graphs (~1:35)
+// 06 — Current Results: Verified Kernel & Coupled Dynamics (~1:35)
 // ------------------------------------------------------------
 #scene(
   tag => {
     show: gh.content-slide.with(
-      title: "Current results: verified framework & measured baselines",
+      title: "Current results: verified framework & coupled dynamics",
     )
+
+    let scaling = eval-data.scaling_1m
+    let t1-ms = calc.round(scaling.at(0).ms)
+    let t12 = scaling.at(4)
+    let t12-ms = calc.round(t12.ms)
+    let goe-series = eval-data.goe_series
+    let max-tick = eval-data.goe_meta.final_tick
+    let last-row = goe-series.last()
 
     stack(
       spacing: 14pt,
@@ -1890,12 +734,12 @@
               size: 30pt,
               weight: 700,
               fill: acc.blue.light,
-              "75 ms",
+              [#t12-ms ms],
             ),
             text(
-              size: 14.5pt,
+              size: 14pt,
               fill: pal.fg-muted,
-            )[*1M-cell tick (12T)*\ 3.8× faster than 1-thread (286 ms)],
+            )[*1M-cell tick (#t12.threads)*\ #t12.speedup vs. 1-thread (#t1-ms ms)],
           )
         ],
         block(
@@ -1926,7 +770,7 @@
       grid(
         columns: (1fr, 1fr),
         gutter: 18pt,
-        // Graph 1: Measured 1M-cell thread scaling
+        // Graph 1: Measured 1M-cell thread scaling from JSON
         block(
           width: 100%,
           fill: pal.bg-canvas-subtle,
@@ -1936,7 +780,7 @@
         )[
           #text(
             font: ("JetBrains Mono", "DejaVu Sans Mono"),
-            size: 13pt,
+            size: 12.5pt,
             weight: 700,
             fill: acc.blue.light,
             "1M-CELL TICK LATENCY VS. THREADS (i5-1335U)",
@@ -1971,19 +815,13 @@
               line((x0, y0), (x0 + w, y0), stroke: 1pt + pal.fg-default)
               line((x0, y0), (x0, y0 + h), stroke: 1pt + pal.fg-default)
 
-              // Bars: (label, ms, speedup)
-              let bars = (
-                ("1T", 285.5, "1.0×"),
-                ("2T", 156.5, "1.8×"),
-                ("4T", 108.9, "2.6×"),
-                ("8T", 94.0, "3.0×"),
-                ("12T", 75.3, "3.8×"),
-              )
-              for (i, (lbl, ms, spd)) in bars.enumerate() {
+              for (i, item) in scaling.enumerate() {
                 let bx = x0 + 0.8 + i * 2.5
                 let bw = 1.4
-                let bh = (ms / 300.0) * h
-                let col = if i == 4 { acc.green.light } else { acc.blue.light }
+                let bh = (item.ms / 300.0) * h
+                let col = if i == scaling.len() - 1 { acc.green.light } else {
+                  acc.blue.light
+                }
                 rect(
                   (bx, y0),
                   (bx + bw, y0 + bh),
@@ -1996,26 +834,26 @@
                   size: 11.5pt,
                   weight: 700,
                   fill: col,
-                  [#calc.round(ms) ms],
+                  [#calc.round(item.ms) ms],
                 ))
                 content((bx + bw / 2, y0 - 0.28), text(
                   font: ("JetBrains Mono", "DejaVu Sans Mono"),
                   size: 11.5pt,
                   weight: 700,
                   fill: pal.fg-default,
-                  lbl,
+                  item.threads,
                 ))
                 content((bx + bw / 2, y0 - 0.65), text(
                   font: ("JetBrains Mono", "DejaVu Sans Mono"),
                   size: 10.5pt,
                   fill: pal.fg-muted,
-                  [(#spd)],
+                  [(#item.speedup)],
                 ))
               }
             })
           ]
         ],
-        // Graph 2: Measured 80-tick planetary niche growth (FormulaBehavior + Migration)
+        // Graph 2: Coupled 3-species GOE competition & O3/UV feedback from JSON
         tag("popgraph")[
           #block(
             width: 100%,
@@ -2026,10 +864,10 @@
           )[
             #text(
               font: ("JetBrains Mono", "DejaVu Sans Mono"),
-              size: 13pt,
+              size: 12.5pt,
               weight: 700,
               fill: acc.green.light,
-              "THERMAL NICHE GROWTH (32×16 PLANET · FORMULA + MIGRATION)",
+              "GOE COMPETITION & UV/O₃ FEEDBACK (32×16 PLANET)",
             )
             #v(6pt)
             #align(center)[
@@ -2037,13 +875,15 @@
                 import cetz.draw: *
 
                 let x0 = 1.3
-                let y0 = 0.9
-                let w = 12.8
-                let h = 4.1
+                let y0 = 0.85
+                let w = 11.8
+                let h = 3.35
+                let max-pop = 40000.0
+                let max-uv = 25.0
 
-                // Horizontal grid (0..5000)
-                for (k, lbl) in ((0, "0"), (2500, "2.5k"), (5000, "5.0k")) {
-                  let yy = y0 + (k / 5000.0) * h
+                // Horizontal grid (0..40k)
+                for (k, lbl) in ((0, "0"), (20000, "20k"), (40000, "40k")) {
+                  let yy = y0 + (k / max-pop) * h
                   line((x0, yy), (x0 + w, yy), stroke: 0.5pt + pal.border-muted)
                   content((x0 - 0.2, yy), anchor: "east", text(
                     font: ("JetBrains Mono", "DejaVu Sans Mono"),
@@ -2052,18 +892,38 @@
                     lbl,
                   ))
                 }
-                content((x0 - 0.2, y0 + h + 0.38), anchor: "east", text(
+                content((x0 - 0.2, y0 + h + 0.35), anchor: "east", text(
                   size: 11pt,
                   fill: pal.fg-subtle,
                 )[Pop])
 
+                // Right Y-axis for UV (0..25 W/m^2)
+                for (uv, lbl) in ((0, "0"), (12.5, "12.5"), (25, "25")) {
+                  let yy = y0 + (uv / max-uv) * h
+                  content((x0 + w + 0.2, yy), anchor: "west", text(
+                    font: ("JetBrains Mono", "DejaVu Sans Mono"),
+                    size: 10.5pt,
+                    fill: acc.purple.light,
+                    lbl,
+                  ))
+                }
+                content((x0 + w + 0.2, y0 + h + 0.35), anchor: "west", text(
+                  size: 10.5pt,
+                  fill: acc.purple.light,
+                )[UV])
+
                 // Axes
                 line((x0, y0), (x0 + w, y0), stroke: 1pt + pal.fg-default)
                 line((x0, y0), (x0, y0 + h), stroke: 1pt + pal.fg-default)
+                line(
+                  (x0 + w, y0),
+                  (x0 + w, y0 + h),
+                  stroke: 0.8pt + acc.purple.light,
+                )
 
                 // X ticks
-                for tk in (0, 20, 40, 60, 80) {
-                  let xx = x0 + (tk / 80.0) * w
+                for tk in (0, 45, 90, 135, 180) {
+                  let xx = x0 + (tk / max-tick) * w
                   content((xx, y0 - 0.28), text(
                     font: ("JetBrains Mono", "DejaVu Sans Mono"),
                     size: 11pt,
@@ -2071,83 +931,71 @@
                     [#tk],
                   ))
                 }
-                content((x0 + w / 2, y0 - 0.65), text(
-                  size: 11pt,
+                content((x0 + w / 2, y0 - 0.62), text(
+                  size: 10.5pt,
                   fill: pal.fg-subtle,
                 )[Simulation Ticks])
 
-                let warm-pts = (
-                  (0, 25.0),
-                  (5, 38.0),
-                  (10, 63.2),
-                  (15, 113.3),
-                  (20, 176.7),
-                  (25, 270.2),
-                  (30, 417.4),
-                  (35, 603.1),
-                  (40, 854.6),
-                  (45, 1164.9),
-                  (50, 1526.6),
-                  (55, 1949.4),
-                  (60, 2405.1),
-                  (65, 2908.8),
-                  (70, 3436.4),
-                  (75, 3999.3),
-                  (80, 4574.7),
-                ).map(((t, p)) => (x0 + (t / 80.0) * w, y0 + (p / 5000.0) * h))
+                let pt-pop(t, v) = (
+                  x0 + (t / max-tick) * w,
+                  y0 + (v / max-pop) * h,
+                )
+                let pt-uv(t, uv) = (
+                  x0 + (t / max-tick) * w,
+                  y0 + (uv / max-uv) * h,
+                )
 
-                let cold-pts = (
-                  (0, 25.0),
-                  (5, 39.2),
-                  (10, 66.0),
-                  (15, 116.3),
-                  (20, 177.6),
-                  (25, 264.4),
-                  (30, 386.4),
-                  (35, 523.8),
-                  (40, 695.2),
-                  (45, 886.2),
-                  (50, 1100.1),
-                  (55, 1332.7),
-                  (60, 1581.4),
-                  (65, 1844.1),
-                  (70, 2121.6),
-                  (75, 2407.3),
-                  (80, 2708.2),
-                ).map(((t, p)) => (x0 + (t / 80.0) * w, y0 + (p / 5000.0) * h))
+                let meth-pts = goe-series.map(r => pt-pop(r.tick, r.methanogen))
+                let cyano-pts = goe-series.map(r => pt-pop(
+                  r.tick,
+                  r.cyanobacteria,
+                ))
+                let aerobe-pts = goe-series.map(r => pt-pop(r.tick, r.aerobe))
+                let uv-pts = goe-series
+                  .filter(r => r.tick > 0)
+                  .map(r => pt-uv(r.tick, r.mean_uv))
 
-                line(..warm-pts, stroke: 2.6pt + acc.orange.light)
-                for pt in warm-pts {
-                  circle(
-                    pt,
-                    radius: 0.065,
-                    fill: acc.orange.light,
-                    stroke: none,
-                  )
-                }
-
-                line(..cold-pts, stroke: 2.6pt + acc.blue.light)
-                for pt in cold-pts {
-                  circle(pt, radius: 0.065, fill: acc.blue.light, stroke: none)
-                }
-
-                content((x0 + 0.04 * w, y0 + 0.88 * h), anchor: "west", text(
-                  size: 11.5pt,
-                  weight: 700,
-                  fill: acc.orange.light,
-                )[Warm specialist (equatorial, 124 cells → 4,575)])
-                content((x0 + 0.04 * w, y0 + 0.74 * h), anchor: "west", text(
-                  size: 11.5pt,
-                  weight: 700,
-                  fill: acc.blue.light,
-                )[Cold specialist (polar, 70 cells → 2,708)])
+                line(..uv-pts, stroke: (
+                  paint: acc.purple.light,
+                  thickness: 2pt,
+                  dash: "dashed",
+                ))
+                line(..meth-pts, stroke: 2.4pt + acc.orange.light)
+                line(..cyano-pts, stroke: 2.4pt + acc.green.light)
+                line(..aerobe-pts, stroke: 2.4pt + acc.blue.light)
               })
             ]
+            #v(4pt)
+            #grid(
+              columns: (1fr, 1fr),
+              gutter: 6pt,
+              text(
+                size: 10.5pt,
+                weight: 700,
+                fill: acc.orange.light,
+              )[— Methanogen (O₂-poisoned → #calc.round(last-row.methanogen / 1000.0, digits: 1)k)],
+              text(
+                size: 10.5pt,
+                weight: 700,
+                fill: acc.green.light,
+              )[— Cyanobacteria (O₂ ↑ → #calc.round(last-row.cyanobacteria / 1000.0, digits: 1)k)],
+
+              text(
+                size: 10.5pt,
+                weight: 700,
+                fill: acc.blue.light,
+              )[— Aerobe (O₂-gated → #calc.round(last-row.aerobe / 1000.0, digits: 1)k)],
+              text(
+                size: 10.5pt,
+                weight: 700,
+                fill: acc.purple.light,
+              )[-- Mean UV (22.8 → #calc.round(last-row.mean_uv, digits: 1) W/m²)],
+            )
           ]
         ],
       ),
       text(size: 14.5pt, style: "italic", fill: pal.fg-muted)[
-        Note: Graphs prove deterministic kernel scaling and baseline dynamics — neural decision models and biodiversity experiments are not integrated yet.
+        Note: Coupled multi-gas competition uses fast mechanistic rules — neural decision models and replicated α/β/γ diversity sweeps follow next.
       ],
     )
   },
