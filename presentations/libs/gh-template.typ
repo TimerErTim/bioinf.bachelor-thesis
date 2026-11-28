@@ -33,7 +33,7 @@
   bg-canvas-subtle: rgb("#f6f8fa"),
   bg-neutral-muted: rgb("#eaeef2"),
   fg-default:       rgb("#1f2328"),
-  fg-muted:         rgb("#59636e"),
+  fg-muted:         rgb("#434950"),
   fg-subtle:        rgb("#818b98"),
   border-default:   rgb("#d1d9e0"),
   border-muted:     rgb(209, 217, 224, 180),  // #d1d9e0 @ ~70% alpha
@@ -976,6 +976,7 @@
     size: ctx.ts.body,
     fill: ctx.palette.fg-default,
   )
+  show math.equation: set text(font: "Fira Math")
   set par(leading: 0.55em)
   show raw.where(block: false): it => code-inline(it.text)
   show raw.where(block: true): it => terminal-block(
