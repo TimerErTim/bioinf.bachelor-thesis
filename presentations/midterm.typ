@@ -158,7 +158,9 @@
 #scene(
   tag => {
     show: gh.content-slide.with(
-      title: "Problem & motivation: why large-scale life is hard to simulate",
+      title: [
+        Motivation: large-scale evolution is hard to simulate
+      ],
     )
 
     stack(
@@ -167,21 +169,28 @@
         columns: (1fr, 1fr, 1fr),
         gutter: 16pt,
         big-stat(
-          "10⁹+",
-          "Individual-Based ABMs",
-          [Tracking single organisms captures local behavior, but compute collapses at ecosystem or planetary scale.],
+          "10⁹+ Agents",
+          "Individual-Based Models",
+          [#emoji.thumb Local behavior
+
+            #emoji.thumb.down Compute Explosion],
           color: acc.blue.light,
         ),
         big-stat(
           "0 cells",
-          "Aggregate ODEs",
-          [Differential equations scale effortlessly, yet erase spatial niches, gradients, and local emergence.],
+          "Aggregate Ordinary Differential Equations",
+          [#emoji.thumb Effortless scaling
+
+            #emoji.thumb.down Spatial Erasure],
           color: acc.orange.light,
         ),
         big-stat(
           "Reward?",
           "Custom Multi-Agent RL",
-          [Hand-crafted rules turn brittle; training custom RL policies demands artificial rewards and dominates effort.],
+          [#emoji.thumb Circumvents brittle rules
+
+            #emoji.thumb.down Requires artifical rewards
+          ],
           color: acc.purple.light,
         ),
       ),
@@ -190,7 +199,11 @@
           "The Core Scientific Gap",
           acc.green.light,
         )[
-          Real evolution unfolds over *millennia* and couples *two-way feedback* (life alters its environment, shifting future selection). We lack an *extensible, fast, reproducible* middle ground between tiny ABMs and placeless equations.
+          #set text(size: 22pt)
+          Real evolution unfolds over *millennia* and involves *two-way feedback* between environment and population.
+
+          #show: tag.with("lack", hidden: [])
+          We lack an *extensible, fast, reproducible* middle ground between tiny ABMs and placeless equations.
         ]
       ],
     )
@@ -198,6 +211,7 @@
   controls: (
     (),
     sr.apply("loop"),
+    sr.apply("lack"),
   ),
 )
 
@@ -207,7 +221,7 @@
 #scene(
   tag => {
     show: gh.content-slide.with(
-      title: "Applications: one framework, multiple scales of life",
+      title: [Applications: one framework, multiple scales],
     )
 
     stack(
@@ -218,15 +232,8 @@
         card(
           "Virus Evolution",
           [
-            #text(
-              font: ("JetBrains Mono", "DejaVu Sans Mono"),
-              size: 28pt,
-              weight: 700,
-              fill: acc.purple.light,
-              "Strains",
-            )
-            #v(6pt)
-            Model mutation drift, immune escape, and competition across spatial host compartments without tracking individual virions.
+            #set align(center)
+            #image("assets/Corona_virus_icon.svg", height: 35%)
           ],
           kicker: "Micro-Scale · Rapid",
           accent: acc.purple.light,
@@ -234,15 +241,8 @@
         card(
           "Historical Earth",
           [
-            #text(
-              font: ("JetBrains Mono", "DejaVu Sans Mono"),
-              size: 28pt,
-              weight: 700,
-              fill: acc.green.light,
-              "Deep Time",
-            )
-            #v(6pt)
-            Replay macroevolutionary tipping points — e.g. the *Great Oxidation Event*, where O₂-producing life poisons anaerobic competitors.
+            #set align(center)
+            #image("assets/globe_picto.png", height: 35%)
           ],
           kicker: "Planetary · Geochemical",
           accent: acc.green.light,
@@ -250,15 +250,8 @@
         card(
           "Exoplanet Habitability",
           [
-            #text(
-              font: ("JetBrains Mono", "DejaVu Sans Mono"),
-              size: 28pt,
-              weight: 700,
-              fill: acc.blue.light,
-              "Zero Samples",
-            )
-            #v(6pt)
-            Explore whether biospheres persist under alien gravity, tidal/axial tilt, stellar flux, and exotic atmospheres.
+            #set align(center)
+            #image("assets/exoplanet_picto.png", height: 35%)
           ],
           kicker: "Astrobiology · Exploratory",
           accent: acc.blue.light,
@@ -269,7 +262,8 @@
           "Shared Denominator → Framework Design",
           acc.green.light,
         )[
-          All three domains share the same kernel problem: *interacting populations adapting to and reshaping a spatial grid*. In this thesis, *planetary biodiversity & GOE feedback* serve as the concrete evaluation testbed.
+          #set text(size: 22pt)
+          All domains share same kernel problem: *interacting populations adapting to and reshaping a spatial grid*.
         ]
       ],
     )
@@ -286,7 +280,7 @@
 #scene(
   tag => {
     show: gh.content-slide.with(
-      title: "Approach: a modular Rust framework, not a one-off script",
+      title: [Approach: a modular and extensible framework],
     )
 
     grid(
@@ -297,24 +291,24 @@
         card(
           "1. Population-Based Spatial Agents",
           [
-            One agent = *one species population per grid cell* (inspired by macro-ABM / PBM equivalence at scale). Preserves spatial gradients while keeping millions of cells tractable.
+            One agent = *one species population per grid cell*\ Preserves spatial gradients while keeping millions of cells computationally feasable.
           ],
           accent: acc.blue.light,
           inset: 12pt,
         ),
         card(
-          "2. Rust for Speed, Safety & Flexibility",
+          "2. Speed, Safety & Flexibility",
           [
-            Clean *framework/adapter boundary*: gases, species traits, world topology, and behavior models plug in via interfaces — zero core rewrites between domains.
+            Clean *framework/adapter boundary*: gases, species traits, world topology, and behavior models plug in via interfaces.
           ],
           accent: acc.green.light,
           inset: 12pt,
         ),
         card(
-          "3. Hybrid Decision Coupling (No Custom RL)",
+          "3. Hybrid Decision Coupling",
           [
-            - *Env → Species:* small pretrained/fine-tuned *typed decision models* (JevK5 / Laya) or distilled formulas answer structured queries.
-            - *Species → Env:* *explicit rules* keep atmospheric feedback inspectable and bit-reproducible.
+            - *Env #sym.arrow Species #sym.arrow.l.r Species:* small *typed decision models* (Laya) or distilled formulas.
+            - *Species #sym.arrow Env:* *explicit rules* keep environmental feedback inspectable.
           ],
           accent: acc.purple.light,
           inset: 12pt,
@@ -444,7 +438,7 @@
 #scene(
   tag => {
     show: gh.content-slide.with(
-      title: "Principle in action: multi-gas diffusion & competitive biogeography",
+      title: "In action: multi-gas diffusion & competitive biogeography",
     )
 
     let render-multigas-plume(snap) = {
@@ -527,7 +521,7 @@
           size: 12pt,
           weight: 700,
           fill: acc.blue.light,
-          "MULTI-GAS MIXTURE (20×14 · Σ CO₂ = Σ CH₄ = 400.00)",
+          [MULTI-GAS MIXTURE (20#sym.times\14 | #sym.Sigma CO₂ = #sym.Sigma CH₄ = 400.00)],
         )
         #v(6pt)
         #grid(
@@ -537,7 +531,7 @@
         )
         #v(6pt)
         #text(size: 13pt, fill: pal.fg-muted)[
-          - #text(weight: 700, fill: acc.blue.light)[CO₂] ($0.85 times$ diffusivity) vs. #text(weight: 700, fill: acc.orange.light)[CH₄] ($1.25 times$ diffusivity): lighter CH₄ spreads faster and mixes across center.
+          #text(weight: 700, fill: acc.blue.light)[CO₂] ($0.85 times$ diffusivity) vs. #text(weight: 700, fill: acc.orange.light)[CH₄] ($1.25 times$ diffusivity)\ Lighter CH₄ spreads faster and mixes across center.
         ]
       ],
       tag("nichemap")[
@@ -553,7 +547,7 @@
             size: 12pt,
             weight: 700,
             fill: acc.green.light,
-            [COMPETITIVE BIOGEOGRAPHY (32×16 · TICK #goe-meta.final_tick)],
+            [COMPETITIVE BIOGEOGRAPHY (32#sym.times\16 | TICK #goe-meta.final_tick)],
           )
           #v(6pt)
           #align(center)[
@@ -602,7 +596,7 @@
           #text(size: 13.5pt, fill: pal.fg-muted)[
             - #text(weight: 700, fill: acc.green.light)[Cyanobacteria] (#goe-meta.cyanobacteria_cells cells): tropics; emits O₂, builds UV-shielding O₃.
             - #text(weight: 700, fill: acc.blue.light)[Aerobe generalist] (#goe-meta.aerobe_cells cells): temperate belts; gated by O₂ threshold.
-            - #text(weight: 700, fill: acc.orange.light)[Methanogen] (#goe-meta.methanogen_cells cells): O₂-poisoned anaerobe pushed to polar refugia.
+            - #text(weight: 700, fill: acc.orange.light)[Methanogen] (#goe-meta.methanogen_cells cells): O₂-poisoned anaerobe pushed to polar edges.
           ]
         ]
       ],
@@ -620,47 +614,47 @@
 #scene(
   tag => {
     show: gh.content-slide.with(
-      title: "Evaluation scenario: testing the biodiversity homogenization hypothesis",
+      title: "Evaluation scenario: testing the homogenization hypothesis",
     )
 
     grid(
       columns: (1fr, 1fr),
       gutter: 22pt,
       card(
-        "Regime A: Hyperoptimal World",
+        "Uniform Ideal Conditions",
         [
           #text(
             font: ("JetBrains Mono", "DejaVu Sans Mono"),
             size: 32pt,
             weight: 700,
             fill: acc.green.light,
-            $alpha approx gamma quad (beta arrow 1)$,
+            $"Local" approx "Global"$,
           )
           #v(10pt)
           - Warm, resource-rich, zero harsh barriers.
           - Super-generalists outcompete specialists globally.
-          - *Prediction:* every region converges to the same species set (low between-region diversity $beta$).
+          - *Prediction:* every region converges to same species set.
         ],
-        kicker: "Uniform Benign Conditions",
+        kicker: "Regime A: Hyperoptimal World",
         accent: acc.green.light,
       ),
       tag("harsh")[
         #card(
-          "Regime B: Harsh World",
+          "Heterogeneous Barriers",
           [
             #text(
               font: ("JetBrains Mono", "DejaVu Sans Mono"),
               size: 32pt,
               weight: 700,
               fill: acc.orange.light,
-              $alpha < gamma quad (beta > 1)$,
+              $"Local" < "Global"$,
             )
             #v(10pt)
             - Strong thermal, UV, and chemical gradients.
-            - Local niches isolate specialized lineages.
-            - *Prediction:* high global differentiation ($beta = gamma slash alpha$), plus GOE-style atmospheric regime shifts.
+            - Local niches isolate specialized populations.
+            - *Prediction:* high global differentiation.
           ],
-          kicker: "Heterogeneous Gradients",
+          kicker: "Regime B: Harsh World",
           accent: acc.orange.light,
         )
       ],
@@ -692,32 +686,8 @@
     stack(
       spacing: 14pt,
       grid(
-        columns: (1fr, 1fr, 1fr),
+        columns: (2fr, 2fr, 1fr),
         gutter: 14pt,
-        block(
-          width: 100%,
-          fill: pal.bg-canvas-subtle,
-          stroke: 1pt + pal.border-muted,
-          radius: 8pt,
-          inset: (x: 14pt, y: 10pt),
-        )[
-          #grid(
-            columns: (auto, 1fr),
-            gutter: 10pt,
-            align: horizon,
-            text(
-              font: ("JetBrains Mono", "DejaVu Sans Mono"),
-              size: 30pt,
-              weight: 700,
-              fill: acc.green.light,
-              "81/81",
-            ),
-            text(
-              size: 14.5pt,
-              fill: pal.fg-muted,
-            )[*Tests passing*\ Conservation, evolution & invariants],
-          )
-        ],
         block(
           width: 100%,
           fill: pal.bg-canvas-subtle,
@@ -855,19 +825,13 @@
         ],
         // Graph 2: Coupled 3-species GOE competition & O3/UV feedback from JSON
         tag("popgraph")[
-          #block(
-            width: 100%,
-            fill: pal.bg-canvas-subtle,
-            stroke: 1pt + pal.border-muted,
-            radius: 8pt,
-            inset: 12pt,
-          )[
+          #block(width: 100%, fill: pal.bg-canvas-subtle, stroke: 1pt + pal.border-muted, radius: 8pt, inset: 12pt)[
             #text(
               font: ("JetBrains Mono", "DejaVu Sans Mono"),
               size: 12.5pt,
               weight: 700,
               fill: acc.green.light,
-              "GOE COMPETITION & UV/O₃ FEEDBACK (32×16 PLANET)",
+              [COMPETITION & UV/O₃ FEEDBACK (32#sym.times\16 GRID)],
             )
             #v(6pt)
             #align(center)[
@@ -892,10 +856,7 @@
                     lbl,
                   ))
                 }
-                content((x0 - 0.2, y0 + h + 0.35), anchor: "east", text(
-                  size: 11pt,
-                  fill: pal.fg-subtle,
-                )[Pop])
+                content((x0 - 0.2, y0 + h + 0.35), anchor: "east", text(size: 11pt, fill: pal.fg-subtle)[Pop])
 
                 // Right Y-axis for UV (0..25 W/m^2)
                 for (uv, lbl) in ((0, "0"), (12.5, "12.5"), (25, "25")) {
@@ -907,19 +868,12 @@
                     lbl,
                   ))
                 }
-                content((x0 + w + 0.2, y0 + h + 0.35), anchor: "west", text(
-                  size: 10.5pt,
-                  fill: acc.purple.light,
-                )[UV])
+                content((x0 + w + 0.2, y0 + h + 0.35), anchor: "west", text(size: 10.5pt, fill: acc.purple.light)[UV])
 
                 // Axes
                 line((x0, y0), (x0 + w, y0), stroke: 1pt + pal.fg-default)
                 line((x0, y0), (x0, y0 + h), stroke: 1pt + pal.fg-default)
-                line(
-                  (x0 + w, y0),
-                  (x0 + w, y0 + h),
-                  stroke: 0.8pt + acc.purple.light,
-                )
+                line((x0 + w, y0), (x0 + w, y0 + h), stroke: 0.8pt + acc.purple.light)
 
                 // X ticks
                 for tk in (0, 45, 90, 135, 180) {
@@ -931,35 +885,17 @@
                     [#tk],
                   ))
                 }
-                content((x0 + w / 2, y0 - 0.62), text(
-                  size: 10.5pt,
-                  fill: pal.fg-subtle,
-                )[Simulation Ticks])
+                content((x0 + w / 2, y0 - 0.62), text(size: 10.5pt, fill: pal.fg-subtle)[Simulation Ticks])
 
-                let pt-pop(t, v) = (
-                  x0 + (t / max-tick) * w,
-                  y0 + (v / max-pop) * h,
-                )
-                let pt-uv(t, uv) = (
-                  x0 + (t / max-tick) * w,
-                  y0 + (uv / max-uv) * h,
-                )
+                let pt-pop(t, v) = (x0 + (t / max-tick) * w, y0 + (v / max-pop) * h)
+                let pt-uv(t, uv) = (x0 + (t / max-tick) * w, y0 + (uv / max-uv) * h)
 
                 let meth-pts = goe-series.map(r => pt-pop(r.tick, r.methanogen))
-                let cyano-pts = goe-series.map(r => pt-pop(
-                  r.tick,
-                  r.cyanobacteria,
-                ))
+                let cyano-pts = goe-series.map(r => pt-pop(r.tick, r.cyanobacteria))
                 let aerobe-pts = goe-series.map(r => pt-pop(r.tick, r.aerobe))
-                let uv-pts = goe-series
-                  .filter(r => r.tick > 0)
-                  .map(r => pt-uv(r.tick, r.mean_uv))
+                let uv-pts = goe-series.filter(r => r.tick > 0).map(r => pt-uv(r.tick, r.mean_uv))
 
-                line(..uv-pts, stroke: (
-                  paint: acc.purple.light,
-                  thickness: 2pt,
-                  dash: "dashed",
-                ))
+                line(..uv-pts, stroke: (paint: acc.purple.light, thickness: 2pt, dash: "dashed"))
                 line(..meth-pts, stroke: 2.4pt + acc.orange.light)
                 line(..cyano-pts, stroke: 2.4pt + acc.green.light)
                 line(..aerobe-pts, stroke: 2.4pt + acc.blue.light)
@@ -973,18 +909,18 @@
                 size: 10.5pt,
                 weight: 700,
                 fill: acc.orange.light,
-              )[— Methanogen (O₂-poisoned → #calc.round(last-row.methanogen / 1000.0, digits: 1)k)],
+              )[-- Methanogen (O₂-poisoned → #calc.round(last-row.methanogen / 1000.0, digits: 1)k)],
               text(
                 size: 10.5pt,
                 weight: 700,
                 fill: acc.green.light,
-              )[— Cyanobacteria (O₂ ↑ → #calc.round(last-row.cyanobacteria / 1000.0, digits: 1)k)],
+              )[-- Cyanobacteria (O₂ ↑ → #calc.round(last-row.cyanobacteria / 1000.0, digits: 1)k)],
 
               text(
                 size: 10.5pt,
                 weight: 700,
                 fill: acc.blue.light,
-              )[— Aerobe (O₂-gated → #calc.round(last-row.aerobe / 1000.0, digits: 1)k)],
+              )[-- Aerobe (O₂-gated → #calc.round(last-row.aerobe / 1000.0, digits: 1)k)],
               text(
                 size: 10.5pt,
                 weight: 700,
@@ -995,7 +931,7 @@
         ],
       ),
       text(size: 14.5pt, style: "italic", fill: pal.fg-muted)[
-        Note: Coupled multi-gas competition uses fast mechanistic rules — neural decision models and replicated α/β/γ diversity sweeps follow next.
+        Note: Coupled multi-gas competition uses fast hand-written rules. Neural decision models and replicated diversity sweeps follow next.
       ],
     )
   },
@@ -1017,46 +953,36 @@
     stack(
       spacing: 16pt,
       grid(
-        columns: (1fr, 1fr, 1fr, 1fr),
+        columns: (1fr, 1fr, 1fr),
         gutter: 14pt,
         card(
-          "1. Feedback & Metrics",
+          "1. Decision Model Eval",
           [
-            - Add explicit `Species → Env` rules (O₂ / CO₂ flux).
-            - Implement $alpha slash beta slash gamma$ diversity recorder.
+            - Test & fine-tune JevK5 / Laya on held-out cases.
+            - Distill into performant runtime formulas.
           ],
-          kicker: "Dec 2026",
-          accent: acc.green.light,
+          kicker: "Early Dec 2026",
+          accent: acc.orange.light,
           inset: 12pt,
         ),
         card(
-          "2. Decision Model Eval",
+          "2. Replication Experiment",
           [
-            - Define ecological query benchmark.
-            - Test & fine-tune JevK5 / Laya on held-out cases.
+            - Define and implement comparison metrics.
+            - Run replicatable hyperoptimal vs. harsh worlds.
           ],
-          kicker: "Jan 2027",
+          kicker: "Dec 2026 - Jan 2027",
           accent: acc.purple.light,
           inset: 12pt,
         ),
         card(
-          "3. Distill & Run",
+          "3. Thesis Completion",
           [
-            - Distill decision behavior into fast runtime formulas.
-            - Run replicated hyperoptimal vs. harsh worlds.
-          ],
-          kicker: "Feb 2027",
-          accent: acc.blue.light,
-          inset: 12pt,
-        ),
-        card(
-          "4. Thesis Completion",
-          [
-            - Analyze macro-trends, calibration & scaling limits.
+            - Analyze macro-trends, limits & compare to literature.
             - Finalize thesis write-up & defense.
           ],
-          kicker: "Spring 2027",
-          accent: acc.orange.light,
+          kicker: "Late Jan 2027",
+          accent: acc.green.light,
           inset: 12pt,
         ),
       ),
@@ -1065,7 +991,20 @@
           "Strict Scope Discipline",
           acc.blue.light,
         )[
-          Priority is *scientific measurability over extra planetary features*: validate one end-to-end ecological feedback scenario and the AI-distillation loop before adding GUI polish or deeper physics.
+          #set text(size: 22pt)
+          #grid(
+            columns: (1fr, 1fr),
+            align: center,
+            gutter: 10pt,
+            align(horizon, stack(dir: ltr, spacing: 0.5em, 
+              text(fill: pal.success, sym.arrow.t, size: 1.5em),
+              [Scientific measurability],
+            )),
+            align(horizon, stack(dir: ltr, spacing: 0.5em, 
+              text(fill: pal.danger, sym.arrow.b, size: 1.5em),
+              [Extra simulation features],
+            ))
+          )
         ]
       ],
     )
@@ -1082,14 +1021,14 @@
 #scene(
   tag => {
     show: gh.content-slide.with(
-      title: "Projected hurdles: runtime explosion & accuracy metrics",
+      title: "Upcoming challenges: runtime & metrics",
     )
 
     grid(
       columns: (1fr, 1fr),
       gutter: 22pt,
       card(
-        "Hurdle 1: Neural Inference at Planetary Scale",
+        "Neural Inference at Planetary Scale",
         [
           #block(
             width: 100%,
@@ -1107,19 +1046,19 @@
             )
             #v(2pt)
             #text(size: 13.5pt, fill: pal.fg-muted)[
-              (e.g. 1,000,000 cells × 10 species per single simulation step)
+              (1,000,000 cells #sym.times 10 species per single simulation step)
             ]
           ]
           #v(10pt)
-          - Direct per-cell neural inference is computationally impossible for evolutionary timescales.
-          - *Path forward:* *distillation* — query JevK5 / Laya offline on state space, extract fast closed-form Rust formulas (sub-μs/cell).
+          Path forward: *distillation*\ 
+          Query Laya offline on state space, extract fast formulas.
         ],
         kicker: "Performance Bottleneck",
         accent: acc.purple.light,
       ),
       tag("accuracy")[
         #card(
-          "Hurdle 2: How Do We Measure Accuracy?",
+          "How Do We Measure Accuracy?",
           [
             #block(
               width: 100%,
@@ -1133,7 +1072,7 @@
                 size: 18pt,
                 weight: 700,
                 fill: acc.orange.light,
-                "No Earth-twin ground-truth metric",
+                [No Earth-twin ground-truth metric],
               )
               #v(2pt)
               #text(size: 13.5pt, fill: pal.fg-muted)[
@@ -1141,8 +1080,9 @@
               ]
             ]
             #v(10pt)
-            - Full-ecosystem trajectories lack a single objective accuracy score.
-            - *Path forward:* split evaluation — score *AI transfer* on held-out ecological tasks, and validate *system dynamics* via narrow anchors (GOE O₂ curve, $alpha slash beta slash gamma$ trends).
+            Path forward: *split evaluation*
+            + Score *AI transfer* on hand-picked ecological queries.
+            + Validate *system dynamics* via well-documented behaviors.
           ],
           kicker: "Validation Gap",
           accent: acc.orange.light,
@@ -1162,55 +1102,60 @@
 #scene(
   tag => {
     show: gh.content-slide.with(
-      title: "Take-home & questions for discussion",
+      title: "Summary",
     )
 
     stack(
-      spacing: 16pt,
+      spacing: 32pt,
       callout(
-        "Midterm Status in One Sentence",
+        "Current Status in One Sentence",
         acc.green.light,
       )[
-        We have a *verified, extensible, parallel Rust simulation kernel* (`75 ms` / 1M cells, `81/81` tests) — ready to host biological feedback, AI-model evaluation, and distillation experiments.
+        #set text(size: 22pt)
+        We have a *unit verified, extensible, parallel Rust simulation kernel* (75 ms / 1M cells) ready to host biological feedback, AI-model evaluation, and distillation experiments.
       ],
-      grid(
-        columns: (1fr, 1fr, 1fr),
-        gutter: 16pt,
-        card(
-          "1. Accuracy Metrics",
-          [What proxy metrics or historical anchors best judge plausibility when exact ground truth does not exist?],
-          kicker: "Discussion Prompt",
-          accent: acc.orange.light,
-          inset: 12pt,
-        ),
-        card(
-          "2. Distillation Trade-Off",
-          [How much ecological nuance can we afford to lose when distilling decision models into fast formulas?],
-          kicker: "Discussion Prompt",
-          accent: acc.purple.light,
-          inset: 12pt,
-        ),
-        card(
-          "3. Scenario Scope",
-          [Is focusing deeply on one feedback loop (GOE + biodiversity) the sharpest proof of the framework?],
-          kicker: "Discussion Prompt",
-          accent: acc.blue.light,
-          inset: 12pt,
-        ),
-      ),
-      align(
+      tag("discussion", align(
         right,
         text(
           font: ("JetBrains Mono", "DejaVu Sans Mono"),
           size: 18pt,
           weight: 700,
           fill: acc.green.light,
-          "→ Open for 5-minute committee discussion",
+          "→ Open for 5-minute discussion",
         ),
-      ),
+      )),
+      tag("prompts", grid(
+        columns: (1fr, 1fr, 1fr),
+        gutter: 16pt,
+        card(
+          "1. Accuracy Metrics",
+          [How to solve the absence of exact ground truth?],
+          kicker: "Discussion Prompt",
+          accent: acc.orange.light,
+          inset: 12pt,
+        ),
+        card(
+          "2. Distillation Trade-Off",
+          [How much ecological detail can be preserved?],
+          kicker: "Discussion Prompt",
+          accent: acc.purple.light,
+          inset: 12pt,
+        ),
+        card(
+          "3. Scenario Scope",
+          [Is focusing deeply on OOE & biodiversity the sharpest proof?],
+          kicker: "Discussion Prompt",
+          accent: acc.blue.light,
+          inset: 12pt,
+        ),
+      )),
     )
   },
-  controls: (),
+  controls: (
+    (),
+    sr.apply("discussion"),
+    sr.apply("prompts"),
+  ),
 )
 
 // ============================================================
