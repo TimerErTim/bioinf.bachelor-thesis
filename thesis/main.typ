@@ -2,7 +2,7 @@
 // Please submit any issues or feature requests to https://github.com/TimerErTim/hagenberg-thesis-typst/issues
 // Refer to the documentation at https://github.com/TimerErTim/hagenberg-thesis-typst/tree/main/easy-hgb-thesis-manual.pdf for more information.
 
-#import "@preview/easy-hgb-thesis:0.2.2": WORK_TYPES, full-thesis, titlepage
+#import "@preview/easy-hgb-thesis:0.2.4": WORK_TYPES, full-thesis, titlepage, generative-ai-documentation
 #import "style.typ": style-document
 
 #let title = sys.inputs.at("title", default: "TITLE MISSING")
@@ -63,7 +63,16 @@
   acknowledgement: include "chapters/acknowledgement.typ", // Can be deleted if not required
   kurzfassung: include "chapters/kurzfassung.typ",
   abstract: include "chapters/abstract.typ",
-  appendix: include "chapters/appendix.typ",
+  appendix: [
+    #include "chapters/appendix.typ"
+
+    = Generative AI Disclaimer
+    #generative-ai-documentation(
+      verification-confirmed: true,
+      responsibility-confirmed: true,
+      
+    )
+  ],
   bibl: bibliography("../bib.yaml"), // Can be replaced with a BibLaTex file,
   abbreviations: abbr,
   include-print-size-control: printing,
@@ -90,6 +99,7 @@
     show: apply-link-style
     show: apply-abbreviation-highlighting
     show: apply-autoplaced-figures
+    set figure(placement: none)
     it
   },
   acknowledgement-style: it => {
