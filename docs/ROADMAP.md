@@ -47,7 +47,7 @@ Progress tracker for the framework. Check off items and append a dated line to t
 
 ### M4 — GUI
 
-- [ ] `pbma-gui` renders grid snapshots + telemetry from kernel APIs (no sim logic in GUI)
+- [x] `pbma-gui` renders grid snapshots + telemetry from kernel APIs (no sim logic in GUI)
 
 ### M5 — Hypothesis experiments
 
@@ -63,3 +63,4 @@ Progress tracker for the framework. Check off items and append a dated line to t
 - 2026-10-08: Review batch. `pbma-model`/`pbma-grid` merged into `pbma-core` (modules `model`, `grid`); `Amount` renamed to `PositiveF64`; neighbor context extended to the Moore ring with 1/sqrt(2) diagonal weights (stability cap 1/(4+4/sqrt(2))); metric recording made consumer-defined (`Recorder::record(tick, &World)`); `light_intensity` added to `GlobalParams`. Design follow-ups tracked in M3 design items.
 - 2026-11-16: Core sophistication & optimization batch. Fixed chunk-first `Grid<T>` storage and wired `DoubleBuffer<Cell>` into `World` and `TickDriver` with zero-allocation back-buffer writes, pre-allocated per-chunk flux buffers, and `rayon` chunk parallelism (verified bit-identical to sequential runs). Added boundary `Topology` (`Clamped`, `Planetary`, `Toroidal`), `GasRegistry` (`O2`, `CO2`, `CH4`, `H2O`, `O3`, `N2` + runtime custom gases), `TraitSchema` + `SpeciesLike` (`taxon`, parent/spawn tracking), planetary/orbital physics (`PlanetParams`, `OrbitParams`, Keplerian insolation, ozone UV shielding, radiative equilibrium, scale height), and `WorldBuilder` scenario harness.
 - 2026-11-30: Trace & parallel recorder batch. Added normalized CBOR snapshot trace format (`TraceHeader`, `TickSnapshot`, `CborTraceRecorder`, `read_trace_cbor`) and `rayon`-parallel `MultiRecorder` + `SharedRecorder` in `pbma-core`, `EcologicalMetricsRecorder` ($\alpha/\beta/\gamma$, Shannon, Simpson, gas/temp summaries) in `pbma-sim`, and `src-laya-rs` citation in `bib.yaml` + `methodology.typ`.
+- 2026-11-30: M4 GUI replay inspector. Implemented `pbma-gui` (`eframe` + `egui_plot`) parsing `pbma-core` CBOR traces for timeline playback, multi-layer 2D grid heatmaps, cell inspection, and synchronized telemetry plots; added `--cbor` output and `MultiRecorder` wiring to `pbma-cli`.

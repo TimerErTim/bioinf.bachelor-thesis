@@ -37,8 +37,14 @@ library, and runnable binaries:
   behavior, an overcrowding-driven migration policy, a deterministic
   evolution engine, and a metrics recorder.
 - `runnables/pbma-cli` and `runnables/pbma-gui`: binaries that wire concrete
-  adapters to the kernel. Only binaries wire concrete adapters to the
-  kernel; the kernel never references adapter code.
+  adapters to the kernel or inspect recorded runs. `pbma-cli` drives headless
+  runs and can stream normalized CBOR traces alongside CSV metrics via
+  `MultiRecorder`, while `pbma-gui` provides an offline timeline replay
+  inspector (`eframe` + `egui_plot`) that consumes `pbma-core::snapshot` CBOR
+  traces without embedding any simulation logic (displaying spatial grid
+  heatmaps, species/cell inspection, and synchronized population, biodiversity,
+  and atmospheric time-series plots). Only binaries wire concrete adapters to
+  the kernel; the kernel never references adapter code.
 
 The dependency direction is strictly inward: `core` ← `sim`, with binaries
 at the outside. This realizes dependency inversion at the compiler level:

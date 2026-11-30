@@ -7,6 +7,9 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+pbma-core.workspace = true
+eframe = "0.31"
+egui_plot = "0.31"
 
 [lints]
 workspace = true
