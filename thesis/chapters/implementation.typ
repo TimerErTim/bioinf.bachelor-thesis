@@ -37,12 +37,13 @@ library, and runnable binaries:
   behavior, an overcrowding-driven migration policy, a deterministic
   evolution engine, and a metrics recorder.
 - `pbma-laya`: decision-model integration and distillation crate built on
-  `laya-rs2` (`candle`) @src-laya-rs and `smartcore`. It supplies
+  `laya-rs2` (`candle`) @src-laya-rs and `smartcore` @src-smartcore. It supplies
   `LayaBehavior` (querying `laya::RLAgent` with typed five-level `QType::Score`
-  ecological prompts, confidence/ECE telemetry, and optional exact-state
-  memoization), an RLCD fine-tuning harness (`laya::Trainer` with automatic
-  F16-to-F32 checkpoint conversion), and `RandomForestBehavior` for distilling
-  neural decision policies into microsecond-latency classical trees.
+  ecological prompts, confidence/ECE telemetry @src-guo-calibration-2017, and
+  optional exact-state memoization), an RLCD fine-tuning harness
+  (`laya::Trainer` with automatic F16-to-F32 checkpoint conversion), and
+  `RandomForestBehavior` @src-breiman-random-forests-2001 for distilling neural
+  decision policies into microsecond-latency classical trees.
 - `runnables/pbma-cli` and `runnables/pbma-gui`: binaries that wire concrete
   adapters to the kernel or inspect recorded runs. `pbma-cli` drives headless
   runs and can stream normalized CBOR traces alongside CSV metrics via
@@ -100,17 +101,21 @@ individual recorders, `pbma-core` provides two generic primitives:
   `Arc<Mutex<R>>` handle so callers retain typed access to recorded results
   after the simulation finishes.
 - *Normalized CBOR trace stream (`snapshot`):* `CborTraceRecorder` encodes a
-  compact, versioned sequence of CBOR `TraceFrame` records to any `Write`
-  stream (`TraceHeader` once at the start of the stream, followed by one
-  `TickSnapshot` per tick storing `f32` cell states and dense per-tick species
-  indices). `read_trace_cbor` / `read_trace_cbor_file` parse this stream back
-  into an in-memory `Trace` for offline inspection and GUI replay.
+  compact, versioned sequence of Concise Binary Object Representation (CBOR)
+  @src-cbor-rfc8949 `TraceFrame` records (`ciborium`) to any `Write` stream:
+  one `TraceHeader` (dimensions, topology, gas symbols, trait keys, planetary
+  and orbital parameters) followed by one `TickSnapshot` per tick storing
+  `f32` cell states and dense per-tick `(species_idx, amount)` population
+  pairs referencing a per-tick `SpeciesSnapshot` table. `read_trace_cbor` /
+  `read_trace_cbor_file` parse this stream back into an in-memory `Trace` for
+  offline inspection and GUI replay.
 
 In `pbma-sim`, `EcologicalMetricsRecorder` builds on the same `Recorder` port to
 capture per-tick thesis insight metrics: global richness ($gamma$-diversity),
 mean local richness across occupied cells ($alpha$-diversity), Whittaker
-differentiation ($beta = gamma slash alpha$), global Shannon and Gini-Simpson
-indices, occupancy fraction, per-species totals, and atmospheric gas/temperature/UV
+differentiation ($beta = gamma slash alpha$) @src:whittaker-alpha-beta-diversity,
+global Shannon @src-shannon-1948 and Gini--Simpson @src-simpson-1949 indices,
+occupancy fraction, per-species totals, and atmospheric gas/temperature/UV
 summaries exportable as CSV or JSON.
 
 == Determinism rules

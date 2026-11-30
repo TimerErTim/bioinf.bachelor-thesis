@@ -157,3 +157,83 @@ src:whittaker-vegetation-1960:
     issue: 3
     volume: 30
 
+src-shannon-1948:
+  type: article
+  title: A Mathematical Theory of Communication
+  author:
+    - Shannon, Claude E.
+  date: 1948
+  page-range: 379-423
+  serial-number:
+    doi: 10.1002/j.1538-7305.1948.tb01338.x
+  parent:
+    type: periodical
+    title: Bell System Technical Journal
+    volume: 27
+    issue: 3
+
+src-simpson-1949:
+  type: article
+  title: Measurement of Diversity
+  author:
+    - Simpson, Edward H.
+  date: 1949
+  page-range: 688
+  serial-number:
+    doi: 10.1038/163688a0
+  parent:
+    type: periodical
+    title: Nature
+    volume: 163
+
+src-breiman-random-forests-2001:
+  type: article
+  title: Random Forests
+  author:
+    - Breiman, Leo
+  date: 2001
+  page-range: 5-32
+  serial-number:
+    doi: 10.1023/A:1010933404324
+  parent:
+    type: periodical
+    title: Machine Learning
+    volume: 45
+    issue: 1
+
+src-guo-calibration-2017:
+  type: article
+  title: On Calibration of Modern Neural Networks
+  author:
+    - Guo, Chuan
+    - Pleiss, Geoff
+    - Sun, Yu
+    - Weinberger, Kilian Q.
+  date: 2017
+  page-range: 1321-1330
+  url: https://proceedings.mlr.press/v70/guo17a.html
+  parent:
+    type: proceedings
+    title: Proceedings of the 34th International Conference on Machine Learning (PMLR 70)
+
+src-cbor-rfc8949:
+  type: report
+  title: Concise Binary Object Representation (CBOR)
+  author:
+    - Bormann, Carsten
+    - Hoffman, Paul
+  date: 2020-12
+  serial-number:
+    doi: 10.17487/RFC8949
+  publisher: Internet Engineering Task Force (IETF), RFC 8949
+
+src-smartcore:
+  type: repository
+  title: "smartcore: Machine Learning in Rust"
+  author:
+    - SmartCore Contributors
+  url:
+    value: https://github.com/smartcorelib/smartcore
+    date: 2026-11-30
+  archive: GitHub
+
