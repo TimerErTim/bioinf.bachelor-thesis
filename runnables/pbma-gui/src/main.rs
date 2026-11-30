@@ -554,7 +554,67 @@ impl eframe::App for ReplayApp {
     }
 }
 
+fn maybe_reexec_with_wslg_display() {
+    #[cfg(target_os = "linux")]
+    {
+        use std::path::Path;
+        use std::process::Command;
+
+        if std::env::var_os("PBMA_GUI_REEXEC").is_some() {
+            return;
+        }
+        let has_wayland = std::env::var_os("WAYLAND_DISPLAY").is_some()
+            || std::env::var_os("WAYLAND_SOCKET").is_some();
+        if has_wayland {
+            return;
+        }
+
+        let display_val = std::env::var("DISPLAY").ok();
+        let is_local_or_unset_display = display_val.as_deref().is_none_or(|d| {
+            d.is_empty() || d == ":0" || d == ":0.0" || d.starts_with("localhost:0")
+        });
+        if !is_local_or_unset_display {
+            return;
+        }
+
+        let xdg_wayland = std::env::var_os("XDG_RUNTIME_DIR")
+            .map(|dir| Path::new(&dir).join("wayland-0"))
+            .filter(|p| p.exists());
+        let wslg_wayland = Path::new("/mnt/wslg/runtime-dir/wayland-0");
+        let wslg_x11 = Path::new("/mnt/wslg/.X11-unix/X0");
+        let tmp_x11 = Path::new("/tmp/.X11-unix/X0");
+
+        let mut env_overrides: Vec<(&str, String)> = Vec::new();
+        if xdg_wayland.is_some() {
+            env_overrides.push(("WAYLAND_DISPLAY", "wayland-0".to_string()));
+        } else if wslg_wayland.exists() {
+            env_overrides.push(("XDG_RUNTIME_DIR", "/mnt/wslg/runtime-dir".to_string()));
+            env_overrides.push(("WAYLAND_DISPLAY", "wayland-0".to_string()));
+        } else if display_val.is_none() && (tmp_x11.exists() || wslg_x11.exists()) {
+            env_overrides.push(("DISPLAY", ":0".to_string()));
+        }
+
+        if env_overrides.is_empty() {
+            return;
+        }
+
+        if let Ok(exe) = std::env::current_exe() {
+            let mut cmd = Command::new(exe);
+            cmd.args(std::env::args_os().skip(1));
+            cmd.env("PBMA_GUI_REEXEC", "1");
+            for (k, v) in env_overrides {
+                cmd.env(k, v);
+            }
+            match cmd.status() {
+                Ok(status) => std::process::exit(status.code().unwrap_or(1)),
+                Err(err) => eprintln!("warning: failed to re-exec with display env: {err}"),
+            }
+        }
+    }
+}
+
 fn main() -> eframe::Result<()> {
+    maybe_reexec_with_wslg_display();
     let initial_path = std::env::args_os().nth(1).map(PathBuf::from);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_inner_size([1280.0, 840.0]),

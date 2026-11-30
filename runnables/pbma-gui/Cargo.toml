@@ -8,7 +8,13 @@ repository.workspace = true
 
 [dependencies]
 pbma-core.workspace = true
-eframe = "0.31"
+eframe = { version = "0.31", default-features = false, features = [
+    "wgpu",
+    "accesskit",
+    "default_fonts",
+    "wayland",
+    "x11",
+] }
 egui_plot = "0.31"
 
 [lints]
