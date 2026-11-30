@@ -1,0 +1,180 @@
+{
+  "grid_width": 4,
+  "grid_height": 3,
+  "ticks": 12,
+  "heldout_samples": 24,
+  "baseline_dataset": {
+    "total_decisions": 24,
+    "forward_passes": 24,
+    "cache_hits": 0,
+    "forward_ms_total": 69288.972816,
+    "forward_ms_mean": 2887.0405339999998,
+    "mean_confidence": 0.05310416221618652,
+    "mean_act_probability": 1.0,
+    "mae_vs_reference": 0.04229176732875148,
+    "rmse_vs_reference": 0.06932514778315262,
+    "r2_vs_reference": -0.01037654291729484,
+    "class_accuracy": 0.4583333333333333,
+    "ece": 0.1305603223542372
+  },
+  "finetune": {
+    "train_records": 32,
+    "epochs": 3,
+    "optimizer_steps": 3,
+    "training_seconds": 344.04486673,
+    "output_dir": "/home/timerertim/.cache/laya-rs/pbma-eco-finetuned"
+  },
+  "finetuned_dataset": {
+    "total_decisions": 24,
+    "forward_passes": 24,
+    "cache_hits": 0,
+    "forward_ms_total": 70079.361822,
+    "forward_ms_mean": 2919.9734092500003,
+    "mean_confidence": 0.0786204735438029,
+    "mean_act_probability": 1.0,
+    "mae_vs_reference": 0.04186691523587113,
+    "rmse_vs_reference": 0.07057288037802784,
+    "r2_vs_reference": -0.04707389769800652,
+    "class_accuracy": 0.4583333333333333,
+    "ece": 0.09856808061401048
+  },
+  "distilled_rf_dataset": {
+    "total_decisions": 24,
+    "predict_ms_total": 0.06873,
+    "predict_us_mean": 2.86375,
+    "mae_vs_reference": 0.04211692987840252,
+    "rmse_vs_reference": 0.07007582390860012,
+    "r2_vs_reference": -0.03237640973299305,
+    "mae_vs_teacher": 0.008434566499918727
+  },
+  "oracle_rf_dataset": {
+    "total_decisions": 24,
+    "predict_ms_total": 0.114669,
+    "predict_us_mean": 4.777875,
+    "mae_vs_reference": 0.01637520654378086,
+    "rmse_vs_reference": 0.026181117607394448,
+    "r2_vs_reference": 0.8558953449916935,
+    "mae_vs_teacher": null
+  },
+  "world_baseline": {
+    "label": "baseline_laya",
+    "wall_ms": 138595.557589,
+    "final_tick": 12,
+    "final_total_pop": 317.1861722815393,
+    "final_gamma": 2,
+    "final_alpha": 2.0,
+    "final_beta": 1.0,
+    "final_shannon": 0.6930333184748616,
+    "final_species": [
+      [
+        "cryophile",
+        156.19987744310205
+      ],
+      [
+        "thermophile",
+        160.98629483843717
+      ]
+    ],
+    "cbor_bytes": 16175
+  },
+  "world_finetuned": {
+    "label": "finetuned_laya",
+    "wall_ms": 139066.923287,
+    "final_tick": 12,
+    "final_total_pop": 302.98921067022246,
+    "final_gamma": 2,
+    "final_alpha": 2.0,
+    "final_beta": 1.0,
+    "final_shannon": 0.6928491989614205,
+    "final_species": [
+      [
+        "cryophile",
+        147.79644856025556
+      ],
+      [
+        "thermophile",
+        155.19276210996696
+      ]
+    ],
+    "cbor_bytes": 16175
+  },
+  "world_distilled_rf": {
+    "label": "distilled_rf",
+    "wall_ms": 3.4910140000000003,
+    "final_tick": 12,
+    "final_total_pop": 317.4899919751686,
+    "final_gamma": 2,
+    "final_alpha": 2.0,
+    "final_beta": 1.0,
+    "final_shannon": 0.693135596792315,
+    "final_species": [
+      [
+        "cryophile",
+        157.98091547732471
+      ],
+      [
+        "thermophile",
+        159.50907649784392
+      ]
+    ],
+    "cbor_bytes": 16175
+  },
+  "world_reference_formula": {
+    "label": "reference_formula",
+    "wall_ms": 2.583451,
+    "final_tick": 12,
+    "final_total_pop": 828.6482534416266,
+    "final_gamma": 2,
+    "final_alpha": 2.0,
+    "final_beta": 1.0,
+    "final_shannon": 0.662499251833464,
+    "final_species": [
+      [
+        "cryophile",
+        516.374988323901
+      ],
+      [
+        "thermophile",
+        312.2732651177257
+      ]
+    ],
+    "cbor_bytes": 16175
+  },
+  "baseline_sim_telemetry": {
+    "total_decisions": 288,
+    "forward_passes": 48,
+    "cache_hits": 240,
+    "forward_ms_total": 138591.22955999992,
+    "forward_ms_mean": 2887.3172824999983,
+    "mean_confidence": 0.05079121390978495,
+    "mean_act_probability": 1.0,
+    "mae_vs_reference": 0.10934717944374736,
+    "rmse_vs_reference": 0.13829174911946324,
+    "r2_vs_reference": -0.5664973479464206,
+    "class_accuracy": 0.5,
+    "ece": 0.16431521707110935
+  },
+  "finetuned_sim_telemetry": {
+    "total_decisions": 288,
+    "forward_passes": 48,
+    "cache_hits": 240,
+    "forward_ms_total": 139062.70507999999,
+    "forward_ms_mean": 2897.1396891666664,
+    "mean_confidence": 0.07062000284592311,
+    "mean_act_probability": 1.0,
+    "mae_vs_reference": 0.10893347477352816,
+    "rmse_vs_reference": 0.140570977424629,
+    "r2_vs_reference": -0.6098440809252137,
+    "class_accuracy": 0.5,
+    "ece": 0.13495691286193
+  },
+  "rf_sim_telemetry": {
+    "total_decisions": 288,
+    "predict_ms_total": 0.6183749999999998,
+    "predict_us_mean": 2.147135416666666,
+    "mae_vs_reference": 0.11025092791701642,
+    "rmse_vs_reference": 0.1389347912687781,
+    "r2_vs_reference": -0.5785151022076178,
+    "mae_vs_teacher": null
+  }
+}

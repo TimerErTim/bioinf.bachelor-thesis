@@ -1,0 +1,717 @@
+[
+  {
+    "tick": 0,
+    "total_population": 288.0,
+    "total_gas_mass": 1200.0,
+    "gamma_diversity": 2,
+    "alpha_diversity_occupied": 2.0,
+    "alpha_diversity_world": 2.0,
+    "beta_diversity": 1.0,
+    "shannon_diversity": 0.6931471805599453,
+    "simpson_diversity": 0.5,
+    "occupied_cells": 12,
+    "total_cells": 12,
+    "occupancy_fraction": 1.0,
+    "mean_temperature_k": 287.5,
+    "min_temperature_k": 278.75,
+    "max_temperature_k": 305.0,
+    "mean_light": 0.8499999999999998,
+    "mean_uv": 0.0,
+    "species_populations": [
+      [
+        "cryophile",
+        144.0
+      ],
+      [
+        "thermophile",
+        144.0
+      ]
+    ],
+    "gas_totals": [
+      [
+        "O2",
+        252.0
+      ],
+      [
+        "CO2",
+        12.0
+      ],
+      [
+        "CH4",
+        0.0
+      ],
+      [
+        "H2O",
+        0.0
+      ],
+      [
+        "O3",
+        0.0
+      ],
+      [
+        "N2",
+        936.0
+      ]
+    ]
+  },
+  {
+    "tick": 1,
+    "total_population": 314.90468858531545,
+    "total_gas_mass": 1200.0,
+    "gamma_diversity": 2,
+    "alpha_diversity_occupied": 2.0,
+    "alpha_diversity_world": 2.0,
+    "beta_diversity": 1.0,
+    "shannon_diversity": 0.6925457534051688,
+    "simpson_diversity": 0.4993986934264364,
+    "occupied_cells": 12,
+    "total_cells": 12,
+    "occupancy_fraction": 1.0,
+    "mean_temperature_k": 287.5,
+    "min_temperature_k": 278.75,
+    "max_temperature_k": 305.0,
+    "mean_light": 0.8499999999999998,
+    "mean_uv": 0.0,
+    "species_populations": [
+      [
+        "cryophile",
+        162.91258897832665
+      ],
+      [
+        "thermophile",
+        151.99209960698886
+      ]
+    ],
+    "gas_totals": [
+      [
+        "O2",
+        252.0
+      ],
+      [
+        "CO2",
+        12.0
+      ],
+      [
+        "CH4",
+        0.0
+      ],
+      [
+        "H2O",
+        0.0
+      ],
+      [
+        "O3",
+        0.0
+      ],
+      [
+        "N2",
+        936.0
+      ]
+    ]
+  },
+  {
+    "tick": 2,
+    "total_population": 346.7573190031358,
+    "total_gas_mass": 1200.0,
+    "gamma_diversity": 2,
+    "alpha_diversity_occupied": 2.0,
+    "alpha_diversity_world": 2.0,
+    "beta_diversity": 1.0,
+    "shannon_diversity": 0.6908393082081423,
+    "simpson_diversity": 0.49769390362020693,
+    "occupied_cells": 12,
+    "total_cells": 12,
+    "occupancy_fraction": 1.0,
+    "mean_temperature_k": 287.5,
+    "min_temperature_k": 278.75,
+    "max_temperature_k": 305.0,
+    "mean_light": 0.8499999999999998,
+    "mean_uv": 0.0,
+    "species_populations": [
+      [
+        "cryophile",
+        185.1533463476526
+      ],
+      [
+        "thermophile",
+        161.60397265548315
+      ]
+    ],
+    "gas_totals": [
+      [
+        "O2",
+        252.0
+      ],
+      [
+        "CO2",
+        12.0
+      ],
+      [
+        "CH4",
+        0.0
+      ],
+      [
+        "H2O",
+        0.0
+      ],
+      [
+        "O3",
+        0.0
+      ],
+      [
+        "N2",
+        936.0
+      ]
+    ]
+  },
+  {
+    "tick": 3,
+    "total_population": 383.6937915268129,
+    "total_gas_mass": 1200.0,
+    "gamma_diversity": 2,
+    "alpha_diversity_occupied": 2.0,
+    "alpha_diversity_world": 2.0,
+    "beta_diversity": 1.0,
+    "shannon_diversity": 0.6882518371939974,
+    "simpson_diversity": 0.49511264999214377,
+    "occupied_cells": 12,
+    "total_cells": 12,
+    "occupancy_fraction": 1.0,
+    "mean_temperature_k": 287.5,
+    "min_temperature_k": 278.75,
+    "max_temperature_k": 305.0,
+    "mean_light": 0.8499999999999998,
+    "mean_uv": 0.0,
+    "species_populations": [
+      [
+        "cryophile",
+        210.81423864746128
+      ],
+      [
+        "thermophile",
+        172.87955287935142
+      ]
+    ],
+    "gas_totals": [
+      [
+        "O2",
+        252.0
+      ],
+      [
+        "CO2",
+        12.0
+      ],
+      [
+        "CH4",
+        0.0
+      ],
+      [
+        "H2O",
+        0.0
+      ],
+      [
+        "O3",
+        0.0
+      ],
+      [
+        "N2",
+        936.0
+      ]
+    ]
+  },
+  {
+    "tick": 4,
+    "total_population": 425.5140178542605,
+    "total_gas_mass": 1200.0,
+    "gamma_diversity": 2,
+    "alpha_diversity_occupied": 2.0,
+    "alpha_diversity_world": 2.0,
+    "beta_diversity": 1.0,
+    "shannon_diversity": 0.6850729056233489,
+    "simpson_diversity": 0.49194747987706267,
+    "occupied_cells": 12,
+    "total_cells": 12,
+    "occupancy_fraction": 1.0,
+    "mean_temperature_k": 287.5,
+    "min_temperature_k": 278.75,
+    "max_temperature_k": 305.0,
+    "mean_light": 0.8499999999999998,
+    "mean_uv": 0.0,
+    "species_populations": [
+      [
+        "cryophile",
+        239.75707228858022
+      ],
+      [
+        "thermophile",
+        185.75694556568044
+      ]
+    ],
+    "gas_totals": [
+      [
+        "O2",
+        252.0
+      ],
+      [
+        "CO2",
+        12.0
+      ],
+      [
+        "CH4",
+        0.0
+      ],
+      [
+        "H2O",
+        0.0
+      ],
+      [
+        "O3",
+        0.0
+      ],
+      [
+        "N2",
+        936.0
+      ]
+    ]
+  },
+  {
+    "tick": 5,
+    "total_population": 471.62589919909607,
+    "total_gas_mass": 1200.0,
+    "gamma_diversity": 2,
+    "alpha_diversity_occupied": 2.0,
+    "alpha_diversity_world": 2.0,
+    "beta_diversity": 1.0,
+    "shannon_diversity": 0.6816028660986679,
+    "simpson_diversity": 0.4885001781237732,
+    "occupied_cells": 12,
+    "total_cells": 12,
+    "occupancy_fraction": 1.0,
+    "mean_temperature_k": 287.5,
+    "min_temperature_k": 278.75,
+    "max_temperature_k": 305.0,
+    "mean_light": 0.8499999999999998,
+    "mean_uv": 0.0,
+    "species_populations": [
+      [
+        "cryophile",
+        271.5754771311667
+      ],
+      [
+        "thermophile",
+        200.0504220679294
+      ]
+    ],
+    "gas_totals": [
+      [
+        "O2",
+        252.0
+      ],
+      [
+        "CO2",
+        12.0
+      ],
+      [
+        "CH4",
+        0.0
+      ],
+      [
+        "H2O",
+        0.0
+      ],
+      [
+        "O3",
+        0.0
+      ],
+      [
+        "N2",
+        936.0
+      ]
+    ]
+  },
+  {
+    "tick": 6,
+    "total_population": 521.0829760558527,
+    "total_gas_mass": 1200.0,
+    "gamma_diversity": 2,
+    "alpha_diversity_occupied": 2.0,
+    "alpha_diversity_world": 2.0,
+    "beta_diversity": 1.0,
+    "shannon_diversity": 0.6781025814541681,
+    "simpson_diversity": 0.4850310002613063,
+    "occupied_cells": 12,
+    "total_cells": 12,
+    "occupancy_fraction": 1.0,
+    "mean_temperature_k": 287.5,
+    "min_temperature_k": 278.75,
+    "max_temperature_k": 305.0,
+    "mean_light": 0.8499999999999998,
+    "mean_uv": 0.0,
+    "species_populations": [
+      [
+        "cryophile",
+        305.62194164460215
+      ],
+      [
+        "thermophile",
+        215.46103441125058
+      ]
+    ],
+    "gas_totals": [
+      [
+        "O2",
+        252.0
+      ],
+      [
+        "CO2",
+        12.0
+      ],
+      [
+        "CH4",
+        0.0
+      ],
+      [
+        "H2O",
+        0.0
+      ],
+      [
+        "O3",
+        0.0
+      ],
+      [
+        "N2",
+        936.0
+      ]
+    ]
+  },
+  {
+    "tick": 7,
+    "total_population": 572.7220832334712,
+    "total_gas_mass": 1200.0,
+    "gamma_diversity": 2,
+    "alpha_diversity_occupied": 2.0,
+    "alpha_diversity_world": 2.0,
+    "beta_diversity": 1.0,
+    "shannon_diversity": 0.6747618865076073,
+    "simpson_diversity": 0.4817276582294019,
+    "occupied_cells": 12,
+    "total_cells": 12,
+    "occupancy_fraction": 1.0,
+    "mean_temperature_k": 287.5,
+    "min_temperature_k": 278.75,
+    "max_temperature_k": 305.0,
+    "mean_light": 0.8499999999999998,
+    "mean_uv": 0.0,
+    "species_populations": [
+      [
+        "cryophile",
+        341.1037192394572
+      ],
+      [
+        "thermophile",
+        231.61836399401383
+      ]
+    ],
+    "gas_totals": [
+      [
+        "O2",
+        252.0
+      ],
+      [
+        "CO2",
+        12.0
+      ],
+      [
+        "CH4",
+        0.0
+      ],
+      [
+        "H2O",
+        0.0
+      ],
+      [
+        "O3",
+        0.0
+      ],
+      [
+        "N2",
+        936.0
+      ]
+    ]
+  },
+  {
+    "tick": 8,
+    "total_population": 625.3513872869435,
+    "total_gas_mass": 1200.0,
+    "gamma_diversity": 2,
+    "alpha_diversity_occupied": 2.0,
+    "alpha_diversity_world": 2.0,
+    "beta_diversity": 1.0,
+    "shannon_diversity": 0.6716925211886791,
+    "simpson_diversity": 0.47869921938065496,
+    "occupied_cells": 12,
+    "total_cells": 12,
+    "occupancy_fraction": 1.0,
+    "mean_temperature_k": 287.5,
+    "min_temperature_k": 278.75,
+    "max_temperature_k": 305.0,
+    "mean_light": 0.8499999999999998,
+    "mean_uv": 0.0,
+    "species_populations": [
+      [
+        "cryophile",
+        377.2124122186095
+      ],
+      [
+        "thermophile",
+        248.13897506833385
+      ]
+    ],
+    "gas_totals": [
+      [
+        "O2",
+        252.0
+      ],
+      [
+        "CO2",
+        12.0
+      ],
+      [
+        "CH4",
+        0.0
+      ],
+      [
+        "H2O",
+        0.0
+      ],
+      [
+        "O3",
+        0.0
+      ],
+      [
+        "N2",
+        936.0
+      ]
+    ]
+  },
+  {
+    "tick": 9,
+    "total_population": 677.9142022419321,
+    "total_gas_mass": 1200.0,
+    "gamma_diversity": 2,
+    "alpha_diversity_occupied": 2.0,
+    "alpha_diversity_world": 2.0,
+    "beta_diversity": 1.0,
+    "shannon_diversity": 0.6689405450217994,
+    "simpson_diversity": 0.4759893245245328,
+    "occupied_cells": 12,
+    "total_cells": 12,
+    "occupancy_fraction": 1.0,
+    "mean_temperature_k": 287.5,
+    "min_temperature_k": 278.75,
+    "max_temperature_k": 305.0,
+    "mean_light": 0.8499999999999998,
+    "mean_uv": 0.0,
+    "species_populations": [
+      [
+        "cryophile",
+        413.2353956550063
+      ],
+      [
+        "thermophile",
+        264.67880658692576
+      ]
+    ],
+    "gas_totals": [
+      [
+        "O2",
+        252.0
+      ],
+      [
+        "CO2",
+        12.0
+      ],
+      [
+        "CH4",
+        0.0
+      ],
+      [
+        "H2O",
+        0.0
+      ],
+      [
+        "O3",
+        0.0
+      ],
+      [
+        "N2",
+        936.0
+      ]
+    ]
+  },
+  {
+    "tick": 10,
+    "total_population": 729.5803529622717,
+    "total_gas_mass": 1200.0,
+    "gamma_diversity": 2,
+    "alpha_diversity_occupied": 2.0,
+    "alpha_diversity_world": 2.0,
+    "beta_diversity": 1.0,
+    "shannon_diversity": 0.6665072888766228,
+    "simpson_diversity": 0.47359752345651696,
+    "occupied_cells": 12,
+    "total_cells": 12,
+    "occupancy_fraction": 1.0,
+    "mean_temperature_k": 287.5,
+    "min_temperature_k": 278.75,
+    "max_temperature_k": 305.0,
+    "mean_light": 0.8499999999999998,
+    "mean_uv": 0.0,
+    "species_populations": [
+      [
+        "cryophile",
+        448.61650887982705
+      ],
+      [
+        "thermophile",
+        280.9638440824448
+      ]
+    ],
+    "gas_totals": [
+      [
+        "O2",
+        252.0
+      ],
+      [
+        "CO2",
+        12.0
+      ],
+      [
+        "CH4",
+        0.0
+      ],
+      [
+        "H2O",
+        0.0
+      ],
+      [
+        "O3",
+        0.0
+      ],
+      [
+        "N2",
+        936.0
+      ]
+    ]
+  },
+  {
+    "tick": 11,
+    "total_population": 779.8286221267285,
+    "total_gas_mass": 1200.0,
+    "gamma_diversity": 2,
+    "alpha_diversity_occupied": 2.0,
+    "alpha_diversity_world": 2.0,
+    "beta_diversity": 1.0,
+    "shannon_diversity": 0.6643658284522713,
+    "simpson_diversity": 0.4714958481529392,
+    "occupied_cells": 12,
+    "total_cells": 12,
+    "occupancy_fraction": 1.0,
+    "mean_temperature_k": 287.5,
+    "min_temperature_k": 278.75,
+    "max_temperature_k": 305.0,
+    "mean_light": 0.8499999999999998,
+    "mean_uv": 0.0,
+    "species_populations": [
+      [
+        "cryophile",
+        483.0118573540419
+      ],
+      [
+        "thermophile",
+        296.8167647726864
+      ]
+    ],
+    "gas_totals": [
+      [
+        "O2",
+        252.0
+      ],
+      [
+        "CO2",
+        12.0
+      ],
+      [
+        "CH4",
+        0.0
+      ],
+      [
+        "H2O",
+        0.0
+      ],
+      [
+        "O3",
+        0.0
+      ],
+      [
+        "N2",
+        936.0
+      ]
+    ]
+  },
+  {
+    "tick": 12,
+    "total_population": 828.6482534416266,
+    "total_gas_mass": 1200.0,
+    "gamma_diversity": 2,
+    "alpha_diversity_occupied": 2.0,
+    "alpha_diversity_world": 2.0,
+    "beta_diversity": 1.0,
+    "shannon_diversity": 0.662499251833464,
+    "simpson_diversity": 0.46966647312935095,
+    "occupied_cells": 12,
+    "total_cells": 12,
+    "occupancy_fraction": 1.0,
+    "mean_temperature_k": 287.5,
+    "min_temperature_k": 278.75,
+    "max_temperature_k": 305.0,
+    "mean_light": 0.8499999999999998,
+    "mean_uv": 0.0,
+    "species_populations": [
+      [
+        "cryophile",
+        516.374988323901
+      ],
+      [
+        "thermophile",
+        312.2732651177257
+      ]
+    ],
+    "gas_totals": [
+      [
+        "O2",
+        252.0
+      ],
+      [
+        "CO2",
+        12.0
+      ],
+      [
+        "CH4",
+        0.0
+      ],
+      [
+        "H2O",
+        0.0
+      ],
+      [
+        "O3",
+        0.0
+      ],
+      [
+        "N2",
+        936.0
+      ]
+    ]
+  }
+]

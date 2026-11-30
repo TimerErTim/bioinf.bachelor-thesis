@@ -36,6 +36,13 @@ library, and runnable binaries:
   mass-conserving diffusion cellular automaton, a logistic population
   behavior, an overcrowding-driven migration policy, a deterministic
   evolution engine, and a metrics recorder.
+- `pbma-laya`: decision-model integration and distillation crate built on
+  `laya-rs2` (`candle`) @src-laya-rs and `smartcore`. It supplies
+  `LayaBehavior` (querying `laya::RLAgent` with typed five-level `QType::Score`
+  ecological prompts, confidence/ECE telemetry, and optional exact-state
+  memoization), an RLCD fine-tuning harness (`laya::Trainer` with automatic
+  F16-to-F32 checkpoint conversion), and `RandomForestBehavior` for distilling
+  neural decision policies into microsecond-latency classical trees.
 - `runnables/pbma-cli` and `runnables/pbma-gui`: binaries that wire concrete
   adapters to the kernel or inspect recorded runs. `pbma-cli` drives headless
   runs and can stream normalized CBOR traces alongside CSV metrics via
@@ -185,7 +192,7 @@ the modification structure itself decides when speciation happens, without
 a hand-coded threshold. This is planned work (marked as TODO in the kernel
 and tracked in the roadmap) and does not affect the current experiments.
 
-== Closed-form behavior surrogate
+== Closed-form behavior surrogate and decision-model distillation
 
 As the first stand-in for a behavior formula derived from offline
 reinforcement learning, a second behavior adapter evaluates a closed-form
@@ -200,6 +207,16 @@ interior equilibrium where growth and mortality cancel, and that this
 equilibrium lies between the low-density and high-density regimes — the
 qualitative property a learned policy must reproduce before it can
 replace the surrogate.
+
+To evaluate real typed decision models behind the same `PopulationBehavior`
+port, `pbma-laya` maps local `CellContext` snapshots into compact JSON states
+(`EcoStateFeatures`) and issues a five-level ordinal `QType::Score` query whose
+probability distribution maps onto discrete anchor growth rates
+($-0.08, -0.02, 0.00, +0.08, +0.20$). The same feature representation feeds both
+the `laya::Trainer` RLCD fine-tuning loop and `RandomForestBehavior`, allowing
+fair side-by-side comparison across zero-shot Laya, fine-tuned Laya, distilled
+Random Forest, and the analytic surrogate on identical worlds via `MultiRecorder`
+CBOR traces and `EcologicalMetricsRecorder`.
 
 == Verification and benchmarks
 
