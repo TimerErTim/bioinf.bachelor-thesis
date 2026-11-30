@@ -77,6 +77,29 @@ of the tick, and the recorder decides what to extract — a few aggregates,
 detailed rows, or a verbatim snapshot of every cell on every tick. The kernel
 itself knows no metrics at all.
 
+To support simultaneous telemetry extraction and replay capture without coupling
+individual recorders, `pbma-core` provides two generic primitives:
+
+- *Parallel recorder fan-out (`MultiRecorder`, `SharedRecorder`):* `MultiRecorder`
+  merges an arbitrary list of `Recorder + Send` adapters and invokes them in
+  parallel across `rayon` worker threads against the immutable `&World` snapshot
+  of each tick. `SharedRecorder<R>` wraps any `Send` recorder in an
+  `Arc<Mutex<R>>` handle so callers retain typed access to recorded results
+  after the simulation finishes.
+- *Normalized CBOR trace stream (`snapshot`):* `CborTraceRecorder` encodes a
+  compact, versioned sequence of CBOR `TraceFrame` records to any `Write`
+  stream (`TraceHeader` once at the start of the stream, followed by one
+  `TickSnapshot` per tick storing `f32` cell states and dense per-tick species
+  indices). `read_trace_cbor` / `read_trace_cbor_file` parse this stream back
+  into an in-memory `Trace` for offline inspection and GUI replay.
+
+In `pbma-sim`, `EcologicalMetricsRecorder` builds on the same `Recorder` port to
+capture per-tick thesis insight metrics: global richness ($gamma$-diversity),
+mean local richness across occupied cells ($alpha$-diversity), Whittaker
+differentiation ($beta = gamma slash alpha$), global Shannon and Gini-Simpson
+indices, occupancy fraction, per-species totals, and atmospheric gas/temperature/UV
+summaries exportable as CSV or JSON.
+
 == Determinism rules
 
 Reproducibility is a hard requirement for the experiments of this thesis, and

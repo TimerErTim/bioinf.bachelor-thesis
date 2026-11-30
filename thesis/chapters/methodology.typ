@@ -64,8 +64,8 @@ Training a custom reinforcement learning model for predicting species <-> specie
 
 Species <-> species and environment -> species interactions are instead answered by small, open-source, typesafe "System 1" decision models, e.g.:
 
-- JevK5: open-weight model (Apache-2.0), answers typed yes/no, choice, and score questions with calibrated probabilities in a single forward pass, without generating text.
-- Laya: open-source non-autoregressive decision model; the base checkpoint is intended as a foundation to be fine-tuned for the ecological interaction decisions in this work.
+- JevK5: open-weight model (Apache-2.0), answers typed yes/no, choice, and score questions with calibrated probabilities in a single forward pass, without generating text @src-jevk5.
+- Laya: open-source non-autoregressive decision model (`convaiinnovations/laya`) @src-laya, executed and fine-tuned natively in Rust via `laya-rs` (ModernBERT encoder and decision head on `candle` with RLCD training support) @src-laya-rs; the base checkpoint is evaluated as a zero-shot baseline and then fine-tuned for ecological interaction decisions before classical distillation.
 
 The models receive the state of a cell (species present, population amounts, environmental conditions) and a set of typed questions and return a probability distribution over the possible options. These probabilities then parameterize the population update step (reproduction, predation, migration pressure, trait adaptation), which keeps the runtime decisions cheap, deterministic in shape, and inspectable.
 

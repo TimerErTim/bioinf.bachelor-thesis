@@ -35,5 +35,5 @@ pub use diffusion::DiffusionStep;
 pub use evolution::VariationEngine;
 pub use formula::FormulaBehavior;
 pub use migration::OvercrowdingMigration;
-pub use recorder::VecRecorder;
+pub use recorder::{EcologicalMetricsRecorder, EcologicalTickMetrics, VecRecorder};
 pub use rng::SplitMixRng;
