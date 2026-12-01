@@ -1,11 +1,11 @@
 //! Headless PBMA runner: config -> tick loop -> CSV metrics.
 
-use std::io::Write;
+use std::io::{BufWriter, Write};
 use std::path::PathBuf;
 
 use pbma_core::grid::coords::Topology;
 use pbma_core::model::{GasId, Species, SpeciesTraits};
-use pbma_core::{TickDriver, World, WorldBuilder};
+use pbma_core::{CborTraceRecorder, MultiRecorder, SharedRecorder, TickDriver, WorldBuilder};
 use pbma_sim::{DiffusionStep, LogisticBehavior, OvercrowdingMigration, VecRecorder};
 use serde::Deserialize;
 
@@ -29,6 +29,8 @@ pub struct Config {
     pub initial_light: f64,
     /// Optional CSV output path; stdout when absent.
     pub output: Option<PathBuf>,
+    /// Optional CBOR trace output path for `pbma-gui` replay.
+    pub cbor_output: Option<PathBuf>,
 }
 
 impl Default for Config {
@@ -42,12 +44,14 @@ impl Default for Config {
             initial_temperature: 300.0,
             initial_light: 0.5,
             output: None,
+            cbor_output: None,
         }
     }
 }
 
 fn main() {
     let mut config = Config::default();
+    let mut cbor_override: Option<PathBuf> = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         if arg == "--config" {
@@ -55,12 +59,18 @@ fn main() {
             let raw = std::fs::read_to_string(&path)
                 .unwrap_or_else(|e| die(&format!("read {path:?}: {e}")));
             config = toml::from_str(&raw).unwrap_or_else(|e| die(&format!("parse {path:?}: {e}")));
+        } else if arg == "--cbor" {
+            let path = args.next().unwrap_or_else(|| die("--cbor needs a path"));
+            cbor_override = Some(PathBuf::from(path));
         } else if arg == "--help" || arg == "-h" {
             print_help();
             return;
         } else {
             die(&format!("unknown argument {arg:?} (try --help)"));
         }
+    }
+    if cbor_override.is_some() {
+        config.cbor_output = cbor_override;
     }
 
     run(config);
@@ -84,22 +94,37 @@ fn run(config: Config) {
         .build()
         .unwrap_or_else(|e| die(&format!("build world: {e}")));
 
-    struct RcRecorder(std::rc::Rc<std::cell::RefCell<VecRecorder>>);
-    impl pbma_core::ports::Recorder for RcRecorder {
-        fn record(&mut self, tick: u64, world: &World) {
-            self.0.borrow_mut().record(tick, world);
-        }
-    }
-    let shared = std::rc::Rc::new(std::cell::RefCell::new(VecRecorder::default()));
+    let shared_csv = SharedRecorder::new(VecRecorder::default());
+    let mut multi = MultiRecorder::new().with(shared_csv.clone());
+    let cbor_handle = config.cbor_output.as_ref().map(|path| {
+        let file = std::fs::File::create(path)
+            .unwrap_or_else(|e| die(&format!("create {}: {e}", path.display())));
+        let rec = SharedRecorder::new(CborTraceRecorder::new(BufWriter::new(file)));
+        multi.push(rec.clone());
+        rec
+    });
+
     let mut driver = TickDriver::new(
         Box::new(DiffusionStep::new(config.diffusion)),
         Box::new(LogisticBehavior),
         Box::new(OvercrowdingMigration),
-        Box::new(RcRecorder(std::rc::Rc::clone(&shared))),
+        Box::new(multi),
     );
 
     for tick in 0..config.ticks {
         driver.tick(&mut world, tick);
+    }
+
+    if let Some(cbor) = cbor_handle {
+        let mut guard = cbor
+            .lock()
+            .unwrap_or_else(|e| die(&format!("cbor lock: {e}")));
+        if let Some(err) = guard.last_error() {
+            die(&format!("write cbor trace: {err}"));
+        }
+        guard
+            .flush()
+            .unwrap_or_else(|e| die(&format!("flush cbor trace: {e}")));
     }
 
     let mut out: Box<dyn Write> = match &config.output {
@@ -109,14 +134,17 @@ fn run(config: Config) {
         None => Box::new(std::io::stdout().lock()),
     };
     writeln!(out, "tick,metric,value").unwrap_or_else(|e| die(&format!("write csv: {e}")));
-    for (tick, metric, value) in shared.borrow_mut().drain() {
+    let mut csv_guard = shared_csv
+        .lock()
+        .unwrap_or_else(|e| die(&format!("csv lock: {e}")));
+    for (tick, metric, value) in csv_guard.drain() {
         writeln!(out, "{tick},{metric},{value}")
             .unwrap_or_else(|e| die(&format!("write csv: {e}")));
     }
 }
 
 fn print_help() {
-    println!("pbma-cli --config <config.toml>");
+    println!("pbma-cli [--config <config.toml>] [--cbor <trace.cbor>]");
     println!("Runs the population-based multi-agent simulation and emits CSV metrics.");
 }
 

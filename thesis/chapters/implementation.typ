@@ -36,9 +36,23 @@ library, and runnable binaries:
   mass-conserving diffusion cellular automaton, a logistic population
   behavior, an overcrowding-driven migration policy, a deterministic
   evolution engine, and a metrics recorder.
+- `pbma-laya`: decision-model integration and distillation crate built on
+  `laya-rs2` (`candle`) @src-laya-rs and `smartcore` @src-smartcore. It supplies
+  `LayaBehavior` (querying `laya::RLAgent` with typed five-level `QType::Score`
+  ecological prompts, confidence/ECE telemetry @src-guo-calibration-2017, and
+  optional exact-state memoization), an RLCD fine-tuning harness
+  (`laya::Trainer` with automatic F16-to-F32 checkpoint conversion), and
+  `RandomForestBehavior` @src-breiman-random-forests-2001 for distilling neural
+  decision policies into microsecond-latency classical trees.
 - `runnables/pbma-cli` and `runnables/pbma-gui`: binaries that wire concrete
-  adapters to the kernel. Only binaries wire concrete adapters to the
-  kernel; the kernel never references adapter code.
+  adapters to the kernel or inspect recorded runs. `pbma-cli` drives headless
+  runs and can stream normalized CBOR traces alongside CSV metrics via
+  `MultiRecorder`, while `pbma-gui` provides an offline timeline replay
+  inspector (`eframe` + `egui_plot`) that consumes `pbma-core::snapshot` CBOR
+  traces without embedding any simulation logic (displaying spatial grid
+  heatmaps, species/cell inspection, and synchronized population, biodiversity,
+  and atmospheric time-series plots). Only binaries wire concrete adapters to
+  the kernel; the kernel never references adapter code.
 
 The dependency direction is strictly inward: `core` ← `sim`, with binaries
 at the outside. This realizes dependency inversion at the compiler level:
@@ -76,6 +90,33 @@ consumer-defined: the kernel hands the recorder the complete final world state
 of the tick, and the recorder decides what to extract — a few aggregates,
 detailed rows, or a verbatim snapshot of every cell on every tick. The kernel
 itself knows no metrics at all.
+
+To support simultaneous telemetry extraction and replay capture without coupling
+individual recorders, `pbma-core` provides two generic primitives:
+
+- *Parallel recorder fan-out (`MultiRecorder`, `SharedRecorder`):* `MultiRecorder`
+  merges an arbitrary list of `Recorder + Send` adapters and invokes them in
+  parallel across `rayon` worker threads against the immutable `&World` snapshot
+  of each tick. `SharedRecorder<R>` wraps any `Send` recorder in an
+  `Arc<Mutex<R>>` handle so callers retain typed access to recorded results
+  after the simulation finishes.
+- *Normalized CBOR trace stream (`snapshot`):* `CborTraceRecorder` encodes a
+  compact, versioned sequence of Concise Binary Object Representation (CBOR)
+  @src-cbor-rfc8949 `TraceFrame` records (`ciborium`) to any `Write` stream:
+  one `TraceHeader` (dimensions, topology, gas symbols, trait keys, planetary
+  and orbital parameters) followed by one `TickSnapshot` per tick storing
+  `f32` cell states and dense per-tick `(species_idx, amount)` population
+  pairs referencing a per-tick `SpeciesSnapshot` table. `read_trace_cbor` /
+  `read_trace_cbor_file` parse this stream back into an in-memory `Trace` for
+  offline inspection and GUI replay.
+
+In `pbma-sim`, `EcologicalMetricsRecorder` builds on the same `Recorder` port to
+capture per-tick thesis insight metrics: global richness ($gamma$-diversity),
+mean local richness across occupied cells ($alpha$-diversity), Whittaker
+differentiation ($beta = gamma slash alpha$) @src:whittaker-alpha-beta-diversity,
+global Shannon @src-shannon-1948 and Gini--Simpson @src-simpson-1949 indices,
+occupancy fraction, per-species totals, and atmospheric gas/temperature/UV
+summaries exportable as CSV or JSON.
 
 == Determinism rules
 
@@ -156,7 +197,7 @@ the modification structure itself decides when speciation happens, without
 a hand-coded threshold. This is planned work (marked as TODO in the kernel
 and tracked in the roadmap) and does not affect the current experiments.
 
-== Closed-form behavior surrogate
+== Closed-form behavior surrogate and decision-model distillation
 
 As the first stand-in for a behavior formula derived from offline
 reinforcement learning, a second behavior adapter evaluates a closed-form
@@ -171,6 +212,16 @@ interior equilibrium where growth and mortality cancel, and that this
 equilibrium lies between the low-density and high-density regimes — the
 qualitative property a learned policy must reproduce before it can
 replace the surrogate.
+
+To evaluate real typed decision models behind the same `PopulationBehavior`
+port, `pbma-laya` maps local `CellContext` snapshots into compact JSON states
+(`EcoStateFeatures`) and issues a five-level ordinal `QType::Score` query whose
+probability distribution maps onto discrete anchor growth rates
+($-0.08, -0.02, 0.00, +0.08, +0.20$). The same feature representation feeds both
+the `laya::Trainer` RLCD fine-tuning loop and `RandomForestBehavior`, allowing
+fair side-by-side comparison across zero-shot Laya, fine-tuned Laya, distilled
+Random Forest, and the analytic surrogate on identical worlds via `MultiRecorder`
+CBOR traces and `EcologicalMetricsRecorder`.
 
 == Verification and benchmarks
 

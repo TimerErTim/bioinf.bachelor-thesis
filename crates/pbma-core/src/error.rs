@@ -57,4 +57,12 @@ pub enum Error {
         /// World height in cells.
         height: u32,
     },
+
+    /// I/O error while reading or writing simulation traces.
+    #[error("i/o error: {0}")]
+    Io(#[from] std::io::Error),
+
+    /// Trace encoding, decoding, or schema validation failure.
+    #[error("trace codec error: {0}")]
+    TraceCodec(String),
 }

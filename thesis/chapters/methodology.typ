@@ -48,6 +48,28 @@ $
   beta = gamma slash alpha
 $ <eq:beta-gamma-alpha-relation>
 
+While Whittaker's $alpha$-, $beta$-, and $gamma$-diversities quantify
+presence-only species richness and spatial turnover, they treat a community with
+equal biomass shares identically to one where a single species accounts for
+99% of all individuals. To capture abundance-weighted evenness alongside
+richness, the telemetry layer additionally evaluates two classical diversity
+indices over the global relative species abundances $p_i = N_i slash sum_(j=1)^S N_j$
+(for $S$ live species with total population $N_i > 0$):
+
+- *Shannon Diversity Index ($H'$)* @src-shannon-1948: measures the information
+  entropy of the species-abundance distribution in nats, reaching $0$ under
+  complete dominance by a single species and $ln S$ when all $S$ species are
+  equally abundant:
+  $
+    H' = -sum_(i=1)^S p_i ln p_i
+  $ <eq:shannon-diversity>
+- *Gini--Simpson Diversity Index ($D_"GS"$)* @src-simpson-1949: gives the
+  probability that two individuals drawn independently at random from the world
+  belong to different species, bounded in $[0, 1 - 1 slash S]$:
+  $
+    D_"GS" = 1 - sum_(i=1)^S p_i^2
+  $ <eq:simpson-diversity>
+
 == Approaches to Agent Control <approaches-agent-control>
 
 How to update the population's attributes, specifically amount present and evolution over time?
@@ -64,10 +86,50 @@ Training a custom reinforcement learning model for predicting species <-> specie
 
 Species <-> species and environment -> species interactions are instead answered by small, open-source, typesafe "System 1" decision models, e.g.:
 
-- JevK5: open-weight model (Apache-2.0), answers typed yes/no, choice, and score questions with calibrated probabilities in a single forward pass, without generating text.
-- Laya: open-source non-autoregressive decision model; the base checkpoint is intended as a foundation to be fine-tuned for the ecological interaction decisions in this work.
+- JevK5: open-weight model (Apache-2.0), answers typed yes/no, choice, and score questions with calibrated probabilities in a single forward pass, without generating text @src-jevk5.
+- Laya: open-source non-autoregressive decision model (`convaiinnovations/laya`) @src-laya, executed and fine-tuned natively in Rust via `laya-rs` (ModernBERT encoder and decision head on `candle` with RLCD training support) @src-laya-rs; the base checkpoint is evaluated as a zero-shot baseline and then fine-tuned for ecological interaction decisions before classical distillation.
 
 The models receive the state of a cell (species present, population amounts, environmental conditions) and a set of typed questions and return a probability distribution over the possible options. These probabilities then parameterize the population update step (reproduction, predation, migration pressure, trait adaptation), which keeps the runtime decisions cheap, deterministic in shape, and inspectable.
+
+=== Ecological Question Formulation, RLCD Fine-Tuning, and Distillation <laya-protocol>
+
+To couple `laya-rs` @src-laya-rs to the `PopulationBehavior` port in a compact,
+inspectable manner, each `(cell, species)` decision is encoded as a compact
+rounded JSON state object (`EcoStateFeatures`) containing ten domain fields:
+`species` (lineage name), `temp_k` (ambient temperature), `opt_temp_k` (species
+optimum), `temp_diff_k` ($T - T_"opt"$), `temp_z` ($|T - T_"opt"| slash T_"tol"$),
+`light` (normalized irradiance in $[0, 1]$), `pop` (local focal population),
+`total_pop` (sum of all species in the cell), `crowd_ratio` ($N slash C_"thresh"$),
+and `growth_trait` (intrinsic growth rate). This state is paired with a single
+five-level ordinal `QType::Score` question asking *"Given the local cell
+environment and species traits, what is the net per-capita population growth
+level this tick?"* over five ordered response anchors $r_0, dots, r_4$:
+
++ Level 0 (`-0.08`): *strong decline* (severe temperature mismatch, darkness, or extreme overcrowding)
++ Level 1 (`-0.02`): *mild decline* (suboptimal temperature or high crowding pressure)
++ Level 2 (`0.00`): *equilibrium* (births balance deaths near carrying capacity)
++ Level 3 (`+0.08`): *moderate growth* (favorable temperature, adequate light, moderate density)
++ Level 4 (`+0.20`): *strong growth* (optimal temperature, high light, low crowding)
+
+Given the calibrated softmax probabilities $p_0, dots, p_4$ returned by Laya,
+the decoded per-capita net growth rate is the expectation
+$hat(r) = sum_(i=0)^4 p_i r_i$, yielding a deterministic population delta
+$Delta N = N dot hat(r)$.
+
+Because general-purpose checkpoints are not trained on ecological dynamics,
+we evaluate three progressive stages against a held-out reference surface:
+(1) *zero-shot baseline* inference, (2) *RLCD domain fine-tuning* via
+`laya::Trainer` (REINFORCE with Gaussian logit exploration and group-mean
+baselines maximizing a strictly proper scoring rule combining log, spherical,
+and ranked probability scores @src-laya-rs), measuring both regression accuracy
+and Expected Calibration Error (ECE) @src-guo-calibration-2017, and
+(3) *classical ML distillation* into a Random Forest regressor
+@src-breiman-random-forests-2001 (`smartcore` @src-smartcore). In the
+distillation stage, the fine-tuned neural teacher labels a set of
+13-dimensional `EcoStateFeatures` vectors (adding `tolerance_k`, `o2`, `co2`,
+and `crowding_thresh`), and a 64-tree Random Forest replaces multi-second
+transformer forward passes at runtime while preserving the teacher's decision
+boundary.
 
 == Species #sym.arrow.l.r Environment: Hard Rule-Based
 

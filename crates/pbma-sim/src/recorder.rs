@@ -1,7 +1,11 @@
-//! In-memory metrics recorder.
+//! In-memory and insight metrics recorders.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
 
 use pbma_core::World;
 use pbma_core::ports::Recorder;
+use serde::{Deserialize, Serialize};
 
 /// Recorder collecting `(tick, metric, value)` rows for later export.
 ///
@@ -46,9 +50,240 @@ impl Recorder for VecRecorder {
     }
 }
 
+/// Comprehensive per-tick ecological and environmental insight metrics for
+/// thesis analysis (`alpha`/`beta`/`gamma` diversity, evenness, occupancy,
+/// per-species totals, and atmospheric summaries).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EcologicalTickMetrics {
+    /// Simulation tick index.
+    pub tick: u64,
+    /// Total population summed across all species and cells.
+    pub total_population: f64,
+    /// Total atmospheric gas mass across all cells.
+    pub total_gas_mass: f64,
+    /// Global species richness ($\gamma$-diversity: live species with total pop > 0).
+    pub gamma_diversity: usize,
+    /// Mean local species richness ($\alpha$-diversity) across occupied cells.
+    pub alpha_diversity_occupied: f64,
+    /// Mean local species richness across all cells (including empty cells).
+    pub alpha_diversity_world: f64,
+    /// Whittaker differentiation $\beta = \gamma / \alpha_{\text{occupied}}$.
+    pub beta_diversity: f64,
+    /// Global Shannon diversity index $H' = -\sum p_i \ln p_i$.
+    pub shannon_diversity: f64,
+    /// Global Gini-Simpson diversity index $1 - \sum p_i^2$.
+    pub simpson_diversity: f64,
+    /// Number of cells containing at least one living population.
+    pub occupied_cells: usize,
+    /// Total grid cell count (`width * height`).
+    pub total_cells: usize,
+    /// Fraction of cells occupied (`occupied_cells / total_cells`).
+    pub occupancy_fraction: f64,
+    /// Mean cell temperature in kelvin.
+    pub mean_temperature_k: f64,
+    /// Minimum cell temperature in kelvin.
+    pub min_temperature_k: f64,
+    /// Maximum cell temperature in kelvin.
+    pub max_temperature_k: f64,
+    /// Mean normalized light across cells.
+    pub mean_light: f64,
+    /// Mean surface UV across cells.
+    pub mean_uv: f64,
+    /// Per-species global population totals sorted deterministically by name.
+    pub species_populations: Vec<(String, f64)>,
+    /// Per-gas global totals in canonical [`GasId`](pbma_core::GasId) order.
+    pub gas_totals: Vec<(String, f64)>,
+}
+
+/// [`Recorder`] capturing [`EcologicalTickMetrics`] every tick for thesis evaluation.
+#[derive(Debug, Default, Clone)]
+pub struct EcologicalMetricsRecorder {
+    rows: Vec<EcologicalTickMetrics>,
+}
+
+impl EcologicalMetricsRecorder {
+    /// Creates an empty insight metrics recorder.
+    #[must_use]
+    pub fn new() -> Self {
+        Self { rows: Vec::new() }
+    }
+
+    /// Returns all recorded per-tick metrics.
+    #[must_use]
+    pub fn rows(&self) -> &[EcologicalTickMetrics] {
+        &self.rows
+    }
+
+    /// Consumes the recorder and returns the collected rows.
+    #[must_use]
+    pub fn into_rows(self) -> Vec<EcologicalTickMetrics> {
+        self.rows
+    }
+
+    /// Formats scalar summary columns as CSV.
+    #[must_use]
+    pub fn to_csv(&self) -> String {
+        let mut out = String::from(
+            "tick,total_population,total_gas_mass,gamma_diversity,alpha_diversity_occupied,alpha_diversity_world,beta_diversity,shannon_diversity,simpson_diversity,occupied_cells,total_cells,occupancy_fraction,mean_temperature_k,min_temperature_k,max_temperature_k,mean_light,mean_uv\n",
+        );
+        for r in &self.rows {
+            let _ = writeln!(
+                out,
+                "{},{:.6},{:.6},{},{:.6},{:.6},{:.6},{:.6},{:.6},{},{},{:.6},{:.4},{:.4},{:.4},{:.6},{:.6}",
+                r.tick,
+                r.total_population,
+                r.total_gas_mass,
+                r.gamma_diversity,
+                r.alpha_diversity_occupied,
+                r.alpha_diversity_world,
+                r.beta_diversity,
+                r.shannon_diversity,
+                r.simpson_diversity,
+                r.occupied_cells,
+                r.total_cells,
+                r.occupancy_fraction,
+                r.mean_temperature_k,
+                r.min_temperature_k,
+                r.max_temperature_k,
+                r.mean_light,
+                r.mean_uv,
+            );
+        }
+        out
+    }
+
+    /// Serializes all recorded rows as pretty JSON.
+    ///
+    /// # Errors
+    /// Returns [`serde_json::Error`] if serialization fails.
+    pub fn to_json_pretty(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string_pretty(&self.rows)
+    }
+}
+
+impl Recorder for EcologicalMetricsRecorder {
+    fn record(&mut self, tick: u64, world: &World) {
+        let total_cells = world.cells().len();
+        let gas_count = world.gases().len();
+        let mut gas_sums = vec![0.0_f64; gas_count];
+        let mut total_gas_mass = 0.0_f64;
+
+        let mut temp_sum = 0.0_f64;
+        let mut min_t = f64::INFINITY;
+        let mut max_t = f64::NEG_INFINITY;
+        let mut light_sum = 0.0_f64;
+        let mut uv_sum = 0.0_f64;
+
+        let mut species_totals: BTreeMap<String, f64> = BTreeMap::new();
+        let mut occupied_cells = 0usize;
+        let mut richness_sum = 0usize;
+        let mut total_population = 0.0_f64;
+
+        for cell in world.cells() {
+            total_gas_mass += cell.env.total_mass();
+            for (idx, gid) in world.gases().ids().enumerate() {
+                gas_sums[idx] += cell.env.gas(gid).value();
+            }
+
+            let t = cell.env.temperature;
+            temp_sum += t;
+            min_t = min_t.min(t);
+            max_t = max_t.max(t);
+            light_sum += cell.env.light;
+            uv_sum += cell.env.uv;
+
+            let mut local_species = 0usize;
+            for (sid, pop) in &cell.populations {
+                let amt = pop.amount.value();
+                if amt > 0.0
+                    && let Ok(sp) = world.registry().get(*sid)
+                {
+                    local_species += 1;
+                    total_population += amt;
+                    *species_totals.entry(sp.name.clone()).or_insert(0.0) += amt;
+                }
+            }
+            if local_species > 0 {
+                occupied_cells += 1;
+                richness_sum += local_species;
+            }
+        }
+
+        let gamma_diversity = species_totals.values().filter(|&&v| v > 0.0).count();
+        let alpha_diversity_occupied = if occupied_cells > 0 {
+            richness_sum as f64 / occupied_cells as f64
+        } else {
+            0.0
+        };
+        let alpha_diversity_world = if total_cells > 0 {
+            richness_sum as f64 / total_cells as f64
+        } else {
+            0.0
+        };
+        let beta_diversity = if alpha_diversity_occupied > 0.0 {
+            gamma_diversity as f64 / alpha_diversity_occupied
+        } else {
+            0.0
+        };
+
+        let mut shannon_diversity = 0.0_f64;
+        let mut simpson_sum_sq = 0.0_f64;
+        if total_population > 0.0 {
+            for &amt in species_totals.values() {
+                if amt > 0.0 {
+                    let p = amt / total_population;
+                    shannon_diversity -= p * p.ln();
+                    simpson_sum_sq += p * p;
+                }
+            }
+        }
+        let simpson_diversity = if total_population > 0.0 {
+            1.0 - simpson_sum_sq
+        } else {
+            0.0
+        };
+
+        let denom = total_cells.max(1) as f64;
+        let gas_totals = world
+            .gases()
+            .iter()
+            .enumerate()
+            .map(|(i, (_, def))| (def.symbol.clone(), gas_sums[i]))
+            .collect();
+
+        self.rows.push(EcologicalTickMetrics {
+            tick,
+            total_population,
+            total_gas_mass,
+            gamma_diversity,
+            alpha_diversity_occupied,
+            alpha_diversity_world,
+            beta_diversity,
+            shannon_diversity,
+            simpson_diversity,
+            occupied_cells,
+            total_cells,
+            occupancy_fraction: if total_cells > 0 {
+                occupied_cells as f64 / total_cells as f64
+            } else {
+                0.0
+            },
+            mean_temperature_k: temp_sum / denom,
+            min_temperature_k: if total_cells > 0 { min_t } else { 0.0 },
+            max_temperature_k: if total_cells > 0 { max_t } else { 0.0 },
+            mean_light: light_sum / denom,
+            mean_uv: uv_sum / denom,
+            species_populations: species_totals.into_iter().collect(),
+            gas_totals,
+        });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pbma_core::WorldBuilder;
+    use pbma_core::model::{GasId, Species, SpeciesTraits};
 
     #[test]
     fn records_and_drains() {
@@ -59,5 +294,29 @@ mod tests {
         assert_eq!(drained.len(), 2);
         assert_eq!(drained[0].0, 0);
         assert!(r.drain().next().is_none());
+    }
+
+    #[test]
+    fn ecological_metrics_computes_alpha_beta_gamma_and_evenness() {
+        let world = WorldBuilder::new(2, 2)
+            .gas(GasId::O2, 10.0)
+            .seed_species_at(Species::new("sp_a", SpeciesTraits::default()), 0, 0, 20.0)
+            .seed_species_at(Species::new("sp_b", SpeciesTraits::default()), 1, 0, 20.0)
+            .build()
+            .unwrap();
+
+        let mut rec = EcologicalMetricsRecorder::new();
+        rec.record(0, &world);
+        assert_eq!(rec.rows().len(), 1);
+        let row = &rec.rows()[0];
+        assert_eq!(row.gamma_diversity, 2);
+        assert!((row.alpha_diversity_occupied - 1.0).abs() < 1e-12);
+        assert!((row.beta_diversity - 2.0).abs() < 1e-12);
+        assert_eq!(row.occupied_cells, 2);
+        assert!((row.occupancy_fraction - 0.5).abs() < 1e-12);
+        assert!((row.shannon_diversity - 2.0_f64.ln()).abs() < 1e-12);
+        assert!((row.simpson_diversity - 0.5).abs() < 1e-12);
+        assert!((row.total_population - 40.0).abs() < 1e-12);
+        assert!(rec.to_csv().contains("gamma_diversity"));
     }
 }

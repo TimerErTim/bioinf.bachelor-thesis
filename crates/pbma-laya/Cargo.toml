@@ -1,0 +1,24 @@
+[package]
+name = "pbma-laya"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+pbma-core.workspace = true
+laya-rs2 = { version = "0.4.1", default-features = false }
+candle-core = "0.9"
+smartcore = { version = "0.7", features = ["serde"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+anyhow = "1"
+rand = "0.8"
+
+[dev-dependencies]
+pbma-sim.workspace = true
+
+[lints]
+workspace = true

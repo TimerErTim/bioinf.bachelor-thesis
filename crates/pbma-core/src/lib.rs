@@ -19,6 +19,12 @@ pub mod error;
 /// Port traits: the hexagonal boundary of the kernel.
 pub mod ports;
 
+/// Composite and thread-safe recorder combinators.
+pub mod recorder;
+
+/// Normalized CBOR snapshot trace format, streaming recorder, and reader.
+pub mod snapshot;
+
 /// Species registry backed by a slotmap with generational keys.
 pub mod registry;
 
@@ -35,5 +41,10 @@ pub use model::{
     OrbitalState, PlanetParams, Population, PositiveF64, Species, SpeciesId, SpeciesLike,
     SpeciesTraits, TraitDef, TraitId, TraitSchema,
 };
+pub use recorder::{MultiRecorder, SharedRecorder};
 pub use registry::{SpeciesRegistry, SpeciesRegistryIter};
+pub use snapshot::{
+    CborTraceRecorder, CellSnapshot, SpeciesSnapshot, TRACE_FORMAT_VERSION, TickSnapshot, Trace,
+    TraceFrame, TraceHeader, read_trace_cbor, read_trace_cbor_file, write_trace_cbor,
+};
 pub use world::{TickDriver, World};
