@@ -140,7 +140,7 @@
       #set text(fill: gh.gh-accents.green.light)
       \# #document.author.join(", ") · #document.date.display()
     ],
-    footer-right: "10 min talk · 5 min discussion",
+    footer-right: "15 min talk · 5 min discussion",
   )
   set text(size: 38pt)
   title
