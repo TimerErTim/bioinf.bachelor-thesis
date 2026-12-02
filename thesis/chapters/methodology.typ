@@ -7,72 +7,72 @@ To investigate large-scale ecosystem dynamics without sacrificing spatial realis
 Open-ended evolutionary simulations cannot hardcode high-level outcomes such as discrete `Cyanobacteria` labels or boolean `can_fly` flags. Instead, the framework models *low-level physical, chemical, and biomechanical affordances* so that macroscopic transitions emerge continuously as lineages combine traits along environmental gradients:
 
 - *Anaerobic methanogenesis to oxygenic photosynthesis (Great Oxidation Event):* Oxygenic phototrophy is represented as a continuous enzymatic pathway investment (`oxygenic_phototrophy`) that splits abundant water (`H2O`) using solar photons at high metabolic maintenance cost and intracellular oxidative stress (ROS). Only after lineages first harvest light via simpler anoxygenic pathways and invest in antioxidant repair (`oxidative_defense`) does water-splitting become net beneficial—gradually flooding the atmosphere with `O2`, forming UV-shielding ozone (`O3`), oxidizing methane (`CH4`), and opening aerobic heterotrophic niches @src-holland-2006-goe @src-lyons-2014-oxygen.
-- *Thermal insulation to aerodynamic dispersal (exaptation):* Dermal appendages (`integument_area`) initially evolve to reduce conductive and convective heat loss in cooler habitats @src-gould-vrba-1982-exaptation. Once ambient `O2` supports higher muscular output (`locomotor_power`) and predation or rugged terrain favors smaller, lightly built organisms, increasing the lift-to-weight ratio $("integument_area" dot rho_"air") slash (M dot g)$ smoothly crosses aerodynamic glide and flight thresholds—bypassing terrain penalties and coupling dispersal directly to local wind vectors.
+- *Thermal insulation to aerodynamic dispersal (exaptation):* Skin coverings (`integument_area`, like proto-feathers) initially evolve to reduce heat loss in cold regions @src-gould-vrba-1982-exaptation. Once higher atmospheric `O2` enables stronger movement (`locomotor_power`) and rugged terrain or ground predators favor lighter, less armored bodies, a rising surface-area-to-weight ratio $("integument_area" dot rho_"air") slash (M dot g)$ crosses a physical gliding threshold—helping light lineages cross steep cliffs and ride local winds without any hardcoded `can_fly` rule.
 
 == Planetary Environment Simulation (`env <-> env`)
 
-The abiotic environment is simulated on a two-dimensional discrete Euclidean grid (`World`) with configurable planetary boundary topology (polar-wrapping longitude and clamped latitude). All purely environmental physics live directly inside `pbma-core` under `PlanetPhysicsConfig`, execute without per-tick heap allocations, and produce bit-identical results across sequential and `rayon` chunk-parallel runs. Each cell maintains a rich physical state updated from a frozen snapshot of its previous state and its eight Moore neighbors:
+The physical environment runs on a two-dimensional cell grid (`World`) with configurable edges (wrapping around longitude like a globe and clamping at the poles). All environment-to-environment rules are built directly into `pbma-core` under `PlanetPhysicsConfig`, reuse pre-allocated buffers with zero heap allocations during ticks, and stay bit-identical across single-threaded and `rayon` parallel runs. Each cell updates from the previous tick's frozen snapshot and its eight surrounding neighbors:
 
-- *Orbital solar insolation:* Each cell receives latitude- and day/night-dependent normalized irradiance (`light`) and top-of-atmosphere ultraviolet flux (`toa_uv_wm2`), governed by planetary parameters such as day length and axial tilt.
-- *Atmospheric composition and Moore diffusion:* Each cell stores explicit `Atmosphere` gas amounts for `O2`, `CO2`, `CH4`, `H2O`, `O3`, `N2`, and `H2`, plus runtime-extensible `CustomGasId` slots. Pressure equalization operates via mass-conserving 8-neighbor diffusion across canonical `Direction` offsets, weighted by $1$ for cardinal neighbors and $1 slash sqrt(2)$ for diagonal neighbors.
-- *Derived ambient pressure and wind advection:* Local `AmbientPressure` (`total_pa`, `air_density_kg_m3`, and barometric `scale_height_m`) is computed directly from local gas concentrations, molar masses, temperature, and planetary gravity. Spatial pressure gradients between neighboring cells, together with latitude-dependent deflection, yield a `WindVector` (`east_ms`, `north_ms`) that drives mass-conserving advective gas transport across cells.
-- *Terrain geometry and geological fluxes:* Each cell carries an explicit `TerrainProfile` composed of normalized `SurfaceCover` fractions (deep water, shallow water, lowland, highland, alpine), an `UnevennessHistogram` (flat, rolling, rugged, steep), structural `shelter_cover`, and steady hydrothermal `H2`/`CO2` vent fluxes supporting early chemotrophic life.
-- *Photochemistry, UV attenuation, and greenhouse balance:* Atmospheric oxygen participates in the Chapman photochemical cycle (`3 O2 <-> 2 O3`) @src-chapman-1930-ozone, and the resulting ozone column attenuates incoming `toa_uv_wm2` via Beer–Lambert absorption into surface `UvState` and discrete `UvShieldingLevel` regimes. Free `O2` also oxidizes atmospheric methane (`CH4 + 2 O2 -> CO2 + 2 H2O`), coupling biogenic gas emissions directly to radiative greenhouse equilibrium temperatures, lateral thermal diffusion, and abiotic detritus mineralization.
+- *Orbital solar insolation:* Each cell receives latitude- and day/night-dependent sunlight (`light`) and top-of-atmosphere ultraviolet radiation (`toa_uv_wm2`), governed by day length and axial tilt.
+- *Atmospheric composition and Moore diffusion:* Each cell tracks explicit `Atmosphere` amounts for `O2`, `CO2`, `CH4`, `H2O`, `O3`, `N2`, and `H2`, plus optional custom gases via `CustomGasId`. Gases equalize pressure through mass-conserving 8-neighbor diffusion across `Direction` offsets, weighted by $1$ on straight edges and $1 slash sqrt(2)$ on diagonals.
+- *Derived ambient pressure and wind advection:* Local `AmbientPressure` (pressure in Pascals, air density, and scale height) derives directly from column gas amounts, molar masses, temperature, and planetary gravity. Pressure differences between neighbors, combined with latitude Coriolis deflection, produce a `WindVector` (`east_ms`, `north_ms`) that moves gases across cells while conserving total mass.
+- *Terrain geometry and geological vents:* Each cell stores an explicit `TerrainProfile` with normalized `SurfaceCover` shares (deep ocean, shallow water, lowland, highland, alpine), an `UnevennessHistogram` (flat, rolling, rugged, steep slopes), structural `shelter_cover`, and steady hydrothermal `H2`/`CO2` vent inflows that nourish early life.
+- *Ozone, UV shielding, and greenhouse balance:* Oxygen feeds into the Chapman ozone cycle (`3 O2 <-> 2 O3`) @src-chapman-1930-ozone, and the ozone column filters incoming UV exponentially via Beer–Lambert absorption into `UvState` and a readable `UvShieldingLevel`. Free `O2` also oxidizes atmospheric methane (`CH4 + 2 O2 -> CO2 + 2 H2O`), tying biological gas release directly to greenhouse warming, heat diffusion across neighbors, and breakdown of dead organic matter.
 
-== Population-as-Distribution and Evolutionary Mechanics
+== Population Distributions and Evolutionary Mechanics
 
-To capture gradual local adaptation, spatial gene flow, and branching speciation without tracking individual organisms, evolutionary state and mechanics are owned directly by `pbma-core`.
+To let populations adapt gradually, exchange genes during migration, and split into new species over time, the core evolutionary mechanics live directly in `pbma-core`.
 
 === Population State and Trait Distributions
 
-Each cell stores a sorted vector of `(SpeciesId, Population)` entries. Rather than sharing a single immutable trait vector across the entire planet, each local `Population` entry models a deme as a continuous probability distribution over traits, storing:
+Each cell holds a sorted list of `(SpeciesId, Population)` entries. Rather than forcing every member of a species across the whole planet to share identical traits, each local `Population` acts like a small regional group (a local distribution) storing:
 - `amount`: local biomass (`PositiveF64`),
-- `trait_mean_offset`: local shift relative to the parent species' centroid (`TraitVector`),
-- `trait_variance`: local standing additive trait variance (`TraitVector`), and
-- `neutral_drift`: neutral genetic markers tracking reproductive divergence independently of selection (`NeutralDrift`).
+- `trait_mean_offset`: how far the local average shifts from the species' main traits (`TraitVector`),
+- `trait_variance`: how much trait spread exists locally to fuel natural selection (`TraitVector`), and
+- `neutral_drift`: four neutral genetic markers that drift randomly over time to track reproductive isolation (`NeutralDrift`).
 
 === Gene Flow via Exact Gaussian-Mixture Mixing
 
-When dispersal transfers a fraction of biomass from a source cell to a neighboring cell of the same species, the incoming and resident cohorts combine into a single distribution using exact Gaussian-mixture moments. For a resident biomass $N_1$ with local mean $mu_1$ and variance $sigma_1^2$, and an incoming biomass $N_2$ with mean $mu_2$ and variance $sigma_2^2$ (total $N = N_1 + N_2$), the merged mean and variance follow the law of total variance:
+When individuals migrate into a cell that already holds the same species, the framework merges the incoming and resident groups using exact mixture statistics. For resident biomass $N_1$ (mean $mu_1$, variance $sigma_1^2$) and incoming biomass $N_2$ (mean $mu_2$, variance $sigma_2^2$, total $N = N_1 + N_2$), the combined mean and variance follow the law of total variance:
 $
   mu_"new" = frac(N_1 mu_1 + N_2 mu_2, N)
 $
 $
   sigma_"new"^2 = frac(N_1 (sigma_1^2 + (mu_1 - mu_"new")^2) + N_2 (sigma_2^2 + (mu_2 - mu_"new")^2), N)
 $
-This ensures that mixing two differently adapted subpopulations naturally preserves and increases local standing variance, fueling subsequent selection without artificial variance injection.
+As a result, mixing two differently adapted groups naturally widens local trait spread, giving evolution fresh material without artificial randomness.
 
 === Lande–Fisher Selection and Genetic Drift
 
-During each tick's deterministic microevolution step, the kernel evaluates finite-difference fitness gradients $partial W slash partial z_k$ for each trait axis $k$ through the injected `EnvironmentInteraction` port. Following quantitative genetic theory @src-lande-1979 @src-price-1970, the local trait mean shifts proportionally to the standing variance $sigma_k^2$, the fitness gradient, and the species' allometric generation rate $M^(-1 slash 4)$:
+In every tick, `pbma-core` measures how small trait changes ($plus.minus epsilon$) affect growth through the `EnvironmentInteraction` port to estimate fitness slopes $partial W slash partial z_k$. Following Lande's and Price's equations @src-lande-1979 @src-price-1970, the local mean trait moves in the direction of higher fitness, scaled by current trait variance $sigma_k^2$ and the species' body-size reproduction factor $M^(-1 slash 4)$:
 $
   Delta mu_k prop M^(-1 slash 4) dot sigma_k^2 dot frac(partial W, partial z_k)
 $
-In small populations, finite sampling introduces stochastic genetic drift scaling as $1 slash sqrt(N)$ on both functional traits and neutral loci. Stabilizing or directional selection compresses standing variance, while mutational input replenishes it and rare structural jumps permit occasional larger innovations.
+Small populations experience stronger random genetic drift scaling as $1 slash sqrt(N)$ on both active traits and neutral markers. Natural selection trims excess spread toward an optimum, mutations slowly refill variance, and rare random trait jumps allow lineages to cross into newly viable metabolic pathways.
 
-=== Phylogenetic Tree and Speciation Thresholds
+=== Family Tree (Phylogeny) and Speciation Thresholds
 
-A species is defined operationally as an evolutionary lineage whose local demes remain mutually compatible within a shared trait and genetic neighborhood. `World` maintains an explicit `PhylogeneticTree` containing all historical and extant `LineageNode` records (`id`, `name`, `parent`, `children`, `spawn_tick`, `extinct_tick`, `centroid_traits`, `centroid_neutral`, and `SpeciationCause`).
+In this framework, a species is a branch of populations that remain genetically close enough to mix. `World` keeps a complete `PhylogeneticTree` holding every living and extinct `LineageNode` (`id`, `name`, `parent`, `children`, `spawn_tick`, `extinct_tick`, centroid traits and drift markers, and `SpeciationCause`).
 
-Following the Dobzhansky–Muller incompatibility principle @src-orr-1995-incompatibilities @src-coyne-orr-2004-speciation, when a local deme's combined functional and neutral divergence from its species centroid exceeds `speciation_threshold`—or when disruptive selection pushes local `trait_variance` beyond `disruptive_variance_threshold`—the kernel forks a new child `SpeciesId`, transfers the diverged deme, and re-centers its local offsets around the new centroid. Pairwise patristic and genetic distances across the tree expose four explicit `CompatibilityRegime` levels: `SameSpecies`, `HorizontalGeneTransfer`, `Hybridizable`, and `Isolated`.
+Inspired by Dobzhansky–Muller genetic incompatibilities @src-orr-1995-incompatibilities @src-coyne-orr-2004-speciation, when a local group drifts far enough from its species center (`speciation_threshold`)—or when competing pressures split local trait variance past `disruptive_variance_threshold`—the kernel creates a new child `SpeciesId`, moves or splits the diverged group cleanly, and resets its local offset around the new centroid. Distance along the family tree branches (patristic distance) and trait differences sort any pair of species into four clear compatibility levels (`CompatibilityRegime`): `SameSpecies`, `Hybridizable`, `HorizontalGeneTransfer`, and `Isolated`.
 
-== Mandatory Evolutionary Trade-Offs (Preventing a Darwinian Demon)
+== Mandatory Evolutionary Trade-Offs (Preventing a "God Species")
 
-To prevent a single "Darwinian Demon" @src-law-1979-demon from acquiring every metabolic pathway, defensive mechanism, and broad tolerance at zero cost, the interaction physics enforce five universal constraints grounded in evolutionary ecology:
+Without limits, evolution would quickly favor an unrealistic "Darwinian Demon" @src-law-1979-demon that runs every metabolism, shrugs off UV and oxygen, and survives every climate at zero cost. Five rules in the interaction adapters prevent this:
 
-+ *Convex proteome and energy budget:* Following the principle of allocation @src-levins-1968 @src-stearns-1989-tradeoffs, active metabolic pathways and defensive traits $w_k$ contribute superlinearly to basal maintenance cost:
++ *Convex proteome maintenance cost:* Following the principle of allocation @src-levins-1968 @src-stearns-1989-tradeoffs, carrying multiple metabolic enzymes and heavy defenses $w_k$ increases baseline upkeep faster than linearly:
   $
     C_"maint" = sum_k alpha_k w_k^gamma, quad gamma approx 1.75 > 1
   $
-  Because maintenance grows faster than linearly with total investment, a bloated generalist carrying unused pathways is outcompeted by lean specialists in any stable niche.
-+ *Area-conserving thermal performance curve:* Following Huey and Kingsolver @src-huey-kingsolver-1989, widening a lineage's `temperature_tolerance_k` lowers its peak metabolic efficiency proportionally, preserving the integrated area under the thermal performance curve. Specialists dominate thermally stable regions while generalists retain an advantage in strongly fluctuating climates.
-+ *Stoichiometric substrate limitation and mass conservation:* In accordance with Liebig's law of the minimum @src-liebig-1840, biomass synthesis cannot exceed locally available substrates (`CO2`, `H2`, `O2`, `H2O`, light, or `organic_matter`). All consumed gases are deducted from the cell's atmosphere, metabolic byproducts are emitted stoichiometrically, and dead biomass returns to `organic_matter` for detrital recycling.
-+ *Redox activation valley and ROS penalty:* Water-splitting oxygenic phototrophy imposes intracellular reactive oxygen species (ROS) damage until `oxidative_defense` is sufficiently expressed, preventing unrealistic single-tick jumps across metabolic adaptive valleys.
-+ *Allometric body-mass scaling:* Consistent with Kleiber's law @src-kleiber-1932 and metabolic scaling theory @src-west-1997-allometry, increasing `body_mass` ($M$) slows intrinsic reproduction ($r prop M^(-1 slash 4)$) and increases per-capita resource demand, while conferring thermal inertia and resistance against size-selective predation.
+  A bloated generalist carrying idle machinery is therefore beaten by lean specialists inside any steady niche.
++ *Area-conserving temperature curve:* Following Huey and Kingsolver @src-huey-kingsolver-1989, widening `temperature_tolerance_k` reduces peak efficiency at the optimum so the total area under the thermal curve stays bounded. Specialists dominate steady climates, while generalists survive fluctuating regions.
++ *Limited nutrients and mass balance:* Following Liebig's law of the minimum @src-liebig-1840, growth stops when the scarcest local input (`CO2`, `H2`, `O2`, `H2O`, light, or organic matter) runs out, and dying biomass recycles back into `organic_matter`.
++ *Oxidative stress barrier:* Water-splitting photosynthesis generates harmful intracellular reactive oxygen species (ROS), hurting growth until `oxidative_defense` is raised alongside it.
++ *Body-mass scaling:* Following Kleiber @src-kleiber-1932 and West et al. @src-west-1997-allometry, larger `body_mass` ($M$) slows reproduction ($M^(-1 slash 4)$) and increases upkeep, while helping organisms resist cold and outmatch smaller prey.
 
 == Measuring Species Diversity
 
-As illustrated in @tbl:example-beta-gamma-alpha-calculation of @chp:ecosystem-diversities, the number of pairwise $beta$-diversities grows quadratically with the number of $n$ local ecosystems as $vec(n, 2)$. Instead, @eq:beta-gamma-alpha-relation defines Whittaker's multiplicative relationship between mean local diversity ($alpha$), global diversity ($gamma$), and spatial differentiation ($beta$) @src:whittaker-alpha-beta-diversity @src:whittaker-vegetation-1960, yielding a single planetary turnover measure suitable for testing @chp:hypothesis:
+As illustrated in @tbl:example-beta-gamma-alpha-calculation of @chp:ecosystem-diversities, counting pairwise differences between $n$ ecosystems grows as $vec(n, 2)$. Instead, @eq:beta-gamma-alpha-relation defines Whittaker's multiplicative turnover between mean local richness ($alpha$) and global richness ($gamma$) @src-whittaker-alpha-beta-diversity @src-whittaker-vegetation-1960, giving a single planet-wide differentiation score to test @chp:hypothesis:
 $
   beta = gamma slash alpha
 $ <eq:beta-gamma-alpha-relation>

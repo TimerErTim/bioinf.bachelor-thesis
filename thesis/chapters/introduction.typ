@@ -18,11 +18,11 @@ To evaluate the framework and the potential of this decision-model technology un
 
 To quantify biodiversity outcomes in the concrete evaluation scenario across geographical regions, three established measures are used:
 
-- *#math.alpha\-Diversity* describes the amount of species diversity within a particular area or ecosystem. It is usually expressed as the number of species. @src:whittaker-alpha-beta-diversity
+- *#math.alpha\-Diversity* describes the amount of species diversity within a particular area or ecosystem. It is usually expressed as the number of species. @src-whittaker-alpha-beta-diversity
 
-- *#math.beta\-Diversity* describes the amount of species diversity between ecosystems. It is usually expressed as the number of species that are unique to each area. @src:whittaker-alpha-beta-diversity
+- *#math.beta\-Diversity* describes the amount of species diversity between ecosystems. It is usually expressed as the number of species that are unique to each area. @src-whittaker-alpha-beta-diversity
 
-- *#math.gamma\-Diversity* describes the amount of species diversity across all ecosystems of a large region. This number is typically derived by counting the total number of species, similar to the #math.alpha\-Diversity. @src:whittaker-alpha-beta-diversity
+- *#math.gamma\-Diversity* describes the amount of species diversity across all ecosystems of a large region. This number is typically derived by counting the total number of species, similar to the #math.alpha\-Diversity. @src-whittaker-alpha-beta-diversity
 
 #{
   show: it => [#it <tbl:example-beta-gamma-alpha-calculation>]
@@ -101,10 +101,10 @@ An illustrative example of their calculation is given in @tbl:example-beta-gamma
 
     In coupled spatial systems, agents actively modify their surroundings (e.g., metabolic oxygen production during a Great Oxidation Event). Keeping the agent-to-environment direction strictly deterministic and rule-based---while enforcing double-buffered snapshots, canonical iteration orders, and explicit seedable randomness in the kernel---prevents uncontrolled feedback instabilities and preserves bit-identical parallel execution.],
 
-  [*RQ3*\ Research Question 3],
-  [*How far do general-purpose typed decision models transfer to domain-specific ecological decisions in a concrete evaluation scenario, and what do their accuracy, failure patterns, and runtime trade-offs reveal about this technology?*
+  [*RQ3*],
+  [*How far do general-purpose typed decision models transfer to domain-specific ecological decisions, and how do mechanistic trade-offs compare?*
 
-    Evaluating the framework on planetary biodiversity and atmospheric feedback tests both the software architecture and the decision-model paradigm itself. Because base decision models are trained on general-purpose decision data rather than ecological domain data, measuring where they succeed, where calibration drifts, and how inference latency compares against closed-form surrogates illuminates the practical potential and limits of this technology.],
+    Because general-purpose decision models are trained on broad decision benchmarks rather than ecology, measuring their accuracy, calibration, and CPU speed exposes where they struggle and why physically grounded trade-off rules remain essential in the active evolutionary core.],
 )
 
 == Goals

@@ -147,6 +147,11 @@ chunk-first `DoubleBuffer<Cell>` (`64x64` tiles):
 5. Buffer swap (`back -> front`) and core `step_macroevolution`.
 6. `Recorder::record` against the finalized immutable `&World`.
 
+#figure(
+  image("../figures/architecture_pipeline.svg", width: 100%),
+  caption: [Crate structure and six-phase tick pipeline separating core abiotic physics and evolutionary bookkeeping from pluggable ecological adapters.],
+) <fig:architecture-pipeline>
+
 All per-cell phases read only the frozen `front` snapshot and write to disjoint
 chunk slices or pre-allocated `ChunkScratch` structs, eliminating per-tick heap
 allocations after warm-up. Random numbers in `step_cell_microevolution` and
@@ -185,7 +190,7 @@ high-level species labels:
 
 `MultiRecorder` fans out immutable `&World` snapshots across `rayon` threads to
 multiple recorders wrapped in `SharedRecorder`, such as
-`EcologicalMetricsRecorder` ($alpha$, $beta$ @src:whittaker-alpha-beta-diversity,
+`EcologicalMetricsRecorder` ($alpha$, $beta$ @src-whittaker-alpha-beta-diversity,
 $gamma$, Shannon @src-shannon-1948, Gini--Simpson @src-simpson-1949, lineage
 counts, wind/pressure/gas summaries) and `CborTraceRecorder`
 (`TRACE_FORMAT_VERSION = 2`, @src-cbor-rfc8949). Unit and integration tests verify

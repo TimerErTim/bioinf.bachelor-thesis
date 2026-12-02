@@ -1,15 +1,230 @@
 = Results
 
 #let eval = json("../../experiments/laya_eval/summary_report.json")
+#let evo = json("../../experiments/evolution_eval/summary.json")
 #let round-n(v, digits: 4) = calc.round(v, digits: digits)
 
-== Feasibility of `laya-rs` Integration (RQ1 & RQ3)
+== Evolutionary Framework Evaluation
 
-To evaluate the practical feasibility of coupling `laya-rs` @src-laya-rs
-(`laya-rs2` v0.4.1, ModernBERT-large 421M encoder + 2-layer decision head)
-directly to the `pbma-core` kernel, we implemented a four-stage experimental
-pipeline (`pbma-laya::eval_pipeline`) against the `convaiinnovations/laya-typed-decisions`
-checkpoint @src-laya on an 8-core CPU host (Ryzen 7 2700X, no discrete GPU):
+To test whether the refactored simulation produces realistic ecological patterns, atmospheric feedbacks, and adaptive divergence without hardcoding species labels, we ran five repeatable scenarios through `crates/pbma-sim/examples/eval_evolution.rs` (`experiments/evolution_eval/summary.json`).
+
+=== Biodiversity Under Hyperoptimal vs. Harsh Conditions (Hypotheses H1--H3)
+
+In a `16 × 10` grid (`150` ticks), four identical starting lineages were placed in either a uniform, gentle *hyperoptimal* world (`292 K`, flat lowland, uniform light, abundant carbon and hydrogen) or a *harsh heterogeneous* world (`308 K` equator to `250 K` poles, alpine ridges, deep oceans, and regional starting quadrants).
+
+#let hyp_end = evo.hyperoptimal.last()
+#let har_end = evo.harsh.last()
+
+#figure(
+  table(
+    columns: 7,
+    align: (left, right, right, right, right, right, right),
+    table.header(
+      [*Scenario (`t = 149`)*],
+      [*Total Biomass*],
+      [*Local Richness $alpha$*],
+      [*Global Richness $gamma$*],
+      [*Turnover $beta = gamma slash alpha$*],
+      [*Shannon $H'$*],
+      [*Total Lineages*],
+    ),
+    [Hyperoptimal uniform],
+    [#round-n(hyp_end.total_pop, digits: 1)],
+    [#round-n(hyp_end.alpha, digits: 2)],
+    [#hyp_end.gamma],
+    [#round-n(hyp_end.beta, digits: 2)],
+    [#round-n(hyp_end.shannon, digits: 3)],
+    [#hyp_end.lineages],
+
+    [Harsh heterogeneous],
+    [#round-n(har_end.total_pop, digits: 1)],
+    [#round-n(har_end.alpha, digits: 2)],
+    [#har_end.gamma],
+    [#round-n(har_end.beta, digits: 2)],
+    [#round-n(har_end.shannon, digits: 3)],
+    [#har_end.lineages],
+  ),
+  caption: [Comparison of final biomass, Whittaker diversity components ($alpha$, $beta$, $gamma$) @src-whittaker-alpha-beta-diversity, Shannon evenness $H'$ @src-shannon-1948, and cumulative lineage splits after 149 ticks.],
+) <tbl:hyper-vs-harsh>
+
+#figure(
+  image("../figures/hyperoptimal_vs_harsh.svg", width: 100%),
+  caption: [Spatial turnover ($beta$) and local richness ($alpha$) alongside total biomass across `150` ticks in the hyperoptimal and harsh scenarios.],
+) <fig:hyper-vs-harsh>
+
+@tbl:hyper-vs-harsh and @fig:hyper-vs-harsh partially confirm the biodiversity expectations while revealing an informative boundary:
+- *H1 confirmed:* Under uniform hyperoptimal conditions, dispersal blends communities until nearly every live species inhabits every cell ($alpha = #round-n(hyp_end.alpha, digits: 2)$, $beta = #round-n(hyp_end.beta, digits: 2)$), alongside `~7×` higher total biomass (`#round-n(hyp_end.total_pop / 1000.0, digits: 1)k` vs. `#round-n(har_end.total_pop / 1000.0, digits: 1)k`).
+- *H2 partially supported:* The harsh world preserves clear regional differentiation through early and mid stages ($beta = 4.38$ at tick 30, $2.12$ at tick 60) and ends with higher turnover ($beta = #round-n(har_end.beta, digits: 2)$ vs. `#round-n(hyp_end.beta, digits: 2)`). However, continuous migration across a relatively small `16 × 10` grid allows trace populations to reach neighboring habitats, keeping late-stage $beta$ modest (`#round-n(har_end.beta, digits: 2)`).
+- *H3 bounded by niche packing:* Both worlds saturate at `gamma = 40` (the raised `max_live_species` limit for this test), with the harsh world actually producing slightly more branching attempts (`42` vs. `40` lineages) because climate gradients trigger repeated local splits.
+
+=== Emergent Great Oxidation Event (Methanogens to Cyanobacteria)
+
+To test whether oxygenic photosynthesis and planetary oxygenation emerge without pre-seeding phototrophs, a `16 × 10` anoxic Archean grid (`O2 = 0.0`, `O3 = 0.0`, `CH4 = 496.8` total, hydrothermal `H2`/`CO2` vents, and solar insolation) was seeded *exclusively* with anaerobic methanogens (`methanogenesis_effort = 0.75`, `oxygenic_phototrophy = 0.0`, `anoxygenic_phototrophy = 0.0`, `oxidative_defense = 0.05`) and run for `200` ticks.
+
+#let goe_0 = evo.goe.first()
+#let goe_80 = evo.goe.at(80)
+#let goe_end = evo.goe.last()
+
+#figure(
+  table(
+    columns: 8,
+    align: (right, right, right, right, right, right, right, right),
+    table.header(
+      [*Tick*],
+      [*Total `O2`*],
+      [*Total `CH4`*],
+      [*Total `O3`*],
+      [*Mean UV*],
+      [*Mean Meth.*],
+      [*Mean / Max Oxy.*],
+      [*Lineages*],
+    ),
+    [#goe_0.tick],
+    [#round-n(goe_0.o2, digits: 2)],
+    [#round-n(goe_0.ch4, digits: 1)],
+    [#round-n(goe_0.o3, digits: 2)],
+    [#round-n(goe_0.mean_uv, digits: 2)],
+    [#round-n(goe_0.mean_mth, digits: 3)],
+    [#round-n(goe_0.mean_oph, digits: 3) / #round-n(goe_0.max_oph, digits: 3)],
+    [#goe_0.lineages],
+
+    [#goe_80.tick],
+    [#round-n(goe_80.o2, digits: 2)],
+    [#round-n(goe_80.ch4, digits: 1)],
+    [#round-n(goe_80.o3, digits: 2)],
+    [#round-n(goe_80.mean_uv, digits: 2)],
+    [#round-n(goe_80.mean_mth, digits: 3)],
+    [#round-n(goe_80.mean_oph, digits: 3) / #round-n(goe_80.max_oph, digits: 3)],
+    [#goe_80.lineages],
+
+    [#goe_end.tick],
+    [#round-n(goe_end.o2, digits: 2)],
+    [#round-n(goe_end.ch4, digits: 1)],
+    [#round-n(goe_end.o3, digits: 2)],
+    [#round-n(goe_end.mean_uv, digits: 2)],
+    [#round-n(goe_end.mean_mth, digits: 3)],
+    [#round-n(goe_end.mean_oph, digits: 3) / #round-n(goe_end.max_oph, digits: 3)],
+    [#goe_end.lineages],
+  ),
+  caption: [Transition from an anoxic methane world (`t = 0`) through evolutionary branching (`t = 80`) to an oxygenated, UV-shielded world (`t = 199`).],
+) <tbl:goe-summary>
+
+#figure(
+  image("../figures/goe_atmosphere_traits.svg", width: 100%),
+  caption: [Great Oxidation Event emergence: atmospheric composition (`O2`, `CH4`, `O3`, and surface UV on the left) coupled to evolving metabolic traits (right).],
+) <fig:goe-atmosphere>
+
+#figure(
+  image("../figures/goe_phylogeny.svg", width: 100%),
+  caption: [Complete 25-node `PhylogeneticTree` generated from the single anaerobic `methanogen` root across 200 ticks.],
+) <fig:goe-phylogeny>
+
+As shown in @tbl:goe-summary, @fig:goe-atmosphere, and @fig:goe-phylogeny, the simulation reproduces a clear evolutionary transition in three phases:
++ *Anoxic buildup (`t = 0..60`):* Methanogens consume hydrothermal `H2`, driving total `CH4` from `#round-n(goe_0.ch4, digits: 1)` up to `#round-n(goe_80.ch4, digits: 1)` by tick 80 while surface UV remains harsh (`~22.9 W m^-2`).
++ *Divergence and water-splitting discovery (`t = 62..80`):* Trait jumps and selection along sunlit shallow shelves split `methanogen` into `25` phylogenetic branches. Lineages reaching `oxygenic_phototrophy` up to `#round-n(goe_end.max_oph, digits: 3)` (`mean = #round-n(goe_end.mean_oph, digits: 3)`) co-evolve `oxidative_defense` (`#round-n(goe_end.mean_oxd, digits: 3)`) to survive self-produced ROS.
++ *Oxygenation, ozone shielding, and aerobic radiation (`t = 80..199`):* Free `O2` climbs from `0.00` to `#round-n(goe_end.o2, digits: 2)`, triggering ozone accumulation (`O3 = #round-n(goe_end.o3, digits: 2)`), cutting surface UV roughly ninefold (`#round-n(goe_0.mean_uv, digits: 2)` down to `#round-n(goe_end.mean_uv, digits: 2)`), oxidizing excess `CH4` down to `#round-n(goe_end.ch4, digits: 1)`, collapsing obligate methanogenesis (`mean = #round-n(goe_end.mean_mth, digits: 3)`), and opening an aerobic heterotroph niche (`mean_aer = #round-n(goe_end.mean_aer, digits: 3)`).
+
+=== Preventing the "God Species" and Prehistoric Exaptation ("Dinosaur to Bird" Test)
+
+Next, we tested both constraints against unconstrained generalists and whether morphological exaptation (insulation co-opted toward gliding) appears on rugged terrain (`prehistoric_exaptation_world`, `16 × 10`, `200` ticks).
+
+#let ad_end = evo.anti_demon.last()
+#let ex_0 = evo.exaptation.first()
+#let ex_end = evo.exaptation.last()
+
+#figure(
+  table(
+    columns: 6,
+    align: (left, right, right, right, right, right),
+    table.header(
+      [*Experiment Metric*],
+      [*Start (`t = 0`)*],
+      [*End (`t = 79 / 199`)*],
+      [*Extremum Observed*],
+      [*Highland Share*],
+      [*Lineages*],
+    ),
+    [Anti-Demon: lean specialist],
+    [#round-n(evo.anti_demon.first().specialist_pop, digits: 1)],
+    [#round-n(ad_end.specialist_pop, digits: 2)],
+    [---],
+    [---],
+    [2 (no split)],
+
+    [Anti-Demon: bloated god species],
+    [#round-n(evo.anti_demon.first().god_pop, digits: 1)],
+    [#round-n(ad_end.god_pop, digits: 2)],
+    [Collapsed `< 0.01` by `t = 3`],
+    [---],
+    [2 (no split)],
+
+    [Exaptation: consumer `integument_area`],
+    [#round-n(ex_0.mean_integument, digits: 3)],
+    [#round-n(ex_end.mean_integument, digits: 3)],
+    [Max `#round-n(ex_end.max_integument, digits: 3)`],
+    [`#round-n(ex_0.highland_hetero_share * 100.0, digits: 1)% -> #round-n(ex_end.highland_hetero_share * 100.0, digits: 1)%`],
+    [#evo.exaptation_phylogeny_total],
+
+    [Exaptation: consumer `body_mass`],
+    [#round-n(ex_0.mean_body_mass, digits: 3)],
+    [#round-n(ex_end.mean_body_mass, digits: 3)],
+    [Min `#round-n(ex_end.min_body_mass, digits: 3)`],
+    [---],
+    [#evo.exaptation_phylogeny_total],
+
+    [Exaptation: `armor` / `glide_factor`],
+    [`#round-n(ex_0.mean_armor, digits: 3)` / `#round-n(ex_0.mean_glide_factor, digits: 3)`],
+    [`#round-n(ex_end.mean_armor, digits: 3)` / `#round-n(ex_end.mean_glide_factor, digits: 3)`],
+    [Max glide `#round-n(ex_end.max_glide_factor, digits: 3)`],
+    [---],
+    [#evo.exaptation_phylogeny_total],
+  ),
+  caption: [Empirical results for the Darwinian Demon elimination test (`80` ticks) and the prehistoric rugged-terrain exaptation run (`200` ticks).],
+) <tbl:tradeoff-exaptation>
+
+#figure(
+  image("../figures/tradeoff_and_exaptation.svg", width: 100%),
+  caption: [Left: convex proteome upkeep eliminates the bloated generalist while the lean specialist stabilizes around `#round-n(ad_end.specialist_pop, digits: 1)`. Right: prehistoric consumer evolution shows body shrinkage, armor loss, rising integument cover, and higher glide factors.],
+) <fig:tradeoff-exaptation>
+
+@tbl:tradeoff-exaptation and @fig:tradeoff-exaptation show an important distinction between what the current setup *can* and *cannot* evolve spontaneously:
+- *God species eliminated:* Because proteome upkeep grows faster than linearly ($gamma = 1.75$), the bloated god species goes extinct almost immediately (`#round-n(ad_end.god_pop, digits: 2)`), while the lean specialist reaches a stable equilibrium (`#round-n(ad_end.specialist_pop, digits: 2)`) supported by recycled carbon.
+- *Passive insulation-to-glide exaptation observed:* Starting from unfeathered, medium-to-heavy consumers (`mean mass = #round-n(ex_0.mean_body_mass, digits: 3)`, `integument_area = #round-n(ex_0.mean_integument, digits: 3)`, `armor = #round-n(ex_0.mean_armor, digits: 3)`), cold highlands and allometric generation scaling ($M^(-0.25)$) drive body miniaturization (`mean = #round-n(ex_end.mean_body_mass, digits: 3)`), complete armor shedding (`#round-n(ex_end.mean_armor, digits: 3)`), and higher `integument_area` (`mean = #round-n(ex_end.mean_integument, digits: 3)`, `max = #round-n(ex_end.max_integument, digits: 3)`), raising the mean aerodynamic glide factor from `0.000` to `#round-n(ex_end.mean_glide_factor, digits: 3)` (`max = #round-n(ex_end.max_glide_factor, digits: 3)`) alongside a highland occupancy rise (`#round-n(ex_0.highland_hetero_share * 100.0, digits: 1)%` to `#round-n(ex_end.highland_hetero_share * 100.0, digits: 1)%`).
+- *Honest gap to powered flight:* Mean `locomotor_power` actually declined from `#round-n(ex_0.mean_locomotor, digits: 3)` to `#round-n(ex_end.mean_locomotor, digits: 3)`. In `pbma-core`, local selection gradients only probe `EnvironmentInteraction::evaluate_fitness` within a single cell, so traits whose main benefit lies in spatial dispersal across cells (`MigrationPolicy`) do not receive direct upward gradient pressure unless they also increase local foraging or thermal survival. Passive gliding emerged through exaptation, whereas truly active powered flight still requires cross-cell fitness feedback.
+
+=== Runtime Performance and Bit-Identical Parallelism
+
+#figure(
+  table(
+    columns: 6,
+    align: (left, right, right, right, right, center),
+    table.header(
+      [*Benchmark*],
+      [*Grid Cells*],
+      [*Sequential (`ms/tick`)*],
+      [*Parallel `rayon` (`ms/tick`)*],
+      [*Speedup*],
+      [*Bit-Identical CBOR*],
+    ),
+    ..for b in evo.benchmarks {
+      (
+        [#b.label],
+        [#b.cells],
+        [#round-n(b.seq_ms_per_tick, digits: 2)],
+        [#round-n(b.par_ms_per_tick, digits: 2)],
+        [#round-n(b.speedup, digits: 2)×],
+        if b.bit_identical_cbor [Yes] else [No],
+      )
+    },
+  ),
+  caption: [Sequential versus `rayon` parallel tick latency in release mode and verified byte-identical CBOR output.],
+) <tbl:evo-bench>
+
+@tbl:evo-bench highlights the role of chunk tiling (`64 × 64` chunks): on a single-chunk `64 × 32` world (`2,048` cells) with full finite-difference evolution enabled, thread-pool overhead slightly outweighs parallelism (`0.97×`). On a multi-chunk `256 × 128` grid (`32,768` cells across eight chunks), `rayon` delivers a `#round-n(evo.benchmarks.at(1).speedup, digits: 2)×` speedup while generating bit-identical CBOR trace files.
+
+== Prior Benchmark: Feasibility of `laya-rs` Integration (RQ1 & RQ3)
+
+Before committing to the purely mechanistic evolutionary core above, we tested whether the open-source typed decision model `laya-rs` @src-laya-rs (`laya-rs2` v0.4.1, ModernBERT-large 421M encoder + 2-layer decision head, `convaiinnovations/laya-typed-decisions` @src-laya) could drive per-cell `PopulationBehavior` decisions directly on an 8-core CPU host (Ryzen 7 2700X, no discrete GPU):
 
 + *Zero-shot baseline:* direct inference of the pretrained general-purpose
   checkpoint on a 24-sample held-out ecological evaluation set and in a minimal

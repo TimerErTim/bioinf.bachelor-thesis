@@ -44,7 +44,7 @@ Progress tracker for the framework. Check off items and append a dated line to t
 
 - [x] Great Oxidation Event (`early_earth_goe_world`) and Exaptation/Flight (`rugged_radiation_world`) scenario configs
 - [x] Biodiversity metrics ($\alpha/\beta/\gamma$, Shannon, Simpson, lineage count) in `EcologicalMetricsRecorder`
-- [ ] Long-horizon experiment runs + thesis results chapter
+- [x] Long-horizon experiment runs + thesis results chapter
 
 ## Progress log
 
@@ -55,3 +55,4 @@ Progress tracker for the framework. Check off items and append a dated line to t
 - 2026-11-16: Optimization batch. Chunk-first `Grid<T>`, `DoubleBuffer<Cell>`, `rayon` chunk parallelism, topologies, orbital/ozone physics, `WorldBuilder`.
 - 2026-11-30: Trace & GUI replay batch. Added `TRACE_FORMAT_VERSION = 1` CBOR traces, `MultiRecorder`/`SharedRecorder`, `EcologicalMetricsRecorder`, and `pbma-gui`.
 - 2026-12-02: Evolutionary framework refactor. Replaced baseline closed-form adapters with core-owned planetary `env <-> env` physics (`environment.rs`), population-as-distribution (`Population`, `NeutralDrift`, exact Gaussian-mixture `merge_gene_flow`), Lande/Fisher selection & macroevolution (`evolution.rs`), `PhylogeneticTree` (`phylogeny.rs`), idiomatic domain enums/structs, `TRACE_FORMAT_VERSION = 2`, and mechanistic `pbma-sim` adapters (`BiochemicalEnvInteraction` enforcing all five anti-god-species trade-offs, `EcologicalSpeciesInteraction`, `BiomechanicsMigration`, `early_earth_goe_world`, `rugged_radiation_world`). Excluded `pbma-laya` from workspace; synced `pbma-cli`, `pbma-gui`, `docs/`, and `thesis/chapters/implementation.typ`.
+- 2026-12-02: M5 hypothesis experiments & thesis completion. Added `hyperoptimal_vs_harsh_worlds`, `prehistoric_exaptation_world`, and `eval_evolution` reproducing five scenarios (`experiments/evolution_eval/summary.json`), generated 5 SVG figures (`scripts/generate_figures.py`), fixed `bib.yaml` citations, simplified prose across chapters, and completed `results.typ`, `conclusion.typ`, `abstract.typ`, `kurzfassung.typ`, and `appendix.typ`.
