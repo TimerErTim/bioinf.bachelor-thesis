@@ -25,6 +25,9 @@ pub mod rng;
 pub use biochemistry::BiochemicalEnvInteraction;
 pub use biomechanics::BiomechanicsMigration;
 pub use ecology::EcologicalSpeciesInteraction;
-pub use experiments::{early_earth_goe_world, rugged_radiation_world};
+pub use experiments::{
+    BiodiversityContrastWorlds, early_earth_goe_world, hyperoptimal_vs_harsh_worlds,
+    prehistoric_exaptation_world, rugged_radiation_world,
+};
 pub use recorder::{EcologicalMetricsRecorder, EcologicalTickMetrics, VecRecorder};
 pub use rng::SplitMixRng;

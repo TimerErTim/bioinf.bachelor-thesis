@@ -118,6 +118,297 @@ pub fn early_earth_goe_world(
     Ok((world, physics, evolution))
 }
 
+/// Pair of scenario bundles contrasting a spatially uniform hyperoptimal world
+/// against a harsh, latitudinally and topographically heterogeneous world.
+pub type BiodiversityContrastWorlds = (
+    (World, PlanetPhysicsConfig, EvolutionConfig),
+    (World, PlanetPhysicsConfig, EvolutionConfig),
+);
+
+/// Builds matched **hyperoptimal** and **harsh heterogeneous** worlds seeded
+/// with identical founder lineages (`mesophile_photo`, `thermophile_photo`,
+/// `cryophile_hetero`, `vent_methanogen`) to evaluate Hypotheses H1--H3.
+///
+/// # Errors
+/// Returns [`pbma_core::Error`] if dimensions are zero or parameters fail validation.
+pub fn hyperoptimal_vs_harsh_worlds(
+    width: u32,
+    height: u32,
+    seed: u64,
+) -> Result<BiodiversityContrastWorlds> {
+    let lineages = [
+        (
+            "mesophile_photo",
+            TraitVector::default()
+                .with(CoreTrait::OptimalTemperatureK.into(), 292.0)
+                .with(CoreTrait::TemperatureToleranceK.into(), 11.0)
+                .with(CoreTrait::OxygenicPhototrophy.into(), 0.72)
+                .with(CoreTrait::OxidativeDefense.into(), 0.62)
+                .with(CoreTrait::UvShielding.into(), 0.45)
+                .with(CoreTrait::BodyMass.into(), 0.25),
+        ),
+        (
+            "thermophile_photo",
+            TraitVector::default()
+                .with(CoreTrait::OptimalTemperatureK.into(), 305.0)
+                .with(CoreTrait::TemperatureToleranceK.into(), 8.0)
+                .with(CoreTrait::AnoxygenicPhototrophy.into(), 0.65)
+                .with(CoreTrait::OxidativeDefense.into(), 0.40)
+                .with(CoreTrait::UvShielding.into(), 0.40)
+                .with(CoreTrait::BodyMass.into(), 0.20),
+        ),
+        (
+            "cryophile_hetero",
+            TraitVector::default()
+                .with(CoreTrait::OptimalTemperatureK.into(), 272.0)
+                .with(CoreTrait::TemperatureToleranceK.into(), 9.0)
+                .with(CoreTrait::AerobicRespiration.into(), 0.70)
+                .with(CoreTrait::OxidativeDefense.into(), 0.55)
+                .with(CoreTrait::IntegumentArea.into(), 0.65)
+                .with(CoreTrait::BodyMass.into(), 0.45),
+        ),
+        (
+            "vent_methanogen",
+            TraitVector::default()
+                .with(CoreTrait::OptimalTemperatureK.into(), 296.0)
+                .with(CoreTrait::TemperatureToleranceK.into(), 12.0)
+                .with(CoreTrait::MethanogenesisEffort.into(), 0.75)
+                .with(CoreTrait::OxidativeDefense.into(), 0.15)
+                .with(CoreTrait::UvShielding.into(), 0.25)
+                .with(CoreTrait::BodyMass.into(), 0.25),
+        ),
+    ];
+
+    // 1. Hyperoptimal world: benign, spatially uniform lowland & climate.
+    let mut hyper_builder = WorldBuilder::new(width, height)
+        .topology(Topology::Toroidal)
+        .day_length(0)
+        .temperature_and_light(292.0, 0.85)
+        .gas(GasKey::N2, 78.0)
+        .gas(GasKey::O2, 18.0)
+        .gas(GasKey::CO2, 16.0)
+        .gas(GasKey::H2O, 8.0)
+        .gas(GasKey::H2, 6.0)
+        .gas(GasKey::O3, 0.8)
+        .organic_matter(24.0)
+        .init_terrain(|_, _, _, _, terrain| {
+            *terrain = TerrainProfile {
+                hydrothermal_h2_flux: 0.08,
+                hydrothermal_co2_flux: 0.08,
+                ..TerrainProfile::flat_lowland()
+            };
+        });
+    for (name, traits) in &lineages {
+        hyper_builder =
+            hyper_builder.seed_species_everywhere(Species::new(*name, traits.clone()), 12.0);
+    }
+    let hyper_world = hyper_builder.build()?;
+    let hyper_physics = PlanetPhysicsConfig {
+        thermal_relaxation_rate: 0.0,
+        thermal_diffusion_rate: 0.15,
+        ..PlanetPhysicsConfig::earth_like()
+    };
+    let hyper_evo = EvolutionConfig {
+        seed,
+        trait_jump_probability: 0.001,
+        ..EvolutionConfig::standard()
+    };
+
+    // 2. Harsh heterogeneous world: steep equator-to-pole gradient, rugged alpine ridges & deep seas.
+    let mut harsh_builder = WorldBuilder::new(width, height)
+        .topology(Topology::Planetary)
+        .day_length(0)
+        .latitudinal_temperature(308.0, 250.0)
+        .gas(GasKey::N2, 78.0)
+        .gas(GasKey::O2, 14.0)
+        .gas(GasKey::CO2, 10.0)
+        .gas(GasKey::H2O, 4.0)
+        .gas(GasKey::H2, 1.5)
+        .gas(GasKey::O3, 0.35)
+        .organic_matter(10.0)
+        .init_terrain(|x, y, w, h, terrain| {
+            let fx = f64::from(x) / f64::from(w.max(1));
+            let fy = f64::from(y) / f64::from(h.max(1));
+            let crest = ((fx * std::f64::consts::TAU * 2.0).sin() * 0.5 + 0.5)
+                * ((fy * std::f64::consts::TAU).cos() * 0.5 + 0.5);
+            if crest > 0.62 {
+                *terrain = TerrainProfile {
+                    surface_cover: SurfaceCover {
+                        deep_water: 0.0,
+                        shallow_water: 0.0,
+                        lowland: 0.15,
+                        highland: 0.45,
+                        alpine: 0.40,
+                    },
+                    unevenness: UnevennessHistogram {
+                        flat: 0.10,
+                        rolling: 0.20,
+                        rugged: 0.40,
+                        steep: 0.30,
+                    },
+                    mean_elevation_m: 1900.0 * crest,
+                    shelter_cover: 0.45,
+                    hydrothermal_h2_flux: 0.0,
+                    hydrothermal_co2_flux: 0.0,
+                };
+            } else if crest > 0.25 {
+                *terrain = TerrainProfile::flat_lowland();
+            } else {
+                *terrain = TerrainProfile {
+                    surface_cover: SurfaceCover::deep_ocean(),
+                    unevenness: UnevennessHistogram::uniformly_flat(),
+                    mean_elevation_m: -2200.0,
+                    shelter_cover: 0.10,
+                    hydrothermal_h2_flux: 0.08,
+                    hydrothermal_co2_flux: 0.04,
+                };
+            }
+        });
+    for (idx, (name, traits)) in lineages.iter().enumerate() {
+        let quadrant = idx;
+        harsh_builder =
+            harsh_builder.seed_species(Species::new(*name, traits.clone()), move |x, y, w, h| {
+                let right = x >= w / 2;
+                let bottom = y >= h / 2;
+                let cell_q = (usize::from(bottom) * 2) + usize::from(right);
+                if cell_q == quadrant { 22.0 } else { 0.0 }
+            });
+    }
+    let harsh_world = harsh_builder.build()?;
+    let harsh_physics = PlanetPhysicsConfig::earth_like();
+    let harsh_evo = EvolutionConfig {
+        seed,
+        ..EvolutionConfig::standard()
+    };
+
+    Ok((
+        (hyper_world, hyper_physics, hyper_evo),
+        (harsh_world, harsh_physics, harsh_evo),
+    ))
+}
+
+/// Constructs an oxygenated prehistoric rugged highland/lowland archipelago world
+/// with primary-producer `flora`, unfeathered terrestrial `proto_saurian`
+/// browsers, and heavy `apex_saurian` predators to inspect insulation exaptation
+/// (`integument_area`), mass reduction, and aerodynamic glide emergence.
+///
+/// # Errors
+/// Returns [`pbma_core::Error`] if dimensions are zero or parameters fail validation.
+pub fn prehistoric_exaptation_world(
+    width: u32,
+    height: u32,
+    seed: u64,
+) -> Result<(World, PlanetPhysicsConfig, EvolutionConfig)> {
+    let flora = TraitVector::default()
+        .with(CoreTrait::OptimalTemperatureK.into(), 289.0)
+        .with(CoreTrait::TemperatureToleranceK.into(), 18.0)
+        .with(CoreTrait::OxygenicPhototrophy.into(), 0.78)
+        .with(CoreTrait::OxidativeDefense.into(), 0.65)
+        .with(CoreTrait::UvShielding.into(), 0.60)
+        .with(CoreTrait::CrowdingThreshold.into(), 140.0)
+        .with(CoreTrait::BodyMass.into(), 0.35);
+
+    // Unfeathered terrestrial ancestor (`integument_area = 0.05`).
+    let proto_saurian = TraitVector::default()
+        .with(CoreTrait::OptimalTemperatureK.into(), 286.0)
+        .with(CoreTrait::TemperatureToleranceK.into(), 10.0)
+        .with(CoreTrait::AerobicRespiration.into(), 0.78)
+        .with(CoreTrait::OxidativeDefense.into(), 0.55)
+        .with(CoreTrait::UvShielding.into(), 0.35)
+        .with(CoreTrait::CrowdingThreshold.into(), 55.0)
+        .with(CoreTrait::BodyMass.into(), 1.60)
+        .with(CoreTrait::IntegumentArea.into(), 0.05)
+        .with(CoreTrait::ArmorInvestment.into(), 0.25)
+        .with(CoreTrait::LocomotorPower.into(), 0.30);
+
+    let apex_saurian = TraitVector::default()
+        .with(CoreTrait::OptimalTemperatureK.into(), 292.0)
+        .with(CoreTrait::TemperatureToleranceK.into(), 12.0)
+        .with(CoreTrait::AerobicRespiration.into(), 0.62)
+        .with(CoreTrait::PredationEffort.into(), 0.72)
+        .with(CoreTrait::OxidativeDefense.into(), 0.55)
+        .with(CoreTrait::CrowdingThreshold.into(), 35.0)
+        .with(CoreTrait::BodyMass.into(), 5.0)
+        .with(CoreTrait::ArmorInvestment.into(), 0.50)
+        .with(CoreTrait::IntegumentArea.into(), 0.05)
+        .with(CoreTrait::LocomotorPower.into(), 0.35);
+
+    let world = WorldBuilder::new(width, height)
+        .topology(Topology::Planetary)
+        .day_length(0)
+        .latitudinal_temperature(296.0, 256.0)
+        .gas(GasKey::N2, 78.0)
+        .gas(GasKey::O2, 22.0)
+        .gas(GasKey::CO2, 8.0)
+        .gas(GasKey::H2O, 4.0)
+        .gas(GasKey::O3, 0.75)
+        .organic_matter(22.0)
+        .init_terrain(|x, y, w, h, terrain| {
+            let fx = f64::from(x) / f64::from(w.max(1));
+            let fy = f64::from(y) / f64::from(h.max(1));
+            let mountain = ((fx * std::f64::consts::TAU * 2.0).sin() * 0.5 + 0.5)
+                * ((fy * std::f64::consts::PI).sin());
+            if mountain > 0.58 {
+                *terrain = TerrainProfile {
+                    surface_cover: SurfaceCover {
+                        deep_water: 0.0,
+                        shallow_water: 0.0,
+                        lowland: 0.15,
+                        highland: 0.55,
+                        alpine: 0.30,
+                    },
+                    unevenness: UnevennessHistogram {
+                        flat: 0.08,
+                        rolling: 0.22,
+                        rugged: 0.42,
+                        steep: 0.28,
+                    },
+                    mean_elevation_m: 1650.0 * mountain,
+                    shelter_cover: 0.45,
+                    hydrothermal_h2_flux: 0.0,
+                    hydrothermal_co2_flux: 0.02,
+                };
+            } else if mountain > 0.22 {
+                *terrain = TerrainProfile {
+                    hydrothermal_co2_flux: 0.03,
+                    ..TerrainProfile::flat_lowland()
+                };
+            } else {
+                *terrain = TerrainProfile {
+                    surface_cover: SurfaceCover::shallow_sea(),
+                    unevenness: UnevennessHistogram::uniformly_flat(),
+                    mean_elevation_m: -45.0,
+                    shelter_cover: 0.15,
+                    hydrothermal_h2_flux: 0.0,
+                    hydrothermal_co2_flux: 0.04,
+                };
+            }
+        })
+        .init_env(|x, _, w, _, _, _, env| {
+            let fx = f64::from(x) / f64::from(w.max(1));
+            let grad = 3.0 * (fx * std::f64::consts::TAU).sin().max(0.0);
+            env.set_gas(GasKey::N2, PositiveF64::new(78.0 + grad));
+        })
+        .seed_species_everywhere(Species::new("flora", flora), 45.0)
+        .seed_species(
+            Species::new("proto_saurian", proto_saurian),
+            |x, _, w, _| {
+                if x < (2 * w) / 3 { 24.0 } else { 4.0 }
+            },
+        )
+        .seed_species(Species::new("apex_saurian", apex_saurian), |x, y, _, _| {
+            if (x + y).is_multiple_of(3) { 8.0 } else { 0.0 }
+        })
+        .build()?;
+
+    let physics = PlanetPhysicsConfig::earth_like();
+    let evolution = EvolutionConfig {
+        seed,
+        ..EvolutionConfig::standard()
+    };
+    Ok((world, physics, evolution))
+}
+
 /// Constructs an oxygenated rugged highland/archipelago world for studying
 /// thermal insulation exaptation (`integument_area`), aerodynamic wind-coupled
 /// dispersal, and allometric predator-prey coevolution.
