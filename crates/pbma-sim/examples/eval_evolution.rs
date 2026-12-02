@@ -135,6 +135,252 @@ struct SummaryReport {
     benchmarks: Vec<BenchRow>,
 }
 
+#[derive(Serialize)]
+struct TerrainCellSummary {
+    mean_elevation_m: f32,
+    water_fraction: f32,
+    highland_fraction: f32,
+    unevenness_index: f32,
+    shelter_cover: f32,
+    hydrothermal_h2_flux: f32,
+}
+
+#[derive(Serialize)]
+struct GoeCellState {
+    o2: f32,
+    ch4: f32,
+    o3: f32,
+    co2: f32,
+    temperature_k: f32,
+    surface_uv: f32,
+    pressure_pa: f32,
+    wind_east_ms: f32,
+    wind_north_ms: f32,
+    total_pop: f32,
+    local_richness: u16,
+    dominant_species: String,
+    dominant_metabolism: String,
+    mean_mth: f32,
+    mean_oph: f32,
+    mean_aer: f32,
+}
+
+#[derive(Serialize)]
+struct GoeGridTick {
+    tick: u64,
+    cells: Vec<GoeCellState>,
+}
+
+#[derive(Serialize)]
+struct GoePassSnapshot {
+    width: u32,
+    height: u32,
+    terrain: Vec<TerrainCellSummary>,
+    ticks: Vec<GoeGridTick>,
+}
+
+#[derive(Serialize)]
+struct ExaptationCellState {
+    pressure_pa: f32,
+    wind_east_ms: f32,
+    wind_north_ms: f32,
+    temperature_k: f32,
+    flora_pop: f32,
+    hetero_pop: f32,
+    local_richness: u16,
+    mean_integument: f32,
+    mean_body_mass: f32,
+    mean_glide_factor: f32,
+    dominant_hetero: String,
+}
+
+#[derive(Serialize)]
+struct ExaptationGridTick {
+    tick: u64,
+    cells: Vec<ExaptationCellState>,
+}
+
+#[derive(Serialize)]
+struct ExaptationPassSnapshot {
+    width: u32,
+    height: u32,
+    terrain: Vec<TerrainCellSummary>,
+    ticks: Vec<ExaptationGridTick>,
+    phylogeny: Vec<PhylogenyNodeSummary>,
+}
+
+#[derive(Serialize)]
+struct SinglePassSnapshots {
+    goe_pass: GoePassSnapshot,
+    exaptation_pass: ExaptationPassSnapshot,
+}
+
+fn capture_terrain(world: &World) -> Vec<TerrainCellSummary> {
+    world
+        .grid()
+        .iter_row_major()
+        .map(|(_, _, c)| {
+            let t = &c.env.terrain;
+            TerrainCellSummary {
+                mean_elevation_m: t.mean_elevation_m as f32,
+                water_fraction: t.surface_cover.water_fraction() as f32,
+                highland_fraction: (t.surface_cover.highland + t.surface_cover.alpine) as f32,
+                unevenness_index: t.unevenness_index() as f32,
+                shelter_cover: t.shelter_cover as f32,
+                hydrothermal_h2_flux: t.hydrothermal_h2_flux as f32,
+            }
+        })
+        .collect()
+}
+
+fn capture_goe_grid_tick(world: &World, tick: u64) -> GoeGridTick {
+    let cells = world
+        .grid()
+        .iter_row_major()
+        .map(|(_, _, cell)| {
+            let mut total_pop = 0.0;
+            let mut richness = 0u16;
+            let mut sum_mth = 0.0;
+            let mut sum_oph = 0.0;
+            let mut sum_aer = 0.0;
+            let mut dom_amt = -1.0_f64;
+            let mut dom_name = String::from("None");
+            let mut dom_met = String::from("None");
+
+            for (sid, pop) in &cell.populations {
+                let amt = pop.amount.value();
+                if amt <= 0.0 {
+                    continue;
+                }
+                if let Ok(sp) = world.registry().get(*sid) {
+                    let eff = sp
+                        .traits
+                        .effective_core(&pop.trait_mean_offset, world.trait_schema());
+                    richness = richness.saturating_add(1);
+                    total_pop += amt;
+                    sum_mth += amt * eff.methanogenesis_effort.clamp(0.0, 1.0);
+                    sum_oph += amt * eff.oxygenic_phototrophy.clamp(0.0, 1.0);
+                    sum_aer += amt * eff.aerobic_respiration.clamp(0.0, 1.0);
+                    if amt > dom_amt {
+                        dom_amt = amt;
+                        dom_name = sp.name.clone();
+                        let eff_tv = TraitVector {
+                            core: eff,
+                            ..Default::default()
+                        };
+                        dom_met = dominant_metabolism_label(&eff_tv);
+                    }
+                }
+            }
+            let norm = total_pop.max(1e-9);
+            GoeCellState {
+                o2: cell.env.gas(GasKey::O2).value() as f32,
+                ch4: cell.env.gas(GasKey::CH4).value() as f32,
+                o3: cell.env.gas(GasKey::O3).value() as f32,
+                co2: cell.env.gas(GasKey::CO2).value() as f32,
+                temperature_k: cell.env.temperature_k as f32,
+                surface_uv: cell.env.uv.surface_uv_wm2 as f32,
+                pressure_pa: cell.env.pressure.total_pa as f32,
+                wind_east_ms: cell.env.wind.east_ms as f32,
+                wind_north_ms: cell.env.wind.north_ms as f32,
+                total_pop: total_pop as f32,
+                local_richness: richness,
+                dominant_species: dom_name,
+                dominant_metabolism: dom_met,
+                mean_mth: (sum_mth / norm) as f32,
+                mean_oph: (sum_oph / norm) as f32,
+                mean_aer: (sum_aer / norm) as f32,
+            }
+        })
+        .collect();
+    GoeGridTick { tick, cells }
+}
+
+fn capture_exaptation_grid_tick(world: &World, tick: u64) -> ExaptationGridTick {
+    let gravity = world.params().gravity();
+    let cells = world
+        .grid()
+        .iter_row_major()
+        .map(|(_, _, cell)| {
+            let air_density = cell.env.pressure.air_density_kg_m3;
+            let mut flora_pop = 0.0;
+            let mut hetero_pop = 0.0;
+            let mut richness = 0u16;
+            let mut sum_integ = 0.0;
+            let mut sum_mass = 0.0;
+            let mut sum_glide = 0.0;
+            let mut dom_het_amt = -1.0_f64;
+            let mut dom_het = String::from("None");
+
+            for (sid, pop) in &cell.populations {
+                let amt = pop.amount.value();
+                if amt <= 0.0 {
+                    continue;
+                }
+                if let Ok(sp) = world.registry().get(*sid) {
+                    let eff = sp
+                        .traits
+                        .effective_core(&pop.trait_mean_offset, world.trait_schema());
+                    richness = richness.saturating_add(1);
+                    if eff.oxygenic_phototrophy > eff.aerobic_respiration {
+                        flora_pop += amt;
+                    } else {
+                        hetero_pop += amt;
+                        sum_integ += amt * eff.integument_area;
+                        sum_mass += amt * eff.body_mass;
+                        sum_glide += amt * eff.aerodynamic_glide_factor(air_density, gravity);
+                        if amt > dom_het_amt {
+                            dom_het_amt = amt;
+                            dom_het = sp.name.clone();
+                        }
+                    }
+                }
+            }
+            let norm = hetero_pop.max(1e-9);
+            ExaptationCellState {
+                pressure_pa: cell.env.pressure.total_pa as f32,
+                wind_east_ms: cell.env.wind.east_ms as f32,
+                wind_north_ms: cell.env.wind.north_ms as f32,
+                temperature_k: cell.env.temperature_k as f32,
+                flora_pop: flora_pop as f32,
+                hetero_pop: hetero_pop as f32,
+                local_richness: richness,
+                mean_integument: (sum_integ / norm) as f32,
+                mean_body_mass: if hetero_pop > 0.0 {
+                    (sum_mass / norm) as f32
+                } else {
+                    0.0
+                },
+                mean_glide_factor: (sum_glide / norm) as f32,
+                dominant_hetero: dom_het,
+            }
+        })
+        .collect();
+    ExaptationGridTick { tick, cells }
+}
+
+fn collect_phylogeny_nodes(world: &World) -> Vec<PhylogenyNodeSummary> {
+    world
+        .phylogeny()
+        .nodes()
+        .iter()
+        .map(|n| PhylogenyNodeSummary {
+            id_raw: n.id.raw,
+            name: n.name.clone(),
+            parent_raw: n.parent.map(|p| p.raw),
+            spawn_tick: n.spawn_tick,
+            extinct_tick: n.extinct_tick,
+            cause: format!("{:?}", n.cause),
+            dominant_metabolism: dominant_metabolism_label(&n.centroid_traits),
+            centroid_mth: n.centroid_traits.core.methanogenesis_effort,
+            centroid_aph: n.centroid_traits.core.anoxygenic_phototrophy,
+            centroid_oph: n.centroid_traits.core.oxygenic_phototrophy,
+            centroid_oxd: n.centroid_traits.core.oxidative_defense,
+            centroid_aer: n.centroid_traits.core.aerobic_respiration,
+        })
+        .collect()
+}
+
 fn gas_total(gas_totals: &[(String, f64)], sym: &str) -> f64 {
     gas_totals
         .iter()
@@ -206,7 +452,14 @@ fn run_biodiversity_contrast(out_dir: &Path) -> (Vec<BiodiversityRow>, Vec<Biodi
     (hyper_rows, harsh_rows)
 }
 
-fn run_goe_emergence(out_dir: &Path) -> (Vec<GoeRow>, Vec<PhylogenyNodeSummary>, String) {
+fn run_goe_emergence(
+    out_dir: &Path,
+) -> (
+    Vec<GoeRow>,
+    Vec<PhylogenyNodeSummary>,
+    String,
+    GoePassSnapshot,
+) {
     // Seed ONLY anaerobic methanogens (`oxygenic_phototrophy = 0.0`) on an anoxic world.
     let methanogen = TraitVector::default()
         .with(CoreTrait::OptimalTemperatureK.into(), 295.0)
@@ -280,8 +533,13 @@ fn run_goe_emergence(out_dir: &Path) -> (Vec<GoeRow>, Vec<PhylogenyNodeSummary>,
     });
 
     let mut goe_rows = Vec::with_capacity(200);
+    let terrain_snap = capture_terrain(&world);
+    let mut grid_ticks = Vec::new();
     for t in 0..200 {
         driver.tick(&mut world, t);
+        if matches!(t, 0 | 80 | 199) {
+            grid_ticks.push(capture_goe_grid_tick(&world, t));
+        }
 
         let guard = metrics.lock().expect("lock metrics");
         let last = guard.rows().last().expect("recorded tick");
@@ -355,27 +613,15 @@ fn run_goe_emergence(out_dir: &Path) -> (Vec<GoeRow>, Vec<PhylogenyNodeSummary>,
     )
     .expect("write goe csv");
 
-    let phylo_nodes = world
-        .phylogeny()
-        .nodes()
-        .iter()
-        .map(|n| PhylogenyNodeSummary {
-            id_raw: n.id.raw,
-            name: n.name.clone(),
-            parent_raw: n.parent.map(|p| p.raw),
-            spawn_tick: n.spawn_tick,
-            extinct_tick: n.extinct_tick,
-            cause: format!("{:?}", n.cause),
-            dominant_metabolism: dominant_metabolism_label(&n.centroid_traits),
-            centroid_mth: n.centroid_traits.core.methanogenesis_effort,
-            centroid_aph: n.centroid_traits.core.anoxygenic_phototrophy,
-            centroid_oph: n.centroid_traits.core.oxygenic_phototrophy,
-            centroid_oxd: n.centroid_traits.core.oxidative_defense,
-            centroid_aer: n.centroid_traits.core.aerobic_respiration,
-        })
-        .collect();
+    let phylo_nodes = collect_phylogeny_nodes(&world);
     let newick = world.phylogeny().to_newick(199);
-    (goe_rows, phylo_nodes, newick)
+    let pass_snap = GoePassSnapshot {
+        width: world.width(),
+        height: world.height(),
+        terrain: terrain_snap,
+        ticks: grid_ticks,
+    };
+    (goe_rows, phylo_nodes, newick, pass_snap)
 }
 
 fn run_anti_demon(out_dir: &Path) -> Vec<AntiDemonRow> {
@@ -472,7 +718,9 @@ fn run_anti_demon(out_dir: &Path) -> Vec<AntiDemonRow> {
         .collect()
 }
 
-fn run_prehistoric_exaptation(out_dir: &Path) -> (Vec<ExaptationRow>, usize, usize) {
+fn run_prehistoric_exaptation(
+    out_dir: &Path,
+) -> (Vec<ExaptationRow>, usize, usize, ExaptationPassSnapshot) {
     let (mut world, physics, evolution) =
         prehistoric_exaptation_world(16, 10, 42).expect("valid prehistoric world");
 
@@ -494,8 +742,13 @@ fn run_prehistoric_exaptation(out_dir: &Path) -> (Vec<ExaptationRow>, usize, usi
     .with_evolution_config(evolution);
 
     let mut rows = Vec::with_capacity(200);
+    let terrain_snap = capture_terrain(&world);
+    let mut grid_ticks = Vec::new();
     for t in 0..200 {
         driver.tick(&mut world, t);
+        if matches!(t, 0 | 199) {
+            grid_ticks.push(capture_exaptation_grid_tick(&world, t));
+        }
         let guard = metrics.lock().expect("lock metrics");
         let last = guard.rows().last().expect("recorded tick");
 
@@ -574,10 +827,20 @@ fn run_prehistoric_exaptation(out_dir: &Path) -> (Vec<ExaptationRow>, usize, usi
     )
     .expect("write exaptation csv");
 
+    let phylogeny = collect_phylogeny_nodes(&world);
+    let pass_snap = ExaptationPassSnapshot {
+        width: world.width(),
+        height: world.height(),
+        terrain: terrain_snap,
+        ticks: grid_ticks,
+        phylogeny,
+    };
+
     (
         rows,
         world.phylogeny().len(),
         world.phylogeny().live_nodes().count(),
+        pass_snap,
     )
 }
 
@@ -649,14 +912,22 @@ fn main() {
     let (hyperoptimal, harsh) = run_biodiversity_contrast(out_dir);
 
     println!("Running Exp 2: Methanogen -> Cyanobacteria GOE emergence...");
-    let (goe, goe_phylogeny, goe_newick) = run_goe_emergence(out_dir);
+    let (goe, goe_phylogeny, goe_newick, goe_pass) = run_goe_emergence(out_dir);
 
     println!("Running Exp 3: Anti-Darwinian-Demon specialist vs generalist...");
     let anti_demon = run_anti_demon(out_dir);
 
     println!("Running Exp 4: Prehistoric exaptation (Dinosaur -> Bird) test...");
-    let (exaptation, exaptation_phylogeny_total, exaptation_phylogeny_live) =
+    let (exaptation, exaptation_phylogeny_total, exaptation_phylogeny_live, exaptation_pass) =
         run_prehistoric_exaptation(out_dir);
+
+    let snapshots = SinglePassSnapshots {
+        goe_pass,
+        exaptation_pass,
+    };
+    let snap_json = serde_json::to_string_pretty(&snapshots).expect("serialize snapshots");
+    fs::write(out_dir.join("single_pass_snapshots.json"), snap_json)
+        .expect("write single_pass_snapshots.json");
 
     println!("Running Exp 5: Sequential vs rayon scaling & bit-identical check...");
     let benchmarks = vec![

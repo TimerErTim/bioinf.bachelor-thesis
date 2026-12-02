@@ -12232,9 +12232,9 @@
       "cells": 2048,
       "ticks": 8,
       "evolution_enabled": true,
-      "seq_ms_per_tick": 25.402347624999997,
-      "par_ms_per_tick": 26.10753875,
-      "speedup": 0.9729889848387182,
+      "seq_ms_per_tick": 24.503655374999997,
+      "par_ms_per_tick": 26.3310315,
+      "speedup": 0.9305999035776474,
       "bit_identical_cbor": true
     },
     {
@@ -12244,9 +12244,9 @@
       "cells": 32768,
       "ticks": 4,
       "evolution_enabled": false,
-      "seq_ms_per_tick": 54.36013725,
-      "par_ms_per_tick": 11.8641705,
-      "speedup": 4.5818742448113,
+      "seq_ms_per_tick": 52.872090500000006,
+      "par_ms_per_tick": 11.8076985,
+      "speedup": 4.4777642738760655,
       "bit_identical_cbor": true
     }
   ]
