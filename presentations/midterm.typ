@@ -5,7 +5,7 @@
 #let handout = eval(sys.inputs.at("x-handout", default: "false"))
 #let title = sys.inputs.at(
   "title",
-  default: "A population-based multi-agent framework for simulating large-scale system dynamics with decision models in discrete environments",
+  default: "A population-based multi-agent framework for simulating large-scale evolution dynamics with decision models in discrete environments",
 )
 #let bib = bibliography("../bib.yaml", title: none, style: "apa")
 #let (slide, scene) = sr.set-option(handout: handout)
@@ -155,8 +155,69 @@
   ]
 })
 
+
 // ------------------------------------------------------------
-// 02 — Motivation & State of the Art (~1:30)
+// 02 — Motivation (~1:15)
+// ------------------------------------------------------------
+#scene(
+  tag => {
+    show: gh.content-slide.with(
+      title: [Motivation: simulating evolution at scale],
+    )
+
+    stack(
+      spacing: 16pt,
+      grid(
+        columns: (1fr, 1fr, 1fr),
+        gutter: 16pt,
+        card(
+          "Virus Evolution",
+          [
+            #set align(center)
+            #image("assets/Corona_virus_icon.svg", height: 35%)
+          ],
+          kicker: "Micro-Scale · Rapid",
+          accent: acc.purple.light,
+        ),
+        card(
+          "Historical Earth",
+          [
+            #set align(center)
+            #image("assets/globe_picto.png", height: 35%)
+          ],
+          kicker: "Planetary · Geochemical",
+          accent: acc.green.light,
+        ),
+        card(
+          "Exoplanet Habitability",
+          [
+            #set align(center)
+            #image("assets/exoplanet_picto.png", height: 35%)
+          ],
+          kicker: "Astrobiology · Exploratory",
+          accent: acc.blue.light,
+        ),
+      ),
+      tag("thesis-testbed")[
+        #callout(
+          "Shared Denominator → Framework Design",
+          acc.green.light,
+        )[
+          #set text(size: 22pt)
+          All domains share same core problem: *interacting populations adapting to and influencing a spatial structure*.
+        ]
+      ],
+    )
+  },
+  controls: (
+    (),
+    sr.apply("thesis-testbed"),
+  ),
+)
+
+
+// ------------------------------------------------------------
+// 03 — State of the Art (~1:30)
 // ------------------------------------------------------------
 #scene(
   tag => {
@@ -350,7 +411,8 @@
                   #show: place.with(center + bottom, dy: 1.5mm)
                   #show: box.with(width: 6cm)
                   #set par(justify: true)
-                  #title
+                  #title.slice(0, count: 58)
+                  ...
                 ])
                 content((mx + w / 4, my + h / 4 - 0.26), text(size: 9.5pt, fill: pal.fg-default)[
                   Cellular Automaton + Decision Models\ No Runtime RL Loops
@@ -386,64 +448,6 @@
   ),
 )
 
-// ------------------------------------------------------------
-// 03 — Applications of Our Solution (~1:15)
-// ------------------------------------------------------------
-#scene(
-  tag => {
-    show: gh.content-slide.with(
-      title: [Applications: one framework, multiple scales],
-    )
-
-    stack(
-      spacing: 16pt,
-      grid(
-        columns: (1fr, 1fr, 1fr),
-        gutter: 16pt,
-        card(
-          "Virus Evolution",
-          [
-            #set align(center)
-            #image("assets/Corona_virus_icon.svg", height: 35%)
-          ],
-          kicker: "Micro-Scale · Rapid",
-          accent: acc.purple.light,
-        ),
-        card(
-          "Historical Earth",
-          [
-            #set align(center)
-            #image("assets/globe_picto.png", height: 35%)
-          ],
-          kicker: "Planetary · Geochemical",
-          accent: acc.green.light,
-        ),
-        card(
-          "Exoplanet Habitability",
-          [
-            #set align(center)
-            #image("assets/exoplanet_picto.png", height: 35%)
-          ],
-          kicker: "Astrobiology · Exploratory",
-          accent: acc.blue.light,
-        ),
-      ),
-      tag("thesis-testbed")[
-        #callout(
-          "Shared Denominator → Framework Design",
-          acc.green.light,
-        )[
-          #set text(size: 22pt)
-          All domains share same kernel problem: *interacting populations adapting to and reshaping a spatial grid*.
-        ]
-      ],
-    )
-  },
-  controls: (
-    (),
-    sr.apply("thesis-testbed"),
-  ),
-)
 
 // ------------------------------------------------------------
 // 04 — The Approach: Framework & Hybrid Intelligence (~1:30)
@@ -1222,16 +1226,16 @@
               size: 18pt,
               weight: 700,
               fill: acc.purple.light,
-              "10⁷ queries × 100 ms ≈ 11.5 DAYS / tick",
+              [10#super[6] queries #sym.times 100 ms ≈ #calc.round(calc.pow(10, 6) * 100 / 1000 / 60 / 60 / 24, digits: 2) DAYS / tick],
             )
             #v(2pt)
             #text(size: 13.5pt, fill: pal.fg-muted)[
-              (1,000,000 cells #sym.times 10 species per single simulation step)
+              (1,000,000 cells evaluated independently)
             ]
           ]
           #v(10pt)
           Path forward: *distillation*\ 
-          Query Laya offline on state space, extract fast formulas.
+          Query Jev or similar on state space, extract fast formulas.
         ],
         kicker: "Performance Bottleneck",
         accent: acc.purple.light,
