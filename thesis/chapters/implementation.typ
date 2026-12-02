@@ -190,10 +190,10 @@ high-level species labels:
 
 `MultiRecorder` fans out immutable `&World` snapshots across `rayon` threads to
 multiple recorders wrapped in `SharedRecorder`, such as
-`EcologicalMetricsRecorder` ($alpha$, $beta$ @src-whittaker-alpha-beta-diversity,
-$gamma$, Shannon @src-shannon-1948, Gini--Simpson @src-simpson-1949, lineage
+`EcologicalMetricsRecorder` ($alpha$, $beta$ @src:whittaker-alpha-beta-diversity,
+$gamma$, Shannon @src:shannon-1948, Gini--Simpson @src:simpson-1949, lineage
 counts, wind/pressure/gas summaries) and `CborTraceRecorder`
-(`TRACE_FORMAT_VERSION = 2`, @src-cbor-rfc8949). Unit and integration tests verify
+(`TRACE_FORMAT_VERSION = 2`, @src:cbor-rfc8949). Unit and integration tests verify
 gas mass conservation across all topologies under diffusion and wind advection,
 exact Gaussian-mixture gene flow variance, anti-demon proteome and ROS valley
 trade-offs, phylogenetic branching and pruning, and bit-identical traces across

@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/mkdjr/hayagriva/refs/heads/main/hayagriva.schema.json
 
-src-homeostatic-rl:
+src:homeostatic-rl:
   type: article
   note: |
     License: CC BY 4.0
@@ -14,7 +14,7 @@ src-homeostatic-rl:
   serial-number:
     doi: 10.48550/arXiv.2109.06580
 
-src-macroevolutionary-trends-2025:
+src:macroevolutionary-trends-2025:
   type: article
   author:
     - Latorre, Roberto
@@ -30,7 +30,7 @@ src-macroevolutionary-trends-2025:
     volume: 20
     issue: 11
 
-src-predpreyggrass-madrl:
+src:predpreyggrass-madrl:
   type: repository
   title: "PredPreyGrass: Coevolution and Multi-Agent Deep Reinforcement Learning in an Ecological Simulation"
   author:
@@ -41,7 +41,7 @@ src-predpreyggrass-madrl:
     date: 2026-08-21
   archive: GitHub
 
-src-ecotwin-strannegard-2025:
+src:ecotwin-strannegard-2025:
   type: article
   author:
     - Strannegård, Claes
@@ -59,7 +59,7 @@ src-ecotwin-strannegard-2025:
     title: bioRxiv
 
 
-src-jevk5:
+src:jevk5:
   type: repository
   title: JevK5 v0.3 - open-weight Jev alternative
   author:
@@ -69,7 +69,7 @@ src-jevk5:
     date: 2026-09
   archive: Hugging Face
 
-src-laya:
+src:laya:
   type: repository
   title: Laya - open-source non-autoregressive System 1 decision model
   author:
@@ -79,7 +79,7 @@ src-laya:
     date: 2026
   archive: Hugging Face
 
-src-laya-rs:
+src:laya-rs:
   type: repository
   title: laya-rs - native Rust (Candle) inference and RLCD training engine for Laya
   author:
@@ -92,7 +92,7 @@ src-laya-rs:
     date: 2026-11-30
   archive: GitHub
 
-src-agentbased-populationbased-2012:
+src:agentbased-populationbased-2012:
   type: article
   author:
     - Bosse, Tibor
@@ -124,7 +124,7 @@ src:whittaker-alpha-beta-diversity:
     volume: 21
     issue: 2-3
 
-src-whittaker-vegetation-1960:
+src:whittaker-vegetation-1960:
   type: article
   title: Vegetation of the Siskiyou Mountains, Oregon and California
   author:
@@ -139,7 +139,7 @@ src-whittaker-vegetation-1960:
     volume: 30
     issue: 3
 
-src-shannon-1948:
+src:shannon-1948:
   type: article
   title: A Mathematical Theory of Communication
   author:
@@ -154,7 +154,7 @@ src-shannon-1948:
     volume: 27
     issue: 3
 
-src-simpson-1949:
+src:simpson-1949:
   type: article
   title: Measurement of Diversity
   author:
@@ -168,7 +168,7 @@ src-simpson-1949:
     title: Nature
     volume: 163
 
-src-breiman-random-forests-2001:
+src:breiman-random-forests-2001:
   type: article
   title: Random Forests
   author:
@@ -183,7 +183,7 @@ src-breiman-random-forests-2001:
     volume: 45
     issue: 1
 
-src-guo-calibration-2017:
+src:guo-calibration-2017:
   type: article
   title: On Calibration of Modern Neural Networks
   author:
@@ -198,7 +198,7 @@ src-guo-calibration-2017:
     type: proceedings
     title: Proceedings of the 34th International Conference on Machine Learning (PMLR 70)
 
-src-cbor-rfc8949:
+src:cbor-rfc8949:
   type: report
   title: Concise Binary Object Representation (CBOR)
   author:
@@ -209,7 +209,7 @@ src-cbor-rfc8949:
     doi: 10.17487/RFC8949
   publisher: Internet Engineering Task Force (IETF), RFC 8949
 
-src-smartcore:
+src:smartcore:
   type: repository
   title: "smartcore: Machine Learning in Rust"
   author:
@@ -219,7 +219,7 @@ src-smartcore:
     date: 2026-11-30
   archive: GitHub
 
-src-ray-1991-tierra:
+src:ray-1991-tierra:
   type: chapter
   author:
     - Ray, Thomas S.
@@ -237,7 +237,7 @@ src-ray-1991-tierra:
     publisher: Addison-Wesley
     location: Redwood City, CA
 
-src-ofria-wilke-2004-avida:
+src:ofria-wilke-2004-avida:
   type: article
   author:
     - Ofria, Charles
@@ -253,7 +253,7 @@ src-ofria-wilke-2004-avida:
     volume: 10
     issue: 2
 
-src-christensen-2002-tana:
+src:christensen-2002-tana:
   type: article
   author:
     - Christensen, Kim
@@ -271,7 +271,7 @@ src-christensen-2002-tana:
     volume: 216
     issue: 1
 
-src-lotka-1925:
+src:lotka-1925:
   type: book
   author:
     - Lotka, Alfred J.
@@ -280,7 +280,7 @@ src-lotka-1925:
   publisher: Williams & Wilkins
   location: Baltimore, MD
 
-src-volterra-1926:
+src:volterra-1926:
   type: article
   author:
     - Volterra, Vito
@@ -294,7 +294,7 @@ src-volterra-1926:
     title: Nature
     volume: 118
 
-src-law-1979-demon:
+src:law-1979-demon:
   type: article
   author:
     - Law, Richard
@@ -309,7 +309,7 @@ src-law-1979-demon:
     volume: 114
     issue: 3
 
-src-levins-1968:
+src:levins-1968:
   type: book
   author:
     - Levins, Richard
@@ -320,7 +320,7 @@ src-levins-1968:
   serial-number:
     isbn: 978-0-691-08062-8
 
-src-stearns-1989-tradeoffs:
+src:stearns-1989-tradeoffs:
   type: article
   author:
     - Stearns, Stephen C.
@@ -335,7 +335,7 @@ src-stearns-1989-tradeoffs:
     volume: 3
     issue: 3
 
-src-huey-kingsolver-1989:
+src:huey-kingsolver-1989:
   type: article
   author:
     - Huey, Raymond B.
@@ -351,7 +351,7 @@ src-huey-kingsolver-1989:
     volume: 4
     issue: 5
 
-src-lande-1979:
+src:lande-1979:
   type: article
   author:
     - Lande, Russell
@@ -366,7 +366,7 @@ src-lande-1979:
     volume: 33
     issue: 1
 
-src-price-1970:
+src:price-1970:
   type: article
   author:
     - Price, George R.
@@ -381,7 +381,7 @@ src-price-1970:
     volume: 227
     issue: 5257
 
-src-orr-1995-incompatibilities:
+src:orr-1995-incompatibilities:
   type: article
   author:
     - Orr, H. Allen
@@ -396,7 +396,7 @@ src-orr-1995-incompatibilities:
     volume: 139
     issue: 4
 
-src-coyne-orr-2004-speciation:
+src:coyne-orr-2004-speciation:
   type: book
   author:
     - Coyne, Jerry A.
@@ -408,7 +408,7 @@ src-coyne-orr-2004-speciation:
   serial-number:
     isbn: 978-0-87893-089-0
 
-src-holland-2006-goe:
+src:holland-2006-goe:
   type: article
   author:
     - Holland, Heinrich D.
@@ -423,7 +423,7 @@ src-holland-2006-goe:
     volume: 361
     issue: 1470
 
-src-lyons-2014-oxygen:
+src:lyons-2014-oxygen:
   type: article
   author:
     - Lyons, Timothy W.
@@ -440,7 +440,7 @@ src-lyons-2014-oxygen:
     volume: 506
     issue: 7488
 
-src-gould-vrba-1982-exaptation:
+src:gould-vrba-1982-exaptation:
   type: article
   author:
     - Gould, Stephen Jay
@@ -456,7 +456,7 @@ src-gould-vrba-1982-exaptation:
     volume: 8
     issue: 1
 
-src-kleiber-1932:
+src:kleiber-1932:
   type: article
   author:
     - Kleiber, Max
@@ -471,7 +471,7 @@ src-kleiber-1932:
     volume: 6
     issue: 11
 
-src-west-1997-allometry:
+src:west-1997-allometry:
   type: article
   author:
     - West, Geoffrey B.
@@ -488,7 +488,7 @@ src-west-1997-allometry:
     volume: 276
     issue: 5309
 
-src-chapman-1930-ozone:
+src:chapman-1930-ozone:
   type: article
   author:
     - Chapman, Sydney
@@ -501,7 +501,7 @@ src-chapman-1930-ozone:
     volume: 3
     issue: 26
 
-src-liebig-1840:
+src:liebig-1840:
   type: book
   author:
     - von Liebig, Justus

@@ -213,7 +213,7 @@
               #v(2pt)
               #set text(size: 13.5pt)
               #set par(leading: 0.35em)
-              #emoji.thumb Effortless scaling @src-macroevolutionary-trends-2025 @src-agentbased-populationbased-2012\
+              #emoji.thumb Effortless scaling @src:macroevolutionary-trends-2025 @src:agentbased-populationbased-2012\
               #emoji.thumb.down Spatial erasure or fixed rules
             ],
             accent: acc.blue.light,
@@ -373,11 +373,11 @@
       ],
     )
 
-    cite(<src-agentbased-populationbased-2012>, form: none)
-    cite(<src-macroevolutionary-trends-2025>, form: none)
-    cite(<src-ecotwin-strannegard-2025>, form: none)
-    cite(<src-predpreyggrass-madrl>, form: none)
-    cite(<src-homeostatic-rl>, form: none)
+    cite(<src:agentbased-populationbased-2012>, form: none)
+    cite(<src:macroevolutionary-trends-2025>, form: none)
+    cite(<src:ecotwin-strannegard-2025>, form: none)
+    cite(<src:predpreyggrass-madrl>, form: none)
+    cite(<src:homeostatic-rl>, form: none)
   },
   controls: (
     (),
@@ -597,8 +597,8 @@
       ],
     )
 
-    cite(<src-laya>, form: none)
-    cite(<src-laya-rs>, form: none)
+    cite(<src:laya>, form: none)
+    cite(<src:laya-rs>, form: none)
   },
   controls: (
     (),
@@ -1185,9 +1185,9 @@
       ],
     )
 
-    cite(<src-jevk5>, form: none)
-    cite(<src-laya>, form: none)
-    cite(<src-laya-rs>, form: none)
+    cite(<src:jevk5>, form: none)
+    cite(<src:laya>, form: none)
+    cite(<src:laya-rs>, form: none)
   },
   controls: (
     (),
@@ -1270,7 +1270,7 @@
       ],
     )
 
-    cite(<src-laya>, form: none)
+    cite(<src:laya>, form: none)
   },
   controls: (
     (),
@@ -1423,10 +1423,10 @@
       ),
     )
 
-    cite(<src-jevk5>, form: none)
-    cite(<src-laya>, form: none)
-    cite(<src-laya-rs>, form: none)
-    cite(<src-guo-calibration-2017>, form: none)
+    cite(<src:jevk5>, form: none)
+    cite(<src:laya>, form: none)
+    cite(<src:laya-rs>, form: none)
+    cite(<src:guo-calibration-2017>, form: none)
   },
   controls: (),
 )

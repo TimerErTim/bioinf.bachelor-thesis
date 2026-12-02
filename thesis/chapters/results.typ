@@ -1,8 +1,9 @@
+#import "../deps.typ": *
+
 = Results
 
 #let eval = json("../../experiments/laya_eval/summary_report.json")
 #let evo = json("../../experiments/evolution_eval/summary.json")
-#let round-n(v, digits: 4) = calc.round(v, digits: digits)
 
 == Evolutionary Framework Evaluation
 
@@ -15,7 +16,15 @@ In a `16 × 10` grid (`150` ticks), four identical starting lineages were placed
 #let hyp_end = evo.hyperoptimal.last()
 #let har_end = evo.harsh.last()
 
-#figure(
+#{
+  show: it => [#it <tbl:hyper-vs-harsh>]
+  show: figure.with(
+    caption: [Comparison of final biomass, Whittaker diversity components ($alpha$, $beta$, $gamma$) @src:whittaker-alpha-beta-diversity, Shannon evenness $H'$ @src:shannon-1948, and cumulative lineage splits after 149 ticks.],
+  )
+  show: format-table(
+    none, (digits: 0), (digits: 2), (digits: 2), (digits: 2), (digits: 2), (digits: 2)
+  )
+
   table(
     columns: 7,
     align: (left, right, right, right, right, right, right),
@@ -29,23 +38,22 @@ In a `16 × 10` grid (`150` ticks), four identical starting lineages were placed
       [*Total Lineages*],
     ),
     [Hyperoptimal uniform],
-    [#round-n(hyp_end.total_pop, digits: 1)],
-    [#round-n(hyp_end.alpha, digits: 2)],
+    [#hyp_end.total_pop],
+    [#hyp_end.alpha],
     [#hyp_end.gamma],
-    [#round-n(hyp_end.beta, digits: 2)],
-    [#round-n(hyp_end.shannon, digits: 3)],
+    [#hyp_end.beta],
+    [#hyp_end.shannon],
     [#hyp_end.lineages],
 
     [Harsh heterogeneous],
-    [#round-n(har_end.total_pop, digits: 1)],
-    [#round-n(har_end.alpha, digits: 2)],
+    [#har_end.total_pop],
+    [#har_end.alpha],
     [#har_end.gamma],
-    [#round-n(har_end.beta, digits: 2)],
-    [#round-n(har_end.shannon, digits: 3)],
+    [#har_end.beta],
+    [#har_end.shannon],
     [#har_end.lineages],
-  ),
-  caption: [Comparison of final biomass, Whittaker diversity components ($alpha$, $beta$, $gamma$) @src-whittaker-alpha-beta-diversity, Shannon evenness $H'$ @src-shannon-1948, and cumulative lineage splits after 149 ticks.],
-) <tbl:hyper-vs-harsh>
+  )
+}
 
 #figure(
   image("../figures/hyperoptimal_vs_harsh.svg", width: 100%),
@@ -53,8 +61,8 @@ In a `16 × 10` grid (`150` ticks), four identical starting lineages were placed
 ) <fig:hyper-vs-harsh>
 
 @tbl:hyper-vs-harsh and @fig:hyper-vs-harsh partially confirm the biodiversity expectations while revealing an informative boundary:
-- *H1 confirmed:* Under uniform hyperoptimal conditions, dispersal blends communities until nearly every live species inhabits every cell ($alpha = #round-n(hyp_end.alpha, digits: 2)$, $beta = #round-n(hyp_end.beta, digits: 2)$), alongside `~7×` higher total biomass (`#round-n(hyp_end.total_pop / 1000.0, digits: 1)k` vs. `#round-n(har_end.total_pop / 1000.0, digits: 1)k`).
-- *H2 partially supported:* The harsh world preserves clear regional differentiation through early and mid stages ($beta = 4.38$ at tick 30, $2.12$ at tick 60) and ends with higher turnover ($beta = #round-n(har_end.beta, digits: 2)$ vs. `#round-n(hyp_end.beta, digits: 2)`). However, continuous migration across a relatively small `16 × 10` grid allows trace populations to reach neighboring habitats, keeping late-stage $beta$ modest (`#round-n(har_end.beta, digits: 2)`).
+- *H1 confirmed:* Under uniform hyperoptimal conditions, dispersal blends communities until nearly every live species inhabits every cell ($alpha = #num(hyp_end.alpha)$, $beta = #num(hyp_end.beta)$), alongside `~7×` higher total biomass (#num(hyp_end.total_pop / 1000.0)k vs. #num(har_end.total_pop / 1000.0)k).
+- *H2 partially supported:* The harsh world preserves clear regional differentiation through early and mid stages ($beta = 4.38$ at tick 30, $2.12$ at tick 60) and ends with higher turnover ($beta = #num(har_end.beta)$ vs. #num(hyp_end.beta)). However, continuous migration across a relatively small `16 × 10` grid allows trace populations to reach neighboring habitats, keeping late-stage $beta$ modest (#num(har_end.beta)).
 - *H3 bounded by niche packing:* Both worlds saturate at `gamma = 40` (the raised `max_live_species` limit for this test), with the harsh world actually producing slightly more branching attempts (`42` vs. `40` lineages) because climate gradients trigger repeated local splits.
 
 === Emergent Great Oxidation Event (Methanogens to Cyanobacteria)
@@ -65,7 +73,16 @@ To test whether oxygenic photosynthesis and planetary oxygenation emerge without
 #let goe_80 = evo.goe.at(80)
 #let goe_end = evo.goe.last()
 
-#figure(
+#{
+  show: it => [#it <tbl:goe-summary>]
+  show: figure.with(
+    caption: [Transition from an anoxic methane world (`t = 0`) through evolutionary branching (`t = 80`) to an oxygenated, UV-shielded world (`t = 199`).],
+  )
+  show: format-table(
+    none, (digits: 2), (digits: 2), (digits: 2), (digits: 2), (digits: 2), (digits: 2), (digits: 0)
+  )
+  let num = num.with(digits: 2)
+
   table(
     columns: 8,
     align: (right, right, right, right, right, right, right, right),
@@ -80,34 +97,33 @@ To test whether oxygenic photosynthesis and planetary oxygenation emerge without
       [*Lineages*],
     ),
     [#goe_0.tick],
-    [#round-n(goe_0.o2, digits: 2)],
-    [#round-n(goe_0.ch4, digits: 1)],
-    [#round-n(goe_0.o3, digits: 2)],
-    [#round-n(goe_0.mean_uv, digits: 2)],
-    [#round-n(goe_0.mean_mth, digits: 3)],
-    [#round-n(goe_0.mean_oph, digits: 3) / #round-n(goe_0.max_oph, digits: 3)],
+    [#goe_0.o2],
+    [#goe_0.ch4],
+    [#goe_0.o3],
+    [#goe_0.mean_uv],
+    [#goe_0.mean_mth],
+    [#num(goe_0.mean_oph) / #num(goe_0.max_oph)],
     [#goe_0.lineages],
 
     [#goe_80.tick],
-    [#round-n(goe_80.o2, digits: 2)],
-    [#round-n(goe_80.ch4, digits: 1)],
-    [#round-n(goe_80.o3, digits: 2)],
-    [#round-n(goe_80.mean_uv, digits: 2)],
-    [#round-n(goe_80.mean_mth, digits: 3)],
-    [#round-n(goe_80.mean_oph, digits: 3) / #round-n(goe_80.max_oph, digits: 3)],
+    [#goe_80.o2],
+    [#goe_80.ch4],
+    [#goe_80.o3],
+    [#goe_80.mean_uv],
+    [#goe_80.mean_mth],
+    [#num(goe_80.mean_oph) / #num(goe_80.max_oph)],
     [#goe_80.lineages],
 
     [#goe_end.tick],
-    [#round-n(goe_end.o2, digits: 2)],
-    [#round-n(goe_end.ch4, digits: 1)],
-    [#round-n(goe_end.o3, digits: 2)],
-    [#round-n(goe_end.mean_uv, digits: 2)],
-    [#round-n(goe_end.mean_mth, digits: 3)],
-    [#round-n(goe_end.mean_oph, digits: 3) / #round-n(goe_end.max_oph, digits: 3)],
+    [#goe_end.o2],
+    [#goe_end.ch4],
+    [#goe_end.o3],
+    [#goe_end.mean_uv],
+    [#goe_end.mean_mth],
+    [#num(goe_end.mean_oph) / #num(goe_end.max_oph)],
     [#goe_end.lineages],
-  ),
-  caption: [Transition from an anoxic methane world (`t = 0`) through evolutionary branching (`t = 80`) to an oxygenated, UV-shielded world (`t = 199`).],
-) <tbl:goe-summary>
+  )
+}
 
 #figure(
   image("../figures/goe_atmosphere_traits.svg", width: 100%),
@@ -132,7 +148,15 @@ Next, we tested both constraints against unconstrained generalists and whether m
 #let ex_0 = evo.exaptation.first()
 #let ex_end = evo.exaptation.last()
 
-#figure(
+#{
+  show: it => [#it <tbl:tradeoff-exaptation>]
+  show: figure.with(
+    caption: [Empirical results for the Darwinian Demon elimination test (`80` ticks) and the prehistoric rugged-terrain exaptation run (`200` ticks).],
+  )
+  show: format-table(
+    none, (digits: 2), (digits: 2), (digits: 2), none, auto
+  )
+
   table(
     columns: 6,
     align: (left, right, right, right, right, right),
@@ -145,42 +169,41 @@ Next, we tested both constraints against unconstrained generalists and whether m
       [*Lineages*],
     ),
     [Anti-Demon: lean specialist],
-    [#round-n(evo.anti_demon.first().specialist_pop, digits: 1)],
-    [#round-n(ad_end.specialist_pop, digits: 2)],
+    [#evo.anti_demon.first().specialist_pop],
+    [#ad_end.specialist_pop],
     [---],
     [---],
     [2 (no split)],
 
     [Anti-Demon: bloated god species],
-    [#round-n(evo.anti_demon.first().god_pop, digits: 1)],
-    [#round-n(ad_end.god_pop, digits: 2)],
-    [Collapsed `< 0.01` by `t = 3`],
+    [#evo.anti_demon.first().god_pop],
+    [#ad_end.god_pop],
+    [#nonum[Collapsed `< 0.01` by `t = 3`]],
     [---],
     [2 (no split)],
 
-    [Exaptation: consumer `integument_area`],
-    [#round-n(ex_0.mean_integument, digits: 3)],
-    [#round-n(ex_end.mean_integument, digits: 3)],
-    [Max `#round-n(ex_end.max_integument, digits: 3)`],
-    [`#round-n(ex_0.highland_hetero_share * 100.0, digits: 1)% -> #round-n(ex_end.highland_hetero_share * 100.0, digits: 1)%`],
+    [Exaptation: consumer\ `integument_area`],
+    [#ex_0.mean_integument],
+    [#ex_end.mean_integument],
+    [#nonum[Max ]#ex_end.max_integument],
+    [#zi.percent(ex_0.highland_hetero_share * 100.0, digits: 1) #sym.arrow #zi.percent(ex_end.highland_hetero_share * 100.0, digits: 1)],
     [#evo.exaptation_phylogeny_total],
 
     [Exaptation: consumer `body_mass`],
-    [#round-n(ex_0.mean_body_mass, digits: 3)],
-    [#round-n(ex_end.mean_body_mass, digits: 3)],
-    [Min `#round-n(ex_end.min_body_mass, digits: 3)`],
+    [#ex_0.mean_body_mass],
+    [#ex_end.mean_body_mass],
+    [#nonum[Min ]#ex_end.min_body_mass],
     [---],
     [#evo.exaptation_phylogeny_total],
 
     [Exaptation: `armor` / `glide_factor`],
-    [`#round-n(ex_0.mean_armor, digits: 3)` / `#round-n(ex_0.mean_glide_factor, digits: 3)`],
-    [`#round-n(ex_end.mean_armor, digits: 3)` / `#round-n(ex_end.mean_glide_factor, digits: 3)`],
-    [Max glide `#round-n(ex_end.max_glide_factor, digits: 3)`],
+    [#ex_0.mean_armor / #ex_0.mean_glide_factor],
+    [#ex_end.mean_armor / #ex_end.mean_glide_factor],
+    [#nonum[Max glide ]#ex_end.max_glide_factor],
     [---],
     [#evo.exaptation_phylogeny_total],
-  ),
-  caption: [Empirical results for the Darwinian Demon elimination test (`80` ticks) and the prehistoric rugged-terrain exaptation run (`200` ticks).],
-) <tbl:tradeoff-exaptation>
+  )
+}
 
 #figure(
   image("../figures/tradeoff_and_exaptation.svg", width: 100%),
@@ -194,7 +217,15 @@ Next, we tested both constraints against unconstrained generalists and whether m
 
 === Runtime Performance and Bit-Identical Parallelism
 
-#figure(
+#{
+  show: it => [#it <tbl:evo-bench>]
+  show: figure.with(
+    caption: [Sequential versus `rayon` parallel tick latency in release mode and verified byte-identical CBOR output.],
+  )
+  show: format-table(
+    none, (digits: 2), (digits: 2), (digits: 2), (digits: 2), none
+  )
+
   table(
     columns: 6,
     align: (left, right, right, right, right, center),
@@ -210,21 +241,20 @@ Next, we tested both constraints against unconstrained generalists and whether m
       (
         [#b.label],
         [#b.cells],
-        [#round-n(b.seq_ms_per_tick, digits: 2)],
-        [#round-n(b.par_ms_per_tick, digits: 2)],
-        [#round-n(b.speedup, digits: 2)×],
+        [#b.seq_ms_per_tick#nonum[ ms]],
+        [#b.par_ms_per_tick#nonum[ ms]],
+        [#b.speedup#nonum[ ×]],
         if b.bit_identical_cbor [Yes] else [No],
       )
     },
-  ),
-  caption: [Sequential versus `rayon` parallel tick latency in release mode and verified byte-identical CBOR output.],
-) <tbl:evo-bench>
+  )
+}
 
 @tbl:evo-bench highlights the role of chunk tiling (`64 × 64` chunks): on a single-chunk `64 × 32` world (`2,048` cells) with full finite-difference evolution enabled, thread-pool overhead slightly outweighs parallelism (`0.97×`). On a multi-chunk `256 × 128` grid (`32,768` cells across eight chunks), `rayon` delivers a `#round-n(evo.benchmarks.at(1).speedup, digits: 2)×` speedup while generating bit-identical CBOR trace files.
 
 == Prior Benchmark: Feasibility of `laya-rs` Integration (RQ1 & RQ3)
 
-Before committing to the purely mechanistic evolutionary core above, we tested whether the open-source typed decision model `laya-rs` @src-laya-rs (`laya-rs2` v0.4.1, ModernBERT-large 421M encoder + 2-layer decision head, `convaiinnovations/laya-typed-decisions` @src-laya) could drive per-cell `PopulationBehavior` decisions directly on an 8-core CPU host (Ryzen 7 2700X, no discrete GPU):
+Before committing to the purely mechanistic evolutionary core above, we tested whether the open-source typed decision model `laya-rs` @src:laya-rs (`laya-rs2` v0.4.1, ModernBERT-large 421M encoder + 2-layer decision head, `convaiinnovations/laya-typed-decisions` @src:laya) could drive per-cell `PopulationBehavior` decisions directly on an 8-core CPU host (Ryzen 7 2700X, no discrete GPU):
 
 + *Zero-shot baseline:* direct inference of the pretrained general-purpose
   checkpoint on a 24-sample held-out ecological evaluation set and in a minimal
@@ -234,8 +264,8 @@ Before committing to the purely mechanistic evolutionary core above, we tested w
   `group_size = 4`, `noise_sigma = 0.5`).
 + *Post-finetuning re-evaluation:* repeating both held-out and `4 × 3` world
   evaluations with the fine-tuned checkpoint.
-+ *Classical ML distillation:* training a 64-tree `smartcore` @src-smartcore
-  `RandomForestRegressor` @src-breiman-random-forests-2001 (max depth `10`,
++ *Classical ML distillation:* training a 64-tree `smartcore` @src:smartcore
+  `RandomForestRegressor` @src:breiman-random-forests-2001 (max depth `10`,
   `min_samples_leaf = 2`) on `48` queries labeled by the fine-tuned Laya
   teacher, plus a `240`-sample oracle Random Forest upper bound and the analytic
   `FormulaBehavior` baseline.
@@ -269,10 +299,17 @@ normalized `light = 0.85`, initial atmosphere `N2 = 78.0`, `O2 = 21.0`,
 lineages listed in @tbl:laya-eval-species are seeded uniformly at `12.0`
 individuals per cell across all `12` cells, creating clear complementary
 thermal niches (`cryophile` favored at the poles, `thermophile` favored at the
-equator). Every run streams a normalized CBOR trace @src-cbor-rfc8949 alongside
+equator). Every run streams a normalized CBOR trace @src:cbor-rfc8949 alongside
 `EcologicalMetricsRecorder` telemetry via `MultiRecorder`.
 
-#figure(
+#{
+  show: it => [#it <tbl:laya-eval-species>]
+  show: figure.with(
+    caption: [Traits and spatial thermal-niche alignment of the two specialist lineages evaluated in the `4 × 3` small-world scenario (`12` cells, initial seed `12.0` per cell per species).],
+  )
+  show: format-table(
+    none, (digits: 2), (digits: 2), (digits: 2), (digits: 2), none
+  )
   table(
     columns: 6,
     align: (left, right, right, right, right, left),
@@ -297,9 +334,8 @@ equator). Every run streams a normalized CBOR trace @src-cbor-rfc8949 alongside
     [0.30],
     [45.0],
     [Optimal at equator ($305 "K"$, $|z|=0.25$); stressed at poles ($278.75 "K"$, $|z|=3.03$)],
-  ),
-  caption: [Traits and spatial thermal-niche alignment of the two specialist lineages evaluated in the `4 × 3` small-world scenario (`12` cells, initial seed `12.0` per cell per species).],
-) <tbl:laya-eval-species>
+  )
+}
 
 === Technical Interoperability Findings
 
@@ -321,7 +357,15 @@ overhead. However, fine-tuning exposed two concrete engineering constraints:
 
 == Predictive Accuracy, Calibration, and Latency
 
-#figure(
+#{
+  show: it => [#it <tbl:laya-eval-dataset>]
+  show: figure.with(
+    caption: [Held-out ecological decision accuracy, Expected Calibration Error (ECE) @src:guo-calibration-2017, and per-query CPU latency across the baseline Laya model, RLCD-finetuned Laya model, teacher-distilled Random Forest (`MAE_teacher = #round-n(eval.distilled_rf_dataset.mae_vs_teacher)`), and oracle Random Forest.],
+  )
+  show: format-table.with(
+    none, auto, auto, auto, auto, auto
+  )
+
   table(
     columns: 6,
     align: (left, right, right, right, right, right),
@@ -334,63 +378,70 @@ overhead. However, fine-tuning exposed two concrete engineering constraints:
       [*Mean Latency*],
     ),
     [Baseline Laya (zero-shot)],
-    [#round-n(eval.baseline_dataset.mae_vs_reference)],
-    [#round-n(eval.baseline_dataset.r2_vs_reference)],
-    [#round-n(eval.baseline_dataset.class_accuracy, digits: 3)],
-    [#round-n(eval.baseline_dataset.ece)],
-    [#round-n(eval.baseline_dataset.forward_ms_mean, digits: 1) ms],
+    [#eval.baseline_dataset.mae_vs_reference],
+    [#eval.baseline_dataset.r2_vs_reference],
+    [#eval.baseline_dataset.class_accuracy],
+    [#eval.baseline_dataset.ece],
+    [#eval.baseline_dataset.forward_ms_mean#nonum[ ms]],
 
     [Fine-tuned Laya (RLCD, 3 steps)],
-    [#round-n(eval.finetuned_dataset.mae_vs_reference)],
-    [#round-n(eval.finetuned_dataset.r2_vs_reference)],
-    [#round-n(eval.finetuned_dataset.class_accuracy, digits: 3)],
-    [#round-n(eval.finetuned_dataset.ece)],
-    [#round-n(eval.finetuned_dataset.forward_ms_mean, digits: 1) ms],
+    [#eval.finetuned_dataset.mae_vs_reference],
+    [#eval.finetuned_dataset.r2_vs_reference],
+    [#eval.finetuned_dataset.class_accuracy],
+    [#eval.finetuned_dataset.ece],
+    [#eval.finetuned_dataset.forward_ms_mean#nonum[ ms]],
 
     [Distilled RF (from Laya teacher)],
-    [#round-n(eval.distilled_rf_dataset.mae_vs_reference)],
-    [#round-n(eval.distilled_rf_dataset.r2_vs_reference)],
+    [#eval.distilled_rf_dataset.mae_vs_reference],
+    [#eval.distilled_rf_dataset.r2_vs_reference],
     [---],
     [---],
-    [#round-n(eval.distilled_rf_dataset.predict_us_mean, digits: 2) µs],
+    [#eval.distilled_rf_dataset.predict_us_mean#nonum[ µs]],
 
     [Oracle RF (240 eco samples)],
-    [#round-n(eval.oracle_rf_dataset.mae_vs_reference)],
-    [#round-n(eval.oracle_rf_dataset.r2_vs_reference)],
+    [#eval.oracle_rf_dataset.mae_vs_reference],
+    [#eval.oracle_rf_dataset.r2_vs_reference],
     [---],
     [---],
-    [#round-n(eval.oracle_rf_dataset.predict_us_mean, digits: 2) µs],
-  ),
-  caption: [Held-out ecological decision accuracy, Expected Calibration Error (ECE) @src-guo-calibration-2017, and per-query CPU latency across the baseline Laya model, RLCD-finetuned Laya model, teacher-distilled Random Forest (`MAE_teacher = #round-n(eval.distilled_rf_dataset.mae_vs_teacher)`), and oracle Random Forest.],
-) <tbl:laya-eval-dataset>
+    [#eval.oracle_rf_dataset.predict_us_mean#nonum[ µs]],
+  )
+}
 
 @tbl:laya-eval-dataset demonstrates two complementary results for RQ1 and RQ3:
 
 + *Zero-shot transfer vs calibration:* Out-of-the-box `laya-typed-decisions`
-  exhibits near-zero continuous variance explanation ($R^2 = #round-n(eval.baseline_dataset.r2_vs_reference)$)
-  and miscalibrated confidence (`ECE = #round-n(eval.baseline_dataset.ece)` @src-guo-calibration-2017).
+  exhibits near-zero continuous variance explanation ($R^2 = #num(eval.baseline_dataset.r2_vs_reference)$)
+  and miscalibrated confidence (`ECE = #round-n(eval.baseline_dataset.ece)` @src:guo-calibration-2017).
   Three CPU RLCD steps noticeably improved probability calibration (`ECE` dropped
   by `24.5%` to `#round-n(eval.finetuned_dataset.ece)`), but full convergence of
   a 421M-parameter ModernBERT backbone on continuous ecological fitness curves
   requires GPU-scale training budgets rather than a handful of CPU steps.
 + *Distillation fidelity and runtime feasibility:* Even with only 48 teacher
-  samples, the `smartcore` Random Forest @src-breiman-random-forests-2001 @src-smartcore
+  samples, the `smartcore` Random Forest @src:breiman-random-forests-2001 @src:smartcore
   reproduced the fine-tuned Laya teacher with
   `MAE_teacher = #round-n(eval.distilled_rf_dataset.mae_vs_teacher)` while
   reducing per-query CPU latency by over six orders of magnitude—from
   `#round-n(eval.finetuned_dataset.forward_ms_mean, digits: 1) ms` down to
   `#round-n(eval.distilled_rf_dataset.predict_us_mean, digits: 2) µs`. Furthermore,
   the `240`-sample oracle Random Forest achieved
-  $R^2 = #round-n(eval.oracle_rf_dataset.r2_vs_reference)$ at
+  $R^2 = #num(eval.oracle_rf_dataset.r2_vs_reference)$ at
   `#round-n(eval.oracle_rf_dataset.predict_us_mean, digits: 2) µs` per decision,
   confirming that tree ensembles possess ample capacity to serve as the
   runtime execution layer once an upstream neural teacher is adequately trained.
 
 == Small-World Replay Comparison (`4 × 3`, 12 Ticks)
 
-#figure(
+#{
+  show: it => [#it <tbl:laya-eval-world>]
+  show: figure.with(
+    caption: [Macroscopic dynamics and wall-clock runtimes in the `4 × 3` small-world replay (`12` ticks, `288` total cell-species decisions). Each run streamed a `16.2 KB` normalized CBOR trace @src:cbor-rfc8949 for inspection in `pbma-gui` alongside Shannon diversity $H'$ @src:shannon-1948.],
+  )
+  show: format-table(
+    none, (digits: 2), (digits: 0), (digits: 2), (digits: 0), (digits: 2)
+  )
+
   table(
-    columns: 6,
+    columns: (2fr, 1fr, 1fr, 1fr, 1fr, 1fr),
     align: (left, right, right, right, right, right),
     table.header(
       [*Simulation Driver*],
@@ -401,41 +452,34 @@ overhead. However, fine-tuning exposed two concrete engineering constraints:
       [*Shannon $H'$*],
     ),
     [Baseline Laya (48 fwd, 240 cached)],
-    [#round-n(eval.world_baseline.wall_ms / 1000.0, digits: 2) s],
-    [#round-n(eval.world_baseline.final_total_pop, digits: 2)],
-    [#round-n(eval.world_baseline.final_species.at(0).at(1), digits: 2)],
-    [#round-n(eval.world_baseline.final_species.at(1).at(1), digits: 2)],
-    [#round-n(eval.world_baseline.final_shannon)],
+    [#(eval.world_baseline.wall_ms / 1000.0)#nonum[ s]],
+    [#eval.world_baseline.final_total_pop],
+    [#eval.world_baseline.final_species.at(0).at(1)],
+    [#eval.world_baseline.final_species.at(1).at(1)],
+    [#eval.world_baseline.final_shannon],
 
     [Fine-tuned Laya (48 fwd, 240 cached)],
-    [#round-n(eval.world_finetuned.wall_ms / 1000.0, digits: 2) s],
-    [#round-n(eval.world_finetuned.final_total_pop, digits: 2)],
-    [#round-n(eval.world_finetuned.final_species.at(0).at(1), digits: 2)],
-    [#round-n(eval.world_finetuned.final_species.at(1).at(1), digits: 2)],
-    [#round-n(eval.world_finetuned.final_shannon)],
+    [#(eval.world_finetuned.wall_ms / 1000.0)#nonum[ s]],
+    [#eval.world_finetuned.final_total_pop],
+    [#eval.world_finetuned.final_species.at(0).at(1)],
+    [#eval.world_finetuned.final_species.at(1).at(1)],
+    [#eval.world_finetuned.final_shannon],
 
     [Distilled Random Forest],
-    [#round-n(eval.world_distilled_rf.wall_ms, digits: 2) ms],
-    [#round-n(eval.world_distilled_rf.final_total_pop, digits: 2)],
-    [#round-n(eval.world_distilled_rf.final_species.at(0).at(1), digits: 2)],
-    [#round-n(eval.world_distilled_rf.final_species.at(1).at(1), digits: 2)],
-    [#round-n(eval.world_distilled_rf.final_shannon)],
+    [#eval.world_distilled_rf.wall_ms#nonum[ ms]],
+    [#eval.world_distilled_rf.final_total_pop],
+    [#eval.world_distilled_rf.final_species.at(0).at(1)],
+    [#eval.world_distilled_rf.final_species.at(1).at(1)],
+    [#eval.world_distilled_rf.final_shannon],
 
     [Reference `FormulaBehavior`],
-    [#round-n(eval.world_reference_formula.wall_ms, digits: 2) ms],
-    [#round-n(eval.world_reference_formula.final_total_pop, digits: 2)],
-    [#round-n(
-      eval.world_reference_formula.final_species.at(0).at(1),
-      digits: 2,
-    )],
-    [#round-n(
-      eval.world_reference_formula.final_species.at(1).at(1),
-      digits: 2,
-    )],
-    [#round-n(eval.world_reference_formula.final_shannon)],
-  ),
-  caption: [Macroscopic dynamics and wall-clock runtimes in the `4 × 3` small-world replay (`12` ticks, `288` total cell-species decisions). Each run streamed a `16.2 KB` normalized CBOR trace @src-cbor-rfc8949 for inspection in `pbma-gui` alongside Shannon diversity $H'$ @src-shannon-1948.],
-) <tbl:laya-eval-world>
+    [#eval.world_reference_formula.wall_ms#nonum[ ms]],
+    [#eval.world_reference_formula.final_total_pop],
+    [#eval.world_reference_formula.final_species.at(0).at(1)],
+    [#eval.world_reference_formula.final_species.at(1).at(1)],
+    [#eval.world_reference_formula.final_shannon],
+  )
+}
 
 As summarized in @tbl:laya-eval-world, direct `laya-rs` execution—even on a
 `12`-cell grid with exact-state memoization (`48` uncached forwards, `240` cache
@@ -448,8 +492,8 @@ and species balance (`#round-n(eval.world_distilled_rf.final_total_pop, digits: 
 `#round-n(eval.world_finetuned.final_total_pop, digits: 2)`). In contrast to the
 analytic `FormulaBehavior`—which expanded `cryophile` across the eight cooler
 polar cells (`516.37`) relative to equatorial `thermophile` (`312.27`), shifting
-Shannon diversity @src-shannon-1948 from $ln 2 approx 0.6931$ down to `0.6625`
-(and Gini--Simpson diversity @src-simpson-1949 from `0.5000` to `0.4697`)—the
+Shannon diversity @src:shannon-1948 from $ln 2 approx 0.6931$ down to `0.6625`
+(and Gini--Simpson diversity @src:simpson-1949 from `0.5000` to `0.4697`)—the
 under-trained Laya policies left both species nearly symmetric ($H' approx 0.693$,
 $D_"GS" approx 0.500$), underscoring the necessity of GPU-scale domain
 fine-tuning before distillation.
