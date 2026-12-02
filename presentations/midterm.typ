@@ -156,78 +156,13 @@
 })
 
 // ------------------------------------------------------------
-// 02 — Problem & Motivation (~1:15)
+// 02 — Motivation & State of the Art (~1:30)
 // ------------------------------------------------------------
 #scene(
   tag => {
     show: gh.content-slide.with(
       title: [
-        Motivation: large-scale evolution is hard to simulate
-      ],
-    )
-
-    stack(
-      spacing: 16pt,
-      grid(
-        columns: (1fr, 1fr, 1fr),
-        gutter: 16pt,
-        big-stat(
-          "10⁹+ Agents",
-          "Individual-Based Models",
-          [#emoji.thumb Local behavior
-
-            #emoji.thumb.down Compute Explosion],
-          color: acc.blue.light,
-        ),
-        big-stat(
-          "0 Space",
-          "Aggregate Ordinary Differential Equations",
-          [#emoji.thumb Effortless scaling
-
-            #emoji.thumb.down Spatial Erasure],
-          color: acc.orange.light,
-        ),
-        big-stat(
-          "Reward?",
-          "Custom Multi-Agent RL",
-          [#emoji.thumb Circumvents brittle rules
-
-            #emoji.thumb.down Requires artifical rewards
-          ],
-          color: acc.purple.light,
-        ),
-      ),
-      tag("loop")[
-        #callout(
-          "The Core Scientific Gap",
-          acc.green.light,
-        )[
-          #set text(size: 22pt)
-          Real evolution unfolds over *millennia* and involves *two-way feedback* between environment and population.
-
-          #show: tag.with("lack", hidden: [])
-          We lack an *extensible, fast, reproducible* middle ground between tiny ABMs and placeless equations.
-        ]
-      ],
-    )
-
-    cite(<src-agentbased-populationbased-2012>, form: none)
-  },
-  controls: (
-    (),
-    sr.apply("loop"),
-    sr.apply("lack"),
-  ),
-)
-
-// ------------------------------------------------------------
-// 03 — State of the Art (~1:10)
-// ------------------------------------------------------------
-#scene(
-  tag => {
-    show: gh.content-slide.with(
-      title: [
-        State of the art: isolated strengths, missing combination
+        Motivation & state of the art: isolated strengths, open gap
       ],
     )
 
@@ -239,7 +174,7 @@
         fill: pal.bg-canvas-subtle,
         stroke: 1pt + pal.border-muted,
         radius: 8pt,
-        inset: 10pt,
+        inset: 9pt,
       )[
         #text(
           font: ("JetBrains Mono", "DejaVu Sans Mono"),
@@ -256,7 +191,7 @@
             let x0 = 1.0
             let y0 = 0.7
             let w = 12.0
-            let h = 4.6
+            let h = 4.5
             let mx = x0 + w / 2
             let my = y0 + h / 2
 
@@ -277,7 +212,7 @@
             line((x0, y0), (x0, y0 + h + 0.25), stroke: 1.3pt + pal.fg-default, mark: (end: ">", size: 0.2))
 
             content((x0 + w / 2, y0 - 0.45), text(size: 11pt, weight: 700, fill: pal.fg-muted)[
-              Spatial Scale
+              Spatial Scale & Throughput
             ])
             content((x0 - 0.5, y0 + h / 2), angle: 90deg, text(size: 11pt, weight: 700, fill: pal.fg-muted)[
               Decision Autonomy
@@ -291,14 +226,14 @@
               stroke: 1.2pt + acc.orange.light,
               radius: 0.16,
             )
-            content((x0 + w / 4, y0 + h / 4 + 0.35), text(size: 11.5pt, weight: 700, fill: acc.orange.light)[
+            content((x0 + w / 4, y0 + h / 4 + 0.33), text(size: 11.5pt, weight: 700, fill: acc.orange.light)[
               Tierra · Avida · ABMs
             ])
-            content((x0 + w / 4, y0 + h / 4 - 0.28), text(size: 10pt, fill: pal.fg-muted)[
-              Hand-coded rules\ Small grid / agent counts
+            content((x0 + w / 4, y0 + h / 4 - 0.28), text(size: 9.8pt, fill: pal.fg-muted)[
+              Local rules · 10⁹+ agents explode
             ])
 
-            // Bottom-right: Multi-Level & PBM
+            // Bottom-right: Multi-Level & PBM / ODEs
             rect(
               (mx + 0.25, y0 + 0.25),
               (x0 + w - 0.2, my - 0.25),
@@ -306,11 +241,11 @@
               stroke: 1.2pt + acc.blue.light,
               radius: 0.16,
             )
-            content((mx + w / 4, y0 + h / 4 + 0.35), text(size: 11.5pt, weight: 700, fill: acc.blue.light)[
-              PBM & Multi-Level
+            content((mx + w / 4, y0 + h / 4 + 0.33), text(size: 11.5pt, weight: 700, fill: acc.blue.light)[
+              ODEs · PBM & Multi-Level
             ])
-            content((mx + w / 4, y0 + h / 4 - 0.28), text(size: 10pt, fill: pal.fg-muted)[
-              Latorre et al. · Bosse et al.\ High scale, fixed rules
+            content((mx + w / 4, y0 + h / 4 - 0.28), text(size: 9.8pt, fill: pal.fg-muted)[
+              Latorre et al. · Bosse et al.\ Scales well · fixed rules / 0 space
             ])
 
             // Top-left: MARL Ecosystems
@@ -321,11 +256,11 @@
               stroke: 1.2pt + acc.purple.light,
               radius: 0.16,
             )
-            content((x0 + w / 4, my + h / 4 + 0.35), text(size: 11.5pt, weight: 700, fill: acc.purple.light)[
+            content((x0 + w / 4, my + h / 4 + 0.33), text(size: 11.5pt, weight: 700, fill: acc.purple.light)[
               MARL Ecosystems
             ])
-            content((x0 + w / 4, my + h / 4 - 0.28), text(size: 10pt, fill: pal.fg-muted)[
-              EcoTwin · PredPreyGrass\ Adaptive, costly RL training
+            content((x0 + w / 4, my + h / 4 - 0.28), text(size: 9.8pt, fill: pal.fg-muted)[
+              EcoTwin · PredPreyGrass · HRL\ Adaptive · artificial rewards
             ])
 
             // Top-right: Target synthesis
@@ -336,10 +271,10 @@
               stroke: (paint: acc.green.light, thickness: 1.8pt, dash: "dashed"),
               radius: 0.16,
             )
-            content((mx + w / 4, my + h / 4 + 0.35), text(size: 11.5pt, weight: 700, fill: acc.green.light)[
+            content((mx + w / 4, my + h / 4 + 0.33), text(size: 11.5pt, weight: 700, fill: acc.green.light)[
               PBMA + Decision Models
             ])
-            content((mx + w / 4, my + h / 4 - 0.28), text(size: 10pt, fill: pal.fg-default)[
+            content((mx + w / 4, my + h / 4 - 0.28), text(size: 9.8pt, fill: pal.fg-default)[
               1M-cell Rust grid + Laya/JevK5\ Zero bespoke RL loops
             ])
           })
@@ -350,11 +285,11 @@
         card(
           none,
           [
-            #text(size: 16.5pt, weight: 700, fill: acc.blue.light)[Scale Without Autonomy]
+            #text(size: 16pt, weight: 700, fill: acc.blue.light)[Scale Without Autonomy (ABMs · ODEs · PBM)]
             #v(2pt)
-            #set text(size: 14.5pt)
+            #set text(size: 14pt)
             - *Latorre et al. (2025):* multi-level OEE, fixed rules.
-            - *Bosse et al. (2012):* large-$N$ ABMs #sym.approx PBMs.
+            - *Bosse et al. (2012):* large-$N$ ABMs #sym.approx PBMs; ODEs erase space.
           ],
           accent: acc.blue.light,
           inset: 7pt,
@@ -362,23 +297,25 @@
         card(
           none,
           [
-            #text(size: 16.5pt, weight: 700, fill: acc.purple.light)[Autonomy Without Scale]
+            #text(size: 16pt, weight: 700, fill: acc.purple.light)[Autonomy Without Scale (Custom MARL)]
             #v(2pt)
-            #set text(size: 14.5pt)
-            - *EcoTwin (2025) & PredPreyGrass:* MARL policies.
-            - *Homeostatic RL (2021):* intrinsic drives, bespoke RL.
+            #set text(size: 14pt)
+            - *EcoTwin (2025) & PredPreyGrass:* avoids brittle rules, costly RL.
+            - *Homeostatic RL (2021):* intrinsic drives, still single-agent RL.
           ],
           accent: acc.purple.light,
           inset: 7pt,
         ),
-        tag("sota-gap")[
+        tag("loop")[
           #callout(
-            "Open Research Gap",
+            "The Core Scientific Gap",
             acc.green.light,
           )[
-            #set text(size: 14.5pt)
+            #set text(size: 14pt)
             #set par(leading: 0.35em)
-            No framework couples *cell-population grids* with *pretrained typed decision models* (`Laya` / `JevK5`).
+            Evolution spans *millennia* with *two-way env–pop feedback*.
+            #show: tag.with("lack", hidden: [])
+            \ We lack a *fast, reproducible* middle ground coupling *cell grids* with *pretrained decision models* (`Laya` / `JevK5`).
           ]
         ],
       ),
@@ -392,12 +329,13 @@
   },
   controls: (
     (),
-    sr.apply("sota-gap"),
+    sr.apply("loop"),
+    sr.apply("lack"),
   ),
 )
 
 // ------------------------------------------------------------
-// 04 — Applications of Our Solution (~1:15)
+// 03 — Applications of Our Solution (~1:15)
 // ------------------------------------------------------------
 #scene(
   tag => {
@@ -456,7 +394,7 @@
 )
 
 // ------------------------------------------------------------
-// 05 — The Approach: Framework & Hybrid Intelligence (~1:30)
+// 04 — The Approach: Framework & Hybrid Intelligence (~1:30)
 // ------------------------------------------------------------
 #scene(
   tag => {
@@ -617,7 +555,7 @@
 )
 
 // ------------------------------------------------------------
-// 06 — Live Simulation Output: Multi-Gas Mixture & Competitive Biogeography (~0:55)
+// 05 — Live Simulation Output: Multi-Gas Mixture & Competitive Biogeography (~0:55)
 // ------------------------------------------------------------
 #scene(
   tag => {
@@ -793,7 +731,7 @@
 )
 
 // ------------------------------------------------------------
-// 07 — Target Hypothesis: Hyperoptimal vs. Harsh Biodiversity (~0:50)
+// 06 — Target Hypothesis: Hyperoptimal vs. Harsh Biodiversity (~0:50)
 // ------------------------------------------------------------
 #scene(
   tag => {
@@ -853,7 +791,7 @@
 )
 
 // ------------------------------------------------------------
-// 08 — Current Results: Verified Kernel & Coupled Dynamics (~1:35)
+// 07 — Current Results: Verified Kernel & Coupled Dynamics (~1:35)
 // ------------------------------------------------------------
 #scene(
   tag => {
@@ -1128,7 +1066,7 @@
 )
 
 // ------------------------------------------------------------
-// 09 — Next Steps & Coarse Timeplan (~1:10)
+// 08 — Next Steps & Coarse Timeplan (~1:10)
 // ------------------------------------------------------------
 #scene(
   tag => {
@@ -1206,7 +1144,7 @@
 )
 
 // ------------------------------------------------------------
-// 10 — Challenges & Projected Hurdles (~1:20)
+// 09 — Challenges & Projected Hurdles (~1:20)
 // ------------------------------------------------------------
 #scene(
   tag => {
@@ -1289,7 +1227,7 @@
 )
 
 // ------------------------------------------------------------
-// 11 — Summary & Discussion Prompts (~0:40 -> 5 min Q&A)
+// 10 — Summary & Discussion Prompts (~0:40 -> 5 min Q&A)
 // ------------------------------------------------------------
 #scene(
   tag => {
