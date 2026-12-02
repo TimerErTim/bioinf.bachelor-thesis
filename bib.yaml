@@ -237,3 +237,294 @@ src-smartcore:
     date: 2026-11-30
   archive: GitHub
 
+src-ray-1991-tierra:
+  type: chapter
+  author:
+    - Ray, Thomas S.
+  date: 1991
+  title: An Approach to the Synthesis of Life
+  page-range: 371-408
+  parent:
+    type: book
+    title: Artificial Life II
+    editor:
+      - Langton, Christopher G.
+      - Taylor, Charles
+      - Farmer, J. Doyne
+      - Rasmussen, Steen
+    publisher: Addison-Wesley
+    location: Redwood City, CA
+
+src-ofria-wilke-2004-avida:
+  type: article
+  author:
+    - Ofria, Charles
+    - Wilke, Claus O.
+  date: 2004
+  title: "Avida: A Software Platform for Research in Computational Evolutionary Biology"
+  page-range: 191-229
+  serial-number:
+    doi: 10.1162/106454604773563612
+  parent:
+    type: periodical
+    title: Artificial Life
+    volume: 10
+    issue: 2
+
+src-christensen-2002-tana:
+  type: article
+  author:
+    - Christensen, Kim
+    - di Collobiano, Simone A.
+    - Hall, Matt
+    - Jensen, Henrik J.
+  date: 2002
+  title: "Tangled Nature: A Model of Evolutionary Ecology"
+  page-range: 73-84
+  serial-number:
+    doi: 10.1006/jtbi.2002.2530
+  parent:
+    type: periodical
+    title: Journal of Theoretical Biology
+    volume: 216
+    issue: 1
+
+src-lotka-1925:
+  type: book
+  author:
+    - Lotka, Alfred J.
+  date: 1925
+  title: Elements of Physical Biology
+  publisher: Williams & Wilkins
+  location: Baltimore, MD
+
+src-volterra-1926:
+  type: article
+  author:
+    - Volterra, Vito
+  date: 1926
+  title: Fluctuations in the Abundance of a Species Considered Mathematically
+  page-range: 558-560
+  serial-number:
+    doi: 10.1038/118558a0
+  parent:
+    type: periodical
+    title: Nature
+    volume: 118
+
+src-law-1979-demon:
+  type: article
+  author:
+    - Law, Richard
+  date: 1979
+  title: Optimal Life Histories Under Age-Specific Predation
+  page-range: 399-417
+  serial-number:
+    doi: 10.1086/283488
+  parent:
+    type: periodical
+    title: The American Naturalist
+    volume: 114
+    issue: 3
+
+src-levins-1968:
+  type: book
+  author:
+    - Levins, Richard
+  date: 1968
+  title: "Evolution in Changing Environments: Some Theoretical Explorations"
+  publisher: Princeton University Press
+  location: Princeton, NJ
+  serial-number:
+    isbn: 978-0-691-08062-8
+
+src-stearns-1989-tradeoffs:
+  type: article
+  author:
+    - Stearns, Stephen C.
+  date: 1989
+  title: Trade-Offs in Life-History Evolution
+  page-range: 259-268
+  serial-number:
+    doi: 10.2307/2389364
+  parent:
+    type: periodical
+    title: Functional Ecology
+    volume: 3
+    issue: 3
+
+src-huey-kingsolver-1989:
+  type: article
+  author:
+    - Huey, Raymond B.
+    - Kingsolver, Joel G.
+  date: 1989
+  title: Evolution of Thermal Sensitivity of Ectotherm Performance
+  page-range: 131-135
+  serial-number:
+    doi: 10.1016/0169-5347(89)90211-5
+  parent:
+    type: periodical
+    title: Trends in Ecology & Evolution
+    volume: 4
+    issue: 5
+
+src-lande-1979:
+  type: article
+  author:
+    - Lande, Russell
+  date: 1979
+  title: "Quantitative Genetic Analysis of Multivariate Evolution, Applied to Brain:Body Size Allometry"
+  page-range: 402-416
+  serial-number:
+    doi: 10.1111/j.1558-5646.1979.tb04694.x
+  parent:
+    type: periodical
+    title: Evolution
+    volume: 33
+    issue: 1
+
+src-price-1970:
+  type: article
+  author:
+    - Price, George R.
+  date: 1970
+  title: Selection and Covariance
+  page-range: 520-521
+  serial-number:
+    doi: 10.1038/227520a0
+  parent:
+    type: periodical
+    title: Nature
+    volume: 227
+    issue: 5257
+
+src-orr-1995-incompatibilities:
+  type: article
+  author:
+    - Orr, H. Allen
+  date: 1995
+  title: "The Population Genetics of Speciation: The Evolution of Hybrid Incompatibilities"
+  page-range: 1805-1813
+  serial-number:
+    doi: 10.1093/genetics/139.4.1805
+  parent:
+    type: periodical
+    title: Genetics
+    volume: 139
+    issue: 4
+
+src-coyne-orr-2004-speciation:
+  type: book
+  author:
+    - Coyne, Jerry A.
+    - Orr, H. Allen
+  date: 2004
+  title: Speciation
+  publisher: Sinauer Associates
+  location: Sunderland, MA
+  serial-number:
+    isbn: 978-0-87893-089-0
+
+src-holland-2006-goe:
+  type: article
+  author:
+    - Holland, Heinrich D.
+  date: 2006
+  title: The Oxygenation of the Atmosphere and Oceans
+  page-range: 903-915
+  serial-number:
+    doi: 10.1098/rstb.2006.1838
+  parent:
+    type: periodical
+    title: "Philosophical Transactions of the Royal Society B: Biological Sciences"
+    volume: 361
+    issue: 1470
+
+src-lyons-2014-oxygen:
+  type: article
+  author:
+    - Lyons, Timothy W.
+    - Reinhard, Christopher T.
+    - Planavsky, Noah J.
+  date: 2014
+  title: The Rise of Oxygen in Earth's Early Ocean and Atmosphere
+  page-range: 307-315
+  serial-number:
+    doi: 10.1038/nature13068
+  parent:
+    type: periodical
+    title: Nature
+    volume: 506
+    issue: 7488
+
+src-gould-vrba-1982-exaptation:
+  type: article
+  author:
+    - Gould, Stephen Jay
+    - Vrba, Elisabeth S.
+  date: 1982
+  title: Exaptation—a Missing Term in the Science of Form
+  page-range: 4-15
+  serial-number:
+    doi: 10.1017/S0094837300004310
+  parent:
+    type: periodical
+    title: Paleobiology
+    volume: 8
+    issue: 1
+
+src-kleiber-1932:
+  type: article
+  author:
+    - Kleiber, Max
+  date: 1932
+  title: Body Size and Metabolism
+  page-range: 315-353
+  serial-number:
+    doi: 10.3733/hilg.v06n11p315
+  parent:
+    type: periodical
+    title: Hilgardia
+    volume: 6
+    issue: 11
+
+src-west-1997-allometry:
+  type: article
+  author:
+    - West, Geoffrey B.
+    - Brown, James H.
+    - Enquist, Brian J.
+  date: 1997
+  title: A General Model for the Origin of Allometric Scaling Laws in Biology
+  page-range: 122-126
+  serial-number:
+    doi: 10.1126/science.276.5309.122
+  parent:
+    type: periodical
+    title: Science
+    volume: 276
+    issue: 5309
+
+src-chapman-1930-ozone:
+  type: article
+  author:
+    - Chapman, Sydney
+  date: 1930
+  title: A Theory of Upper-Atmospheric Ozone
+  page-range: 103-125
+  parent:
+    type: periodical
+    title: Memoirs of the Royal Meteorological Society
+    volume: 3
+    issue: 26
+
+src-liebig-1840:
+  type: book
+  author:
+    - von Liebig, Justus
+  date: 1840
+  title: Die organische Chemie in ihrer Anwendung auf Agricultur und Physiologie
+  publisher: Friedrich Vieweg und Sohn
+  location: Braunschweig
+
