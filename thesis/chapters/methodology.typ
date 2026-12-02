@@ -72,7 +72,7 @@ Without limits, evolution would quickly favor an unrealistic "Darwinian Demon" @
 
 == Measuring Species Diversity
 
-As illustrated in @tbl:example-beta-gamma-alpha-calculation of @chp:ecosystem-diversities, counting pairwise differences between $n$ ecosystems grows as $vec(n, 2)$. Instead, @eq:beta-gamma-alpha-relation defines Whittaker's multiplicative turnover between mean local richness ($alpha$) and global richness ($gamma$) @src-whittaker-alpha-beta-diversity @src-whittaker-vegetation-1960, giving a single planet-wide differentiation score to test @chp:hypothesis:
+As illustrated in @tbl:example-beta-gamma-alpha-calculation of @chp:ecosystem-diversities, counting pairwise differences between $n$ ecosystems grows as $vec(n, 2)$. Instead, @eq:beta-gamma-alpha-relation defines Whittaker's multiplicative turnover between mean local richness ($alpha$) and global richness ($gamma$) @src:whittaker-alpha-beta-diversity @src-whittaker-vegetation-1960, giving a single planet-wide differentiation score to test @chp:hypothesis:
 $
   beta = gamma slash alpha
 $ <eq:beta-gamma-alpha-relation>

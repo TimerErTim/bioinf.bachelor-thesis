@@ -1,3 +1,5 @@
+#import "../figures/architecture_pipeline.typ": architecture-pipeline
+
 = Rust Implementation
 
 The framework is built as a Rust (Edition 2024) workspace. Rust provides
@@ -138,17 +140,18 @@ so experiments share consistent population genetics and lineage tracking:
 `TickDriver::tick` orchestrates six phases in fixed order against a
 chunk-first `DoubleBuffer<Cell>` (`64x64` tiles):
 
-1. Core `step_environment` (`front -> back`).
-2. `EnvironmentInteraction::evaluate_fitness` and core microevolution (`front -> back`).
-3. `SpeciesInteraction::interact` (`front -> back`).
+1. Core `step_environment` (`front` $arrow.r$ `back`).
+2. `EnvironmentInteraction::evaluate_fitness` and core microevolution (`front` $arrow.r$ `back`).
+3. `SpeciesInteraction::interact` (`front` $arrow.r$ `back`).
 4. `MigrationPolicy::fluxes` collected into pre-allocated per-chunk
   `ChunkScratch` buffers, then merged sequentially in canonical chunk order
   into `back` via `merge_gene_flow`.
-5. Buffer swap (`back -> front`) and core `step_macroevolution`.
+5. Buffer swap (`back` $arrow.r$ `front`) and core `step_macroevolution`.
 6. `Recorder::record` against the finalized immutable `&World`.
 
 #figure(
-  image("../figures/architecture_pipeline.svg", width: 100%),
+  architecture-pipeline(),
+  kind: image,
   caption: [Crate structure and six-phase tick pipeline separating core abiotic physics and evolutionary bookkeeping from pluggable ecological adapters.],
 ) <fig:architecture-pipeline>
 
@@ -190,7 +193,7 @@ high-level species labels:
 
 `MultiRecorder` fans out immutable `&World` snapshots across `rayon` threads to
 multiple recorders wrapped in `SharedRecorder`, such as
-`EcologicalMetricsRecorder` ($alpha$, $beta$ @src-whittaker-alpha-beta-diversity,
+`EcologicalMetricsRecorder` ($alpha$, $beta$ @src:whittaker-alpha-beta-diversity,
 $gamma$, Shannon @src-shannon-1948, Gini--Simpson @src-simpson-1949, lineage
 counts, wind/pressure/gas summaries) and `CborTraceRecorder`
 (`TRACE_FORMAT_VERSION = 2`, @src-cbor-rfc8949). Unit and integration tests verify

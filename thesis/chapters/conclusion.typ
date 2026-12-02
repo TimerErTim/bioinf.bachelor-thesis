@@ -1,12 +1,15 @@
+#let evo = json("../../experiments/evolution_eval/summary.json")
+#let par-bench = evo.benchmarks.at(1)
+
 = Conclusion
 
 This thesis designed, implemented, and evaluated a Population-Based Multi-Agent (`PBMA`) simulation framework in Rust (`pbma-core` and `pbma-sim`) capable of modeling spatial ecosystems, atmospheric feedback, and open-ended trait evolution. Instead of tracking millions of individual organisms or hardcoding biological categories like `Cyanobacteria` or `can_fly`, the refactored kernel grounds evolutionary dynamics in physical conservation laws, continuous trait distributions, and explicit trade-offs.
 
 Across five controlled experiments, the framework met its primary scientific goals:
 - *Spatial diversity (Hypotheses H1--H3):* Uniform hyperoptimal environments led to global homogenization ($beta = 1.00$), whereas heterogeneous climates and rugged topography preserved higher regional differentiation during colonization and produced over seven times less total biomass.
-- *Atmospheric self-organization (GOE):* Starting strictly from anaerobic methanogens with zero photosynthetic capacity, Lande–Fisher selection, structural jumps, and lineage splitting gave rise to oxygenic phototrophs (`25` lineages), raising global `O2` from `0.00` to `1159.90`, building a UV-blocking `O3` ozone layer (`22.91` down to `2.52 W m^-2` surface UV), oxidizing `CH4`, and opening an aerobic heterotroph niche.
+- *Atmospheric self-organization (GOE):* Starting strictly from anaerobic methanogens with zero photosynthetic capacity, Lande–Fisher selection, structural jumps, and lineage splitting gave rise to oxygenic phototrophs (`25` lineages), raising global `O2` from `0.00` to `1159.90`, building a UV-blocking `O3` ozone layer (`22.91` down to $2.52 "W m"^(-2)$ surface UV), oxidizing `CH4`, and opening an aerobic heterotroph niche.
 - *Eliminating Darwinian Demons:* Convex proteome maintenance costs ($gamma = 1.75$) and area-conserving thermal curves reliably caused bloated multi-pathway "god species" to collapse to zero while lean specialists persisted stably.
-- *Deterministic parallelism:* Double-buffered `64 × 64` chunk scheduling kept sequential and `rayon` parallel traces byte-identical (`4.58×` parallel speedup on a `32,768`-cell multi-chunk world).
+- *Deterministic parallelism:* Double-buffered `64 × 64` chunk scheduling kept sequential and `rayon` parallel traces byte-identical (#calc.round(par-bench.speedup, digits: 2)× parallel speedup on a `32,768`-cell multi-chunk world).
 
 Meanwhile, our earlier evaluation of `laya-rs` answered RQ1 and RQ3 negatively for inner-loop cellular automata: a 421M-parameter general-purpose typed decision transformer achieved poor zero-shot numerical fit ($R^2 = -0.0104$) at `~2.9 s` per CPU query, confirming that direct neural inference belongs outside the per-cell tick loop.
 

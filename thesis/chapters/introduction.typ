@@ -18,11 +18,11 @@ To evaluate the framework and the potential of this decision-model technology un
 
 To quantify biodiversity outcomes in the concrete evaluation scenario across geographical regions, three established measures are used:
 
-- *#math.alpha\-Diversity* describes the amount of species diversity within a particular area or ecosystem. It is usually expressed as the number of species. @src-whittaker-alpha-beta-diversity
+- *#math.alpha\-Diversity* describes the amount of species diversity within a particular area or ecosystem. It is usually expressed as the number of species. @src:whittaker-alpha-beta-diversity
 
-- *#math.beta\-Diversity* describes the amount of species diversity between ecosystems. It is usually expressed as the number of species that are unique to each area. @src-whittaker-alpha-beta-diversity
+- *#math.beta\-Diversity* describes the amount of species diversity between ecosystems. It is usually expressed as the number of species that are unique to each area. @src:whittaker-alpha-beta-diversity
 
-- *#math.gamma\-Diversity* describes the amount of species diversity across all ecosystems of a large region. This number is typically derived by counting the total number of species, similar to the #math.alpha\-Diversity. @src-whittaker-alpha-beta-diversity
+- *#math.gamma\-Diversity* describes the amount of species diversity across all ecosystems of a large region. This number is typically derived by counting the total number of species, similar to the #math.alpha\-Diversity. @src:whittaker-alpha-beta-diversity
 
 #{
   show: it => [#it <tbl:example-beta-gamma-alpha-calculation>]
