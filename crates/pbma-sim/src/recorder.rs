@@ -1,4 +1,4 @@
-//! In-memory and insight metrics recorders.
+//! In-memory and ecological insight metrics recorders.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -8,11 +8,6 @@ use pbma_core::ports::Recorder;
 use serde::{Deserialize, Serialize};
 
 /// Recorder collecting `(tick, metric, value)` rows for later export.
-///
-/// This default adapter extracts two world aggregates per tick — total gas
-/// mass and total population — via [`Recorder::record`]; custom rows can be
-/// pushed through [`VecRecorder::push`]. Downstream consumers wanting other
-/// metrics implement [`Recorder`] themselves against the full [`World`].
 #[derive(Debug, Default)]
 pub struct VecRecorder {
     rows: Vec<(u64, String, f64)>,
@@ -38,7 +33,7 @@ impl VecRecorder {
 
 impl Recorder for VecRecorder {
     fn record(&mut self, tick: u64, world: &World) {
-        let total_gas: f64 = world.cells().iter().map(|c| c.env.total_mass()).sum();
+        let total_gas: f64 = world.cells().iter().map(|c| c.env.total_gas_mass()).sum();
         let total_population: f64 = world
             .cells()
             .iter()
@@ -50,9 +45,8 @@ impl Recorder for VecRecorder {
     }
 }
 
-/// Comprehensive per-tick ecological and environmental insight metrics for
-/// thesis analysis (`alpha`/`beta`/`gamma` diversity, evenness, occupancy,
-/// per-species totals, and atmospheric summaries).
+/// Comprehensive per-tick ecological, evolutionary, and atmospheric insight
+/// metrics for thesis analysis.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EcologicalTickMetrics {
     /// Simulation tick index.
@@ -61,8 +55,12 @@ pub struct EcologicalTickMetrics {
     pub total_population: f64,
     /// Total atmospheric gas mass across all cells.
     pub total_gas_mass: f64,
+    /// Total organic detritus pool across all cells.
+    pub total_organic_matter: f64,
     /// Global species richness ($\gamma$-diversity: live species with total pop > 0).
     pub gamma_diversity: usize,
+    /// Total phylogenetic lineages recorded so far (live + extinct).
+    pub total_lineages: usize,
     /// Mean local species richness ($\alpha$-diversity) across occupied cells.
     pub alpha_diversity_occupied: f64,
     /// Mean local species richness across all cells (including empty cells).
@@ -87,11 +85,15 @@ pub struct EcologicalTickMetrics {
     pub max_temperature_k: f64,
     /// Mean normalized light across cells.
     pub mean_light: f64,
-    /// Mean surface UV across cells.
+    /// Mean surface UV irradiance ($\mathrm{W\,m^{-2}}$) across cells.
     pub mean_uv: f64,
+    /// Mean atmospheric pressure ($\mathrm{Pa}$) across cells.
+    pub mean_pressure_pa: f64,
+    /// Mean wind speed ($\mathrm{m\,s^{-1}}$) across cells.
+    pub mean_wind_speed_ms: f64,
     /// Per-species global population totals sorted deterministically by name.
     pub species_populations: Vec<(String, f64)>,
-    /// Per-gas global totals in canonical [`GasId`](pbma_core::GasId) order.
+    /// Per-gas global totals in canonical [`GasKey`](pbma_core::GasKey) order.
     pub gas_totals: Vec<(String, f64)>,
 }
 
@@ -124,16 +126,18 @@ impl EcologicalMetricsRecorder {
     #[must_use]
     pub fn to_csv(&self) -> String {
         let mut out = String::from(
-            "tick,total_population,total_gas_mass,gamma_diversity,alpha_diversity_occupied,alpha_diversity_world,beta_diversity,shannon_diversity,simpson_diversity,occupied_cells,total_cells,occupancy_fraction,mean_temperature_k,min_temperature_k,max_temperature_k,mean_light,mean_uv\n",
+            "tick,total_population,total_gas_mass,total_organic_matter,gamma_diversity,total_lineages,alpha_diversity_occupied,alpha_diversity_world,beta_diversity,shannon_diversity,simpson_diversity,occupied_cells,total_cells,occupancy_fraction,mean_temperature_k,min_temperature_k,max_temperature_k,mean_light,mean_uv,mean_pressure_pa,mean_wind_speed_ms\n",
         );
         for r in &self.rows {
             let _ = writeln!(
                 out,
-                "{},{:.6},{:.6},{},{:.6},{:.6},{:.6},{:.6},{:.6},{},{},{:.6},{:.4},{:.4},{:.4},{:.6},{:.6}",
+                "{},{:.6},{:.6},{:.6},{},{},{:.6},{:.6},{:.6},{:.6},{:.6},{},{},{:.6},{:.4},{:.4},{:.4},{:.6},{:.6},{:.2},{:.4}",
                 r.tick,
                 r.total_population,
                 r.total_gas_mass,
+                r.total_organic_matter,
                 r.gamma_diversity,
+                r.total_lineages,
                 r.alpha_diversity_occupied,
                 r.alpha_diversity_world,
                 r.beta_diversity,
@@ -147,6 +151,8 @@ impl EcologicalMetricsRecorder {
                 r.max_temperature_k,
                 r.mean_light,
                 r.mean_uv,
+                r.mean_pressure_pa,
+                r.mean_wind_speed_ms,
             );
         }
         out
@@ -167,12 +173,15 @@ impl Recorder for EcologicalMetricsRecorder {
         let gas_count = world.gases().len();
         let mut gas_sums = vec![0.0_f64; gas_count];
         let mut total_gas_mass = 0.0_f64;
+        let mut total_organic_matter = 0.0_f64;
 
         let mut temp_sum = 0.0_f64;
         let mut min_t = f64::INFINITY;
         let mut max_t = f64::NEG_INFINITY;
         let mut light_sum = 0.0_f64;
         let mut uv_sum = 0.0_f64;
+        let mut pressure_sum = 0.0_f64;
+        let mut wind_sum = 0.0_f64;
 
         let mut species_totals: BTreeMap<String, f64> = BTreeMap::new();
         let mut occupied_cells = 0usize;
@@ -180,17 +189,20 @@ impl Recorder for EcologicalMetricsRecorder {
         let mut total_population = 0.0_f64;
 
         for cell in world.cells() {
-            total_gas_mass += cell.env.total_mass();
-            for (idx, gid) in world.gases().ids().enumerate() {
-                gas_sums[idx] += cell.env.gas(gid).value();
+            total_gas_mass += cell.env.total_gas_mass();
+            total_organic_matter += cell.env.organic_matter.value();
+            for (idx, gkey) in world.gases().keys().enumerate() {
+                gas_sums[idx] += cell.env.gas(gkey).value();
             }
 
-            let t = cell.env.temperature;
+            let t = cell.env.temperature_k;
             temp_sum += t;
             min_t = min_t.min(t);
             max_t = max_t.max(t);
             light_sum += cell.env.light;
-            uv_sum += cell.env.uv;
+            uv_sum += cell.env.uv.surface_uv_wm2;
+            pressure_sum += cell.env.pressure.total_pa;
+            wind_sum += cell.env.wind.speed_ms();
 
             let mut local_species = 0usize;
             for (sid, pop) in &cell.populations {
@@ -255,7 +267,9 @@ impl Recorder for EcologicalMetricsRecorder {
             tick,
             total_population,
             total_gas_mass,
+            total_organic_matter,
             gamma_diversity,
+            total_lineages: world.phylogeny().len(),
             alpha_diversity_occupied,
             alpha_diversity_world,
             beta_diversity,
@@ -273,6 +287,8 @@ impl Recorder for EcologicalMetricsRecorder {
             max_temperature_k: if total_cells > 0 { max_t } else { 0.0 },
             mean_light: light_sum / denom,
             mean_uv: uv_sum / denom,
+            mean_pressure_pa: pressure_sum / denom,
+            mean_wind_speed_ms: wind_sum / denom,
             species_populations: species_totals.into_iter().collect(),
             gas_totals,
         });
@@ -283,7 +299,7 @@ impl Recorder for EcologicalMetricsRecorder {
 mod tests {
     use super::*;
     use pbma_core::WorldBuilder;
-    use pbma_core::model::{GasId, Species, SpeciesTraits};
+    use pbma_core::model::{GasKey, Species, TraitVector};
 
     #[test]
     fn records_and_drains() {
@@ -299,9 +315,9 @@ mod tests {
     #[test]
     fn ecological_metrics_computes_alpha_beta_gamma_and_evenness() {
         let world = WorldBuilder::new(2, 2)
-            .gas(GasId::O2, 10.0)
-            .seed_species_at(Species::new("sp_a", SpeciesTraits::default()), 0, 0, 20.0)
-            .seed_species_at(Species::new("sp_b", SpeciesTraits::default()), 1, 0, 20.0)
+            .gas(GasKey::O2, 10.0)
+            .seed_species_at(Species::new("sp_a", TraitVector::default()), 0, 0, 20.0)
+            .seed_species_at(Species::new("sp_b", TraitVector::default()), 1, 0, 20.0)
             .build()
             .unwrap();
 
@@ -310,6 +326,7 @@ mod tests {
         assert_eq!(rec.rows().len(), 1);
         let row = &rec.rows()[0];
         assert_eq!(row.gamma_diversity, 2);
+        assert_eq!(row.total_lineages, 2);
         assert!((row.alpha_diversity_occupied - 1.0).abs() < 1e-12);
         assert!((row.beta_diversity - 2.0).abs() < 1e-12);
         assert_eq!(row.occupied_cells, 2);

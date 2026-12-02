@@ -12,17 +12,17 @@ This thesis addresses that engineering and modeling problem by designing a *popu
 
 A central architectural hypothesis of this work is that local agent interaction decisions can be decoupled from bespoke RL training by delegating them to small, open-source, non-autoregressive *typed decision models* (e.g., JevK5 or a fine-tuned Laya checkpoint). Rather than generating free-form text, these models receive a structured cell context and answer constrained typed questions (yes/no, choice, or scalar score) in a single forward pass---either directly at runtime or distilled offline into cheap closed-form runtime formulas behind the same behavior port. Conversely, agent-to-environment effects are deliberately kept explicit and rule-based so that coupled feedback remains transparent, controllable, and verifiable.
 
-To evaluate the framework and the potential of this decision-model technology under demanding conditions, this thesis uses *planetary macroevolution and biodiversity* as its concrete evaluation scenario. Ecological systems exhibit strong spatial coupling, long timescales that cannot be observed directly in a laboratory, and dramatic global feedback loops such as the Great Oxidation Event (GOE), where early oxygenic organisms reshaped the atmosphere and forced widespread adaptation or extinction. Within this testbed, we examine a concrete macroecological question: what happens to regional versus global biodiversity when living conditions become "hyperoptimal" everywhere? Under benign, spatially uniform conditions, generalist species may outcompete local specialists and homogenize communities across regions---a hypothesis that requires both large spatial grids and rich local interaction dynamics to test. Crucially, the framework is designed as an *exploratory experimental platform*, not a calibrated digital twin of Earth's history; the ecological scenarios serve to stress-test kernel scaling, hybrid feedback, and decision-model transferability.
+To evaluate the framework and the potential of this decision-model technology under demanding conditions, this thesis uses *planetary macroevolution and biodiversity* as its concrete evaluation scenario. Ecological systems exhibit strong spatial coupling, long timescales that cannot be observed directly in a laboratory, and dramatic global feedback loops such as the Great Oxidation Event (GOE), where early oxygenic organisms reshaped the atmosphere and forced widespread adaptation or extinction. Within this testbed, we examine a concrete macroecological question: what happens to regional versus global biodiversity when living conditions become "hyperoptimal" everywhere? Under benign, spatially uniform conditions, generalist species may outcompete local specialists and homogenize communities across regions---a hypothesis that requires both large spatial grids and rich local interaction dynamics to test. Crucially, the framework is designed as an *exploratory experimental platform*, not a calibrated digital twin of Earth's history; the ecological scenarios serve to stress-test kernel scaling, hybrid feedback, and decision-model transferability. Following an empirical benchmark of direct neural decision-model coupling (`laya-rs`) on non-evolutionary single-trait growth---which revealed prohibitive CPU latency and calibration limits for large spatial loops---the evolutionary core was refactored around mechanistic trait distributions, physical trade-offs, and stoichiometric biochemistry while preserving clean port boundaries for future MARL control of inter-species interactions.
 
 == Ecosystem Diversities <chp:ecosystem-diversities>
 
 To quantify biodiversity outcomes in the concrete evaluation scenario across geographical regions, three established measures are used:
 
-- *#math.alpha\-Diversity* describes the amount of species diversity within a particular area or ecosystem. It is usually expressed as the number of species. @src:whittaker-alpha-beta-diversity
+- *#math.alpha\-Diversity* describes the amount of species diversity within a particular area or ecosystem. It is usually expressed as the number of species. @src-whittaker-alpha-beta-diversity
 
-- *#math.beta\-Diversity* describes the amount of species diversity between ecosystems. It is usually expressed as the number of species that are unique to each area. @src:whittaker-alpha-beta-diversity
+- *#math.beta\-Diversity* describes the amount of species diversity between ecosystems. It is usually expressed as the number of species that are unique to each area. @src-whittaker-alpha-beta-diversity
 
-- *#math.gamma\-Diversity* describes the amount of species diversity across all ecosystems of a large region. This number is typically derived by counting the total number of species, similar to the #math.alpha\-Diversity. @src:whittaker-alpha-beta-diversity
+- *#math.gamma\-Diversity* describes the amount of species diversity across all ecosystems of a large region. This number is typically derived by counting the total number of species, similar to the #math.alpha\-Diversity. @src-whittaker-alpha-beta-diversity
 
 #{
   show: it => [#it <tbl:example-beta-gamma-alpha-calculation>]
@@ -101,10 +101,10 @@ An illustrative example of their calculation is given in @tbl:example-beta-gamma
 
     In coupled spatial systems, agents actively modify their surroundings (e.g., metabolic oxygen production during a Great Oxidation Event). Keeping the agent-to-environment direction strictly deterministic and rule-based---while enforcing double-buffered snapshots, canonical iteration orders, and explicit seedable randomness in the kernel---prevents uncontrolled feedback instabilities and preserves bit-identical parallel execution.],
 
-  [*RQ3*\ Research Question 3],
-  [*How far do general-purpose typed decision models transfer to domain-specific ecological decisions in a concrete evaluation scenario, and what do their accuracy, failure patterns, and runtime trade-offs reveal about this technology?*
+  [*RQ3*],
+  [*How far do general-purpose typed decision models transfer to domain-specific ecological decisions, and how do mechanistic trade-offs compare?*
 
-    Evaluating the framework on planetary biodiversity and atmospheric feedback tests both the software architecture and the decision-model paradigm itself. Because base decision models are trained on general-purpose decision data rather than ecological domain data, measuring where they succeed, where calibration drifts, and how inference latency compares against closed-form surrogates illuminates the practical potential and limits of this technology.],
+    Because general-purpose decision models are trained on broad decision benchmarks rather than ecology, measuring their accuracy, calibration, and CPU speed exposes where they struggle and why physically grounded trade-off rules remain essential in the active evolutionary core.],
 )
 
 == Goals

@@ -146,7 +146,7 @@ impl Recorder for MultiRecorder {
 mod tests {
     use super::*;
     use crate::WorldBuilder;
-    use crate::model::{GasId, Species, SpeciesTraits};
+    use crate::model::{GasKey, Species, TraitVector};
 
     struct SumGasRecorder {
         samples: Vec<(u64, f64)>,
@@ -154,7 +154,7 @@ mod tests {
 
     impl Recorder for SumGasRecorder {
         fn record(&mut self, tick: u64, world: &World) {
-            let total: f64 = world.cells().iter().map(|c| c.env.total_mass()).sum();
+            let total: f64 = world.cells().iter().map(|c| c.env.total_gas_mass()).sum();
             self.samples.push((tick, total));
         }
     }
@@ -178,8 +178,8 @@ mod tests {
     #[test]
     fn multi_recorder_invokes_all_children_in_parallel() {
         let world = WorldBuilder::new(4, 4)
-            .gas(GasId::O2, 5.0)
-            .seed_species_everywhere(Species::new("sp", SpeciesTraits::default()), 3.0)
+            .gas(GasKey::O2, 5.0)
+            .seed_species_everywhere(Species::new("sp", TraitVector::default()), 3.0)
             .build()
             .unwrap();
 

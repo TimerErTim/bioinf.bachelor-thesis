@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 /// to non-negative values, with saturating semantics so values never become
 /// negative or infinite through the provided operations. Stored as `f64`
 /// because diffusion and population dynamics are continuous models.
-#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct PositiveF64(f64);
 
 impl PositiveF64 {

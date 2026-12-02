@@ -5,10 +5,11 @@
 //! module where entity lifetimes are dynamic (species); this module stays
 //! index-based.
 
-/// Coordinates and neighborhood offsets.
+/// Coordinates, domain direction enums, boundary topologies, and neighborhood views.
 pub mod coords;
 
 /// Chunk-aware dense grid storage with double buffering.
 pub mod storage;
 
+pub use coords::{CardinalDirection, Direction, MooreNeighbors, Topology};
 pub use storage::{DoubleBuffer, Grid};

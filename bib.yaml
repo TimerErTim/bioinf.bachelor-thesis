@@ -16,54 +16,47 @@ src-homeostatic-rl:
 
 src-macroevolutionary-trends-2025:
   type: article
-  note: |
-    License: CC BY 4.0
   author:
-  - Latorre, R
-  - Brun-Usan, M
-  - Fernández-Lázaro, G
+    - Latorre, Roberto
+    - Brun-Usan, Miguel
+    - Fernández-Lázaro, Gloria
   date: 2025-11-06
-  title: |
-    Simulating macroevolutionary trends and open-ended evolution with a novel mechanistic multi-level approach
+  title: Simulating Macroevolutionary Trends and Open-Ended Evolution with a Novel Mechanistic Multi-Level Approach
   serial-number:
     doi: 10.1371/journal.pone.0335033
   parent:
     type: periodical
-    title: PLoS One
+    title: PLOS ONE
     volume: 20
     issue: 11
-  editor:
-    - Tzen-Yuh Chiang
 
 src-predpreyggrass-madrl:
   type: repository
-  title: PredPreyGrass
+  title: "PredPreyGrass: Coevolution and Multi-Agent Deep Reinforcement Learning in an Ecological Simulation"
   author:
-  - HBP1969
-  date: 2026-05-17
-  edition: 1.0.0
-  url: 
-    value: https://www.comses.net/codebases/0c362544-c7cf-4498-b7d7-6ef8f6be5960/releases/1.0.0/
+    - Doesburg, Jaap
+  date: 2025
+  url:
+    value: https://github.com/doesburg11/PredPreyGrass
     date: 2026-08-21
-  archive: CoMSES Computational Model Library
+  archive: GitHub
 
 src-ecotwin-strannegard-2025:
   type: article
-  note: |
-    License: CC BY 4.0
   author:
-  - Strannegård, Claes
-  - Palak, Michał
-  - Emgsner, Niklas
-  - Stocco, Alice
-  - Antonelli, Alexandre
-  - Silvestro, Daniele
-  date: 2025-06
+    - Strannegård, Claes
+    - Palak, Michał
+    - Engsner, Niklas
+    - Stocco, Alice
+    - Antonelli, Alexandre
+    - Silvestro, Daniele
+  date: 2025-06-09
   title: Predicting Ecosystem Resilience Using Multi-Agent Reinforcement Learning
-  abstract: |
-    Twin models of natural ecosystems hold great promise for informing real-world decisions on sustainable land use and biodiversity conservation. However, existing simulations of animal behavior often rely on manually crafted rules, limiting their scalability and practical utility. Here, we present a flexible and scalable agent-based modeling approach that uses reinforcement learning---instead of hand-coded rules---to simulate animal behavior. We validate this approach across ten alpine ecosystems featuring wolves, chamois, and vegetation.By comparing model outputs with empirical data, we show that the simulations reproduce realistic ecological and behavioral patterns, including population dynamics, life history traits, and social interactions. We then use the model to assess ecosystem resilience under scenarios of habitat degradation, game hunting, and heat stress. Our framework paves the way for realistic simulations advancing our ability to predict ecosystem responses to disturbance and tipping points leading to biodiversity loss, in order to support conservation planning and guide the sustainable use of natural resources.
   serial-number:
     doi: 10.1101/2025.06.07.658424
+  parent:
+    type: periodical
+    title: bioRxiv
 
 
 src-jevk5:
@@ -99,16 +92,6 @@ src-laya-rs:
     date: 2026-11-30
   archive: GitHub
 
-src-jevbench:
-  type: article
-  title: JevBench 1.5
-  author:
-    - Standhartinger, F.
-  url:
-    value: https://github.com/fstandhartinger/jevbench
-    date: 2026
-  archive: GitHub
-
 src-agentbased-populationbased-2012:
   type: article
   author:
@@ -118,44 +101,43 @@ src-agentbased-populationbased-2012:
     - Treur, Jan
   date: 2012-07
   title: Comparative Analysis of Agent-Based and Population-Based Modelling in Epidemics and Economics
+  page-range: 223-255
   parent:
     type: periodical
     title: Multi-Agent and Grid Systems
     volume: 8
-    page-range: 223-255
   serial-number:
     doi: 10.3233/MGS-2012-0193
-  
+
 src:whittaker-alpha-beta-diversity:
   type: article
-  title: EVOLUTION AND MEASUREMENT OF SPECIES DIVERSITY
-  author: Whittaker, R. H.
+  title: Evolution and Measurement of Species Diversity
+  author:
+    - Whittaker, Robert H.
   date: 1972
   page-range: 213-251
-  url: https://onlinelibrary.wiley.com/doi/abs/10.2307/1218190
   serial-number:
-    doi: https://doi.org/10.2307/1218190
-  abstract: 'Summary Given a resource gradient (e.g. light intensity, prey size) in a community, species evolve to use different parts of this gradient; competition between them is thereby reduced. Species relationships in the community may be conceived in terms of a multidimensional coordinate system, the axes of which are the various resource gradients (and other aspects of species relationships to space, time, and one another in the community). This coordinate system defines a hyperspace, and the range of the space that a given species occupies is its niche hypervolume, as an abstract characterization of its intra-community position, or niche. Species evolve toward difference in niche, and consequently toward difference in location of their hypervolumes in the niche hyperspace. Through evolutionary time additional species can fit into the community in niche hypervolumes different from those of other species, and the niche hyperspace can become increasingly complex. Its complexity relates to the community''s richness in species, its alpha diversity. Species differ in the proportions of the niche hyperspace they are able to occupy and the share of the community''s resources they utilize. The share of resources utilized is expressed in species'' productivities, and when species are ranked by relative productivity (or some other measurement) from most to least important, importance-value or dominance-diversity curves are formed. Three types of curves may represent manners in which resources are divided among species: (a) niche pre-emption with strong dominance, expressed in a geometric series, (b) random boundaries between niches, expressed in the MacArthur distribution, and (c) determination of relative importance by many factors, so that species form a frequency distribution on a logarithmic base of importance values, a lognormal distribution. The forms of importance-value curves do not permit strong inference about resource division, but are of interest for their expression of species relationships and bearing on measurement of diversity.'
+    doi: 10.2307/1218190
   parent:
     type: periodical
-    title: TAXON
-    issue: 2–3
+    title: Taxon
     volume: 21
+    issue: 2-3
 
-src:whittaker-vegetation-1960:
+src-whittaker-vegetation-1960:
   type: article
   title: Vegetation of the Siskiyou Mountains, Oregon and California
-  author: Whittaker, R. H.
+  author:
+    - Whittaker, Robert H.
   date: 1960
   page-range: 279-338
-  url: https://esajournals.onlinelibrary.wiley.com/doi/abs/10.2307/1943563
   serial-number:
-    doi: https://doi.org/10.2307/1943563
+    doi: 10.2307/1943563
   parent:
     type: periodical
     title: Ecological Monographs
-    issue: 3
     volume: 30
+    issue: 3
 
 src-shannon-1948:
   type: article
@@ -236,4 +218,295 @@ src-smartcore:
     value: https://github.com/smartcorelib/smartcore
     date: 2026-11-30
   archive: GitHub
+
+src-ray-1991-tierra:
+  type: chapter
+  author:
+    - Ray, Thomas S.
+  date: 1991
+  title: An Approach to the Synthesis of Life
+  page-range: 371-408
+  parent:
+    type: book
+    title: Artificial Life II
+    editor:
+      - Langton, Christopher G.
+      - Taylor, Charles
+      - Farmer, J. Doyne
+      - Rasmussen, Steen
+    publisher: Addison-Wesley
+    location: Redwood City, CA
+
+src-ofria-wilke-2004-avida:
+  type: article
+  author:
+    - Ofria, Charles
+    - Wilke, Claus O.
+  date: 2004
+  title: "Avida: A Software Platform for Research in Computational Evolutionary Biology"
+  page-range: 191-229
+  serial-number:
+    doi: 10.1162/106454604773563612
+  parent:
+    type: periodical
+    title: Artificial Life
+    volume: 10
+    issue: 2
+
+src-christensen-2002-tana:
+  type: article
+  author:
+    - Christensen, Kim
+    - di Collobiano, Simone A.
+    - Hall, Matt
+    - Jensen, Henrik J.
+  date: 2002
+  title: "Tangled Nature: A Model of Evolutionary Ecology"
+  page-range: 73-84
+  serial-number:
+    doi: 10.1006/jtbi.2002.2530
+  parent:
+    type: periodical
+    title: Journal of Theoretical Biology
+    volume: 216
+    issue: 1
+
+src-lotka-1925:
+  type: book
+  author:
+    - Lotka, Alfred J.
+  date: 1925
+  title: Elements of Physical Biology
+  publisher: Williams & Wilkins
+  location: Baltimore, MD
+
+src-volterra-1926:
+  type: article
+  author:
+    - Volterra, Vito
+  date: 1926
+  title: Fluctuations in the Abundance of a Species Considered Mathematically
+  page-range: 558-560
+  serial-number:
+    doi: 10.1038/118558a0
+  parent:
+    type: periodical
+    title: Nature
+    volume: 118
+
+src-law-1979-demon:
+  type: article
+  author:
+    - Law, Richard
+  date: 1979
+  title: Optimal Life Histories Under Age-Specific Predation
+  page-range: 399-417
+  serial-number:
+    doi: 10.1086/283488
+  parent:
+    type: periodical
+    title: The American Naturalist
+    volume: 114
+    issue: 3
+
+src-levins-1968:
+  type: book
+  author:
+    - Levins, Richard
+  date: 1968
+  title: "Evolution in Changing Environments: Some Theoretical Explorations"
+  publisher: Princeton University Press
+  location: Princeton, NJ
+  serial-number:
+    isbn: 978-0-691-08062-8
+
+src-stearns-1989-tradeoffs:
+  type: article
+  author:
+    - Stearns, Stephen C.
+  date: 1989
+  title: Trade-Offs in Life-History Evolution
+  page-range: 259-268
+  serial-number:
+    doi: 10.2307/2389364
+  parent:
+    type: periodical
+    title: Functional Ecology
+    volume: 3
+    issue: 3
+
+src-huey-kingsolver-1989:
+  type: article
+  author:
+    - Huey, Raymond B.
+    - Kingsolver, Joel G.
+  date: 1989
+  title: Evolution of Thermal Sensitivity of Ectotherm Performance
+  page-range: 131-135
+  serial-number:
+    doi: 10.1016/0169-5347(89)90211-5
+  parent:
+    type: periodical
+    title: Trends in Ecology & Evolution
+    volume: 4
+    issue: 5
+
+src-lande-1979:
+  type: article
+  author:
+    - Lande, Russell
+  date: 1979
+  title: "Quantitative Genetic Analysis of Multivariate Evolution, Applied to Brain:Body Size Allometry"
+  page-range: 402-416
+  serial-number:
+    doi: 10.1111/j.1558-5646.1979.tb04694.x
+  parent:
+    type: periodical
+    title: Evolution
+    volume: 33
+    issue: 1
+
+src-price-1970:
+  type: article
+  author:
+    - Price, George R.
+  date: 1970
+  title: Selection and Covariance
+  page-range: 520-521
+  serial-number:
+    doi: 10.1038/227520a0
+  parent:
+    type: periodical
+    title: Nature
+    volume: 227
+    issue: 5257
+
+src-orr-1995-incompatibilities:
+  type: article
+  author:
+    - Orr, H. Allen
+  date: 1995
+  title: "The Population Genetics of Speciation: The Evolution of Hybrid Incompatibilities"
+  page-range: 1805-1813
+  serial-number:
+    doi: 10.1093/genetics/139.4.1805
+  parent:
+    type: periodical
+    title: Genetics
+    volume: 139
+    issue: 4
+
+src-coyne-orr-2004-speciation:
+  type: book
+  author:
+    - Coyne, Jerry A.
+    - Orr, H. Allen
+  date: 2004
+  title: Speciation
+  publisher: Sinauer Associates
+  location: Sunderland, MA
+  serial-number:
+    isbn: 978-0-87893-089-0
+
+src-holland-2006-goe:
+  type: article
+  author:
+    - Holland, Heinrich D.
+  date: 2006
+  title: The Oxygenation of the Atmosphere and Oceans
+  page-range: 903-915
+  serial-number:
+    doi: 10.1098/rstb.2006.1838
+  parent:
+    type: periodical
+    title: "Philosophical Transactions of the Royal Society B: Biological Sciences"
+    volume: 361
+    issue: 1470
+
+src-lyons-2014-oxygen:
+  type: article
+  author:
+    - Lyons, Timothy W.
+    - Reinhard, Christopher T.
+    - Planavsky, Noah J.
+  date: 2014
+  title: The Rise of Oxygen in Earth's Early Ocean and Atmosphere
+  page-range: 307-315
+  serial-number:
+    doi: 10.1038/nature13068
+  parent:
+    type: periodical
+    title: Nature
+    volume: 506
+    issue: 7488
+
+src-gould-vrba-1982-exaptation:
+  type: article
+  author:
+    - Gould, Stephen Jay
+    - Vrba, Elisabeth S.
+  date: 1982
+  title: Exaptation—a Missing Term in the Science of Form
+  page-range: 4-15
+  serial-number:
+    doi: 10.1017/S0094837300004310
+  parent:
+    type: periodical
+    title: Paleobiology
+    volume: 8
+    issue: 1
+
+src-kleiber-1932:
+  type: article
+  author:
+    - Kleiber, Max
+  date: 1932
+  title: Body Size and Metabolism
+  page-range: 315-353
+  serial-number:
+    doi: 10.3733/hilg.v06n11p315
+  parent:
+    type: periodical
+    title: Hilgardia
+    volume: 6
+    issue: 11
+
+src-west-1997-allometry:
+  type: article
+  author:
+    - West, Geoffrey B.
+    - Brown, James H.
+    - Enquist, Brian J.
+  date: 1997
+  title: A General Model for the Origin of Allometric Scaling Laws in Biology
+  page-range: 122-126
+  serial-number:
+    doi: 10.1126/science.276.5309.122
+  parent:
+    type: periodical
+    title: Science
+    volume: 276
+    issue: 5309
+
+src-chapman-1930-ozone:
+  type: article
+  author:
+    - Chapman, Sydney
+  date: 1930
+  title: A Theory of Upper-Atmospheric Ozone
+  page-range: 103-125
+  parent:
+    type: periodical
+    title: Memoirs of the Royal Meteorological Society
+    volume: 3
+    issue: 26
+
+src-liebig-1840:
+  type: book
+  author:
+    - von Liebig, Justus
+  date: 1840
+  title: Die organische Chemie in ihrer Anwendung auf Agricultur und Physiologie
+  publisher: Friedrich Vieweg und Sohn
+  location: Braunschweig
 

@@ -1,57 +1,77 @@
-= Foundational works
+= Foundational Works and Theoretical Background
 
-== Algorithms
+This chapter establishes the computational and biological foundations of the framework. First, it reviews open-ended Artificial Life platforms and contrasts individual-based models with population-based approximations. It then introduces the quantitative-genetic, physiological, and geochemical principles that govern evolution and planetary feedback in the simulation.
 
-== Frameworks
+== Artificial Life and Open-Ended Evolution
 
-== Tierra <tierra-introduction>
+Early Artificial Life research demonstrated that complex ecological dynamics can arise without hardcoding ecological roles such as predator, prey, or parasite.
 
-https://en.wikipedia.org/wiki/Tierra_(computer_simulation)
+=== Tierra <tierra-introduction>
 
-== Avida
+Tierra, introduced by Thomas S. Ray @src-ray-1991-tierra, simulates self-replicating machine-code programs competing for processor time and memory inside a shared virtual computer. Because copying instructions is subject to random bit flips and occasional execution faults, mutant lineages arise spontaneously. Over long runs, Tierra exhibits classic ecological interactions—such as short "parasite" programs that hijack the replication loops of larger hosts, followed by host immunity and hyper-parasites—showing that open-ended diversification is possible when organisms compete for finite physical resources rather than fixed fitness scores.
 
-Inspired by Tierra (@tierra-introduction)
+=== Avida
 
-https://de.wikipedia.org/wiki/Avida
+Inspired by Tierra (@tierra-introduction), the Avida platform @src-ofria-wilke-2004-avida places digital organisms on a two-dimensional spatial grid where each organism executes inside its own isolated virtual CPU. Unlike Tierra's shared memory space, Avida links reproduction speed to an organism's ability to perform Boolean logic operations on numbers supplied by the environment, functioning as an analog of digital metabolism. Spatial localization prevents a single dominant mutant from instantly sweeping the entire world and allows distinct niches to coexist across the grid.
 
-== Räumlich erweitertes TaNa Modell
+=== Tangled Nature and Multi-Level Macroevolution
 
-== Multi-Level Makroevolutions-Frameworks
+While Tierra and Avida focus on self-replicating code, ecological models such as the Tangled Nature (TaNa) framework @src-christensen-2002-tana abstract organisms to bit-string genotypes whose reproduction probability depends on an interaction matrix with all currently co-occurring species. This feedback produces punctuated equilibria: long, stable ecological configurations interrupted by abrupt restructuring and extinction cascades. More recently, Latorre et al. @src-macroevolutionary-trends-2025 proposed a bottom-up multi-level framework connecting local organismal traits to macroevolutionary richness and turnover curves, reinforcing the value of mechanistic models that bridge microevolution and global patterns.
 
-State of the Art, Bottom-Up Ansätze. 2025 von Latorre et al. in PLoS ONE. @src-macroevolutionary-trends-2025
+== Population-Based vs. Agent-Based Ecological Modeling
 
-== klassische ABMs
+=== Classical Differential-Equation Models
 
-Oft nicht skalierbar
+Traditional mathematical ecology builds on coupled ordinary differential equations such as the Lotka–Volterra predator–prey equations @src-lotka-1925 @src-volterra-1926. By tracking only global species totals, these population-based models (PBMs) capture oscillations, carrying capacities, and equilibrium stability cleanly and cheaply. However, classical well-mixed equations ignore spatial structure, local resource depletion, and variation among subpopulations living in different climates.
 
-CoMSES Net (OpenABM)
+=== Agent-Based Modeling and Reinforcement Learning
 
-== Homeostatic Reinforcement Learning
+Agent-based modeling (ABM) resolves these limitations by representing discrete individuals on a spatial landscape, at the cost of tracking millions of entities when simulating large ecosystems. Recent ABM frameworks increasingly replace hand-crafted behavioral rules with Reinforcement Learning (RL):
 
-https://www.researchgate.net/publication/354597646_Continuous_Homeostatic_Reinforcement_Learning_for_Self-Regulated_Autonomous_Agents @src-homeostatic-rl
+- *Homeostatic RL* @src-homeostatic-rl formulates agent behavior around maintaining internal physiological setpoints, offering an intuitive bridge between metabolism and adaptive decision-making without external task scores.
+- *EcoTwin* @src-ecotwin-strannegard-2025 replaces hand-written animal heuristics with multi-agent reinforcement learning across alpine predator–prey–vegetation landscapes, reproducing empirical population dynamics and tipping points under heat stress and habitat degradation.
+- *PredPreyGrass* @src-predpreyggrass-madrl uses Multi-Agent Deep Reinforcement Learning (MADRL) with only sparse reproduction rewards, demonstrating that foraging, cooperation, and free-riding can emerge without explicit reward shaping.
 
-== Lotka-Volterra-Dynamiken
+=== Reconciling Scale and Fidelity: PBMA
 
-== Das "EcoTwin"-Projekt
+Comparing population-based and agent-based simulations directly, Bosse et al. @src-agentbased-populationbased-2012 demonstrated that when populations are large and locally homogeneous, aggregate population models approximate the macroscopic trajectories of individual-based simulations closely while avoiding per-individual computational bottlenecks. Similarly, recent Multi-Agent Inverse Reinforcement Learning (MIRL) analyses show that aggregate dispersal and population shifts can recover the same macroscopic dynamics as individual policies. This insight motivates the *Population-Based Multi-Agent (PBMA)* representation used in this thesis: rather than simulating millions of individual organisms, each spatial cell tracks aggregated species cohorts that still interact locally with their neighbors and environment.
 
-#quote(block: true)[
-  Twin models of natural ecosystems hold great promise for informing real-world decisions on sustainable land use and biodiversity conservation. However, existing simulations of animal behavior often rely on manually crafted rules, limiting their scalability and practical utility. Here, we present a flexible and scalable agent-based modeling approach that uses reinforcement learning---instead of hand-coded rules---to simulate animal behavior. We validate this approach across ten alpine ecosystems featuring wolves, chamois, and vegetation.By comparing model outputs with empirical data, we show that the simulations reproduce realistic ecological and behavioral patterns, including population dynamics, life history traits, and social interactions. We then use the model to assess ecosystem resilience under scenarios of habitat degradation, game hunting, and heat stress. Our framework paves the way for realistic simulations advancing our ability to predict ecosystem responses to disturbance and tipping points leading to biodiversity loss, in order to support conservation planning and guide the sustainable use of natural resources.
-] @src-ecotwin-strannegard-2025
+== Evolutionary Theory and Physical Constraints
 
-== "PredPreyGrass" via MADRL (CoMSES Net Repositorium)
+Simulating sustained biological diversification requires more than random trait mutation; without physical and energetic constraints, evolution collapses toward unrealistic optima.
 
-Exploring learned cooperation, coevolution and free-riding. Learning is achieved through Multi-Agent Deep Reinforcement Learning (MADRL) in an ecological environment. The environment emits no other than sparse reproduction rewards. No reward shaping, no explicit cooperation signal. @src-predpreyggrass-madrl
+=== Quantitative Genetics and Trait Distributions
 
-== Multi-Agent Inverse Reinforcement Learning
+Instead of treating a species as a single static trait vector, quantitative genetics describes a local population by a trait mean and standing additive genetic variance. Following Price's covariance theorem @src-price-1970 and Lande's multivariate selection equation @src-lande-1979, the shift in a population's mean trait $overline(z)$ over one generation is proportional to its standing variance $G$ and the local fitness gradient:
+$
+  Delta overline(z) = G dot frac(partial ln W, partial overline(z))
+$
+Intuitively, a population can only adapt as fast as its existing variation allows, and directional selection gradually narrows that variation unless mutation or migration from neighboring habitats replenishes it.
 
-Recent comparative studies between classical population-based modeling (PBM)—which typically uses differential equations—and agent-based modeling (ABM) have increasingly applied Multi-Agent Inverse Reinforcement Learning (MIRL). Instead of prescribing a reward function to the agents, MIRL uses empirical macroscopic data to infer, in reverse, the underlying reward functions that drive real-world collective or dispersal behaviors.
+=== Trade-Offs and Preventing the Darwinian Demon
 
-These studies provide mathematical evidence that ABMs, when applied to very large and homogeneous populations, can accurately approximate the same macroscopic dynamics as traditional PBM approaches. This finding directly supports the design choice of this thesis: modeling agents as aggregated population units, rather than simulating millions of individual entities, is both justified and efficient for capturing large-scale ecological dynamics.
+If traits can improve without cost, selection quickly creates a *Darwinian Demon* @src-law-1979-demon—a hypothetical super-organism that reproduces maximally, survives every hazard, and thrives across all temperatures simultaneously. Real organisms are bounded by the *principle of allocation* @src-levins-1968 @src-stearns-1989-tradeoffs: finite energy and proteome capacity invested in one capability (such as stress defense or multiple metabolic pathways) cannot be spent on growth or reproduction.
 
-== Agent-Based Modeling vs. Population-Based Modeling
+Two concrete physical trade-offs are especially important in spatial ecosystems:
+- *Thermal specialist–generalist trade-off:* Huey and Kingsolver @src-huey-kingsolver-1989 showed that ectotherm thermal performance curves preserve an approximately constant area under the curve. Widening the tolerable temperature range reduces peak performance at the optimum, allowing narrow specialists to outcompete broad generalists in stable climates while generalists prevail in fluctuating habitats.
+- *Stoichiometric limitation:* Per Liebig's law of the minimum @src-liebig-1840, biomass synthesis cannot exceed the scarcest essential substrate (such as carbon, hydrogen, electron donors, or light), enforcing strict conservation of mass between organisms and their environment.
 
-#quote(block: true)[
-  This paper addresses comparative evaluation of population-based simulation in comparison to agent-based simulation for different numbers of agents. Population-based simulation, such as for example in the classical approaches to predator-prey modelling and modelling of epidemics, has computational advantages over agent-based modelling with large numbers of agents. Therefore the latter approaches can be considered useful only when the results are expected to deviate from the results of population-based simulation, and are considered more realistic. However, there is sometimes also a silent assumption that for larger numbers of agents, agent-based simulations approximate population-based simulations, which would indicate that agent-based simulation just can be replaced by population-based simulation. The paper evaluates such assumptions by two detailed comparative case studies: one in epidemics, and one in economical context. The former case study addresses the spread of an infectious disease over a population. The latter case study addresses the interplay between individual greed as a psychological concept and global economical concepts. It is shown that under certain conditions agent-based and population-based simulations may show similar results, but not always. 1 Parts of this paper have been presented at the conferences ECMS'08 [20] and IEA/AIE'10 [7]. The current paper extends these conference papers by providing additional simulation experiments, simulation results relating to empirical data, more detailed analyses of simulation results, and a more extensive discussion of related work and of the differences between agent-based and population-based modelling.
-] @src-agentbased-populationbased-2012
+=== Speciation and Genetic Incompatibilities
 
-Grundlage für den Ansatz, dass Populationbasierte Modelle für sehr große und homogene Populationen exakt das gleiche makroskopische Verhalten wie traditionelle PBMs approximieren können.
+In biological populations, new species emerge when separated groups diverge far enough that they can no longer interbreed. Under the Dobzhansky–Muller incompatibility model formalized by Orr @src-orr-1995-incompatibilities and reviewed by Coyne and Orr @src-coyne-orr-2004-speciation, mutations that work well on their own in isolated subpopulations can clash negatively when mixed back together, creating a genetic barrier as divergence grows. In a simulation, a compatibility threshold lets new species split cleanly from their parent lineage once local trait and genetic differences grow large enough.
+
+=== Exaptation and Body-Size Scaling
+
+Major evolutionary inventions rarely appear all at once from scratch. Gould and Vrba @src-gould-vrba-1982-exaptation coined the term *exaptation* for traits that evolve for one purpose and are later repurposed for something new—such as feathers originally helping keep small animals warm before becoming useful for gliding and flight.
+
+Body size also creates hard physical trade-offs. Kleiber @src-kleiber-1932 observed that total resting metabolism grows slower than body mass ($B prop M^(3 slash 4)$), and West, Brown, and Enquist @src-west-1997-allometry explained this pattern through internal branching supply networks. As a consequence, energy use and reproduction rate per unit of body mass shrink as $M^(-1 slash 4)$: small organisms multiply and adapt fast, while large organisms breed slowly but retain heat better and are harder for small predators to eat.
+
+== Planetary Chemistry and the Great Oxidation Event
+
+Earth's *Great Oxidation Event (GOE)* is a classic test case for organism–environment feedback @src-holland-2006-goe @src-lyons-2014-oxygen. On early oxygen-free Earth, microbes relied on anaerobic pathways such as making methane (`CH4`) or harvesting light without splitting water. Once early cyanobacteria evolved enzymes capable of splitting abundant water (`H2O`) with sunlight, free oxygen (`O2`) began piling up as reactive waste.
+
+That biological shift transformed the planet: oxygen reacted with atmospheric methane (`CH4`), weakened methane greenhouse warming, poisoned unprotected anaerobic microbes, and started the Chapman ozone cycle (`3 O2 <-> 2 O3`) @src-chapman-1930-ozone. The growing ozone (`O3`) layer blocked harmful solar ultraviolet (UV) rays—roughly following exponential light filtering (the Beer–Lambert law)—which opened surface habitats for oxygen-breathing life.
+
+== Measuring Spatial and Abundance-Weighted Biodiversity
+
+To test whether gentle or harsh planetary conditions spread species evenly or create isolated pockets, two kinds of diversity measures are useful. Whittaker @src-whittaker-vegetation-1960 @src-whittaker-alpha-beta-diversity split species counts into local richness ($alpha$), global richness ($gamma$), and regional differences between sites ($beta = gamma slash alpha$). Because simple species counts give rare and dominant species equal weight, ecological studies pair them with abundance-weighted indices: Shannon entropy @src-shannon-1948, which measures how unpredictable a random individual's species is, and the Gini–Simpson index @src-simpson-1949, which gives the chance that two randomly picked individuals belong to different species. Both sets of formulas are defined in the next chapter.

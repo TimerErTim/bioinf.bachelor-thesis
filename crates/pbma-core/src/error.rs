@@ -1,6 +1,6 @@
 //! Kernel error types.
 
-use crate::model::{GasId, SpeciesId, TraitId};
+use crate::model::{GasKey, SpeciesId, TraitKey};
 
 /// Result alias for kernel operations.
 pub type Result<T> = std::result::Result<T, Error>;
@@ -16,17 +16,17 @@ pub enum Error {
     #[error("species name already registered: {0}")]
     DuplicateSpecies(String),
 
-    /// A gas id is outside the gas registry.
-    #[error("unknown gas id {0:?}")]
-    UnknownGas(GasId),
+    /// A gas key is outside the gas registry.
+    #[error("unknown gas key {0:?}")]
+    UnknownGas(GasKey),
 
     /// A gas symbol or name is already registered.
     #[error("gas already registered: {0}")]
     DuplicateGas(String),
 
-    /// A species trait id is outside the trait schema.
-    #[error("unknown trait id {0:?}")]
-    UnknownTrait(TraitId),
+    /// A species trait key is outside the trait schema.
+    #[error("unknown trait key {0:?}")]
+    UnknownTrait(TraitKey),
 
     /// A species trait key is already registered.
     #[error("trait key already registered: {0}")]

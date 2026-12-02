@@ -1,5 +1,6 @@
 [workspace]
 members = ["crates/*", "runnables/*"]
+exclude = ["crates/pbma-laya"]
 resolver = "2"
 
 [workspace.package]
@@ -20,7 +21,6 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 ciborium = "0.2"
 toml = "0.9"
-criterion = "0.7"
 
 [workspace.lints.rust]
 missing_docs = "deny"

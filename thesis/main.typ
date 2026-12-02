@@ -2,7 +2,9 @@
 // Please submit any issues or feature requests to https://github.com/TimerErTim/hagenberg-thesis-typst/issues
 // Refer to the documentation at https://github.com/TimerErTim/hagenberg-thesis-typst/tree/main/easy-hgb-thesis-manual.pdf for more information.
 
-#import "@preview/easy-hgb-thesis:0.2.4": WORK_TYPES, full-thesis, titlepage, generative-ai-documentation
+#import "@preview/easy-hgb-thesis:0.2.4": (
+  WORK_TYPES, full-thesis, generative-ai-documentation, titlepage,
+)
 #import "style.typ": style-document
 
 #let title = sys.inputs.at("title", default: "TITLE MISSING")
@@ -12,20 +14,19 @@
   title: title,
   author: "Tim Peko",
   description: ```
-  This work investigates how to design large-scale, deterministic discrete simulation frameworks in conjunction with small, open-source typesafe decision models (JevK5, fine-tuned Laya), implemented in Rust.
+  This bachelor thesis designs and evaluates a deterministic, chunk-parallel Population-Based Multi-Agent (PBMA) simulation framework in Rust for large-scale planetary ecology and macroevolution.
 
-  The core concepts are:
-  1. A chunk-parallel cellular-automaton environment grid updated by physical and explicit rule-based dynamics.
-  2. Population-level multi-agent entities whose interaction decisions are delegated behind modular kernel ports to typed decision models or offline-distilled runtime formulas instead of custom reinforcement learning.
-
-  Planetary ecosystem dynamics—specifically biodiversity under hyperoptimal versus harsh conditions and species-driven atmospheric feedback—serve as the concrete evaluation scenario for testing scalability, reproducibility, and decision-model transfer.
+  Core components include:
+  1. Hardcoded abiotic cellular-automaton physics (gas diffusion, hydrostatic pressure, wind advection, terrain cover/unevenness, ozone UV shielding, and greenhouse balance) in pbma-core.
+  2. Framework-owned trait distribution dynamics (mean offset, standing variance, Gaussian-mixture gene flow, Lande-Fisher selection, and branching PhylogeneticTree speciation).
+  3. Pluggable mechanistic adapters enforcing evolutionary trade-offs against Darwinian Demons alongside an isolated SpeciesInteraction port for future MARL integration.
   ```,
   keywords: (
     "simulation framework",
     "cellular automata",
     "multi-agent systems",
-    "decision models",
-    "population dynamics",
+    "open-ended evolution",
+    "population genetics",
   ),
 )
 #set text(lang: "en")
@@ -70,7 +71,6 @@
     #generative-ai-documentation(
       verification-confirmed: true,
       responsibility-confirmed: true,
-      
     )
   ],
   bibl: bibliography("../bib.yaml"), // Can be replaced with a BibLaTex file,
@@ -118,4 +118,5 @@
 #include "chapters/methodology.typ"
 #include "chapters/implementation.typ"
 #include "chapters/results.typ"
+#include "chapters/conclusion.typ"
 #include "chapters/conclusion.typ"

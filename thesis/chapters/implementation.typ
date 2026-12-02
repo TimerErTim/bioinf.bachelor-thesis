@@ -1,302 +1,200 @@
 = Rust Implementation
 
-The framework is developed as a set of Rust workspace crates. Rust was chosen
-for its performance profile (zero-cost abstractions, no garbage collector),
-its expressive type system for encoding invariants, and first-class tooling
-for testing and benchmarking. The implementation follows a hexagonal
-architecture: a small kernel defines *when* simulation phases run, while
-injected adapters define *how* they run. This keeps the framework consumable
-by downstream applications (a headless CLI runner and a graphical
-visualization) that never need to modify kernel code.
+The framework is built as a Rust (Edition 2024) workspace. Rust provides
+zero-cost abstractions without garbage collection, strict type safety for
+invariants, and integrated testing and benchmarking tools. The workspace follows
+a hexagonal (ports-and-adapters) architecture: the kernel (`pbma-core`) owns
+all domain types, planetary environment physics, evolutionary mechanics, and
+orchestration, while pluggable biological and ecological rules live in a
+separate adapter crate (`pbma-sim`) and binary runners (`pbma-cli`, `pbma-gui`).
 
 == Crate structure
 
-The workspace separates the framework into a kernel library, an adapter
-library, and runnable binaries:
+The workspace consists of two library crates and two runnable binaries:
 
-- `pbma-core`: the kernel. It contains the domain types (the environment
-  state of a cell: inline-first `GasAmounts` indexed by an extensible
-  `GasRegistry` pre-populated with O₂, CO₂, CH₄, H₂O, O₃, and N₂,
-  temperature, normalized light, and surface UV flux; the `Species` definition
-  implementing `SpeciesLike` with derived taxon strings, lineage metadata, and
-  an extensible `TraitSchema`; the `PositiveF64` quantity type with saturating
-  non-negative arithmetic; planetary and orbital `GlobalParams` deriving
-  surface gravity $g = G M / R^2$ from mass and diameter; and pure physics
-  helpers for Keplerian orbital insolation, Beer--Lambert ozone UV shielding,
-  greenhouse equilibrium, and barometric scale height), the grid storage
-  (coordinates with canonical neighborhood orders, planetary/toroidal/clamped
-  boundary topologies, chunk-first dense storage with 64×64 contiguous chunk
-  slices for parallel work splitting, double-buffered grids for snapshot-and-swap
-  phases), the `World` state, `WorldBuilder`, the `TickDriver`, and the *ports*
-  (traits) through which all simulation behavior is injected. The domain types
-  and grid storage are kept as modules of the kernel rather than as separate
-  crates: downstream implementors depend on the ports of the kernel anyway, and
-  a single kernel crate keeps the public surface coherent.
-- `pbma-sim`: default adapters implementing the kernel ports: a
-  mass-conserving diffusion cellular automaton, a logistic population
-  behavior, an overcrowding-driven migration policy, a deterministic
-  evolution engine, and a metrics recorder.
-- `pbma-laya`: decision-model integration and distillation crate built on
-  `laya-rs2` (`candle`) @src-laya-rs and `smartcore` @src-smartcore. It supplies
-  `LayaBehavior` (querying `laya::RLAgent` with typed five-level `QType::Score`
-  ecological prompts, confidence/ECE telemetry @src-guo-calibration-2017, and
-  optional exact-state memoization), an RLCD fine-tuning harness
-  (`laya::Trainer` with automatic F16-to-F32 checkpoint conversion), and
-  `RandomForestBehavior` @src-breiman-random-forests-2001 for distilling neural
-  decision policies into microsecond-latency classical trees.
+- `pbma-core`: the simulation kernel. It defines the domain types and enums
+  (`CoreGas`, `GasKey`, `CoreTrait`, `TraitKey`, `Direction`,
+  `CardinalDirection`, `UvShieldingLevel`, `CompatibilityRegime`,
+  `SpeciationCause`), concrete state structs (`Atmosphere`, `CoreTraits`,
+  `TraitVector`, `SurfaceCover`, `UnevennessHistogram`, `TerrainProfile`,
+  `WindVector`, `AmbientPressure`, `UvState`, `MooreNeighbors`,
+  `NeutralDrift`), the chunked double-buffered grid (`Grid`, `DoubleBuffer`),
+  the generational `SpeciesRegistry` and `PhylogeneticTree`, the hardcoded
+  planetary `env <-> env` physics step (`environment::step_environment`), the
+  micro- and macroevolution engine (`evolution`), the fluent `WorldBuilder`, the
+  `TickDriver`, normalized version-2 CBOR trace serialization (`snapshot`), and
+  the pluggable port traits (`ports`).
+- `pbma-sim`: concrete experimental adapters implementing the kernel ports:
+  `BiochemicalEnvInteraction` (`EnvironmentInteraction`),
+  `EcologicalSpeciesInteraction` (`SpeciesInteraction`), `BiomechanicsMigration`
+  (`MigrationPolicy`), `EcologicalMetricsRecorder` and `VecRecorder`
+  (`Recorder`), `SplitMixRng` (`Rng`), and preconfigured scenario builders
+  (`early_earth_goe_world`, `rugged_radiation_world`).
 - `runnables/pbma-cli` and `runnables/pbma-gui`: binaries that wire concrete
-  adapters to the kernel or inspect recorded runs. `pbma-cli` drives headless
-  runs and can stream normalized CBOR traces alongside CSV metrics via
-  `MultiRecorder`, while `pbma-gui` provides an offline timeline replay
-  inspector (`eframe` + `egui_plot`) that consumes `pbma-core::snapshot` CBOR
-  traces without embedding any simulation logic (displaying spatial grid
-  heatmaps, species/cell inspection, and synchronized population, biodiversity,
-  and atmospheric time-series plots). Only binaries wire concrete adapters to
-  the kernel; the kernel never references adapter code.
+  adapters to `TickDriver` or inspect recorded traces. `pbma-cli` runs headless
+  simulations and outputs CSV metrics and optional CBOR traces via
+  `MultiRecorder`, while `pbma-gui` replays `pbma-core::snapshot` CBOR traces
+  (`TRACE_FORMAT_VERSION = 2`) with zero simulation logic in the interface.
 
-The dependency direction is strictly inward: `core` ← `sim`, with binaries
-at the outside. This realizes dependency inversion at the compiler level:
-the kernel cannot reference adapter code even by accident.
+Dependencies point strictly inward (`pbma-sim -> pbma-core`, binaries on both).
+Workspace-wide lints deny missing documentation (`missing_docs`) and `unsafe`
+code (`unsafe_code`), and all library paths return typed `Result` errors via
+`thiserror` without panicking.
 
-== Species registry
+== Domain model and extensibility
 
-Species have dynamic lifetimes (speciation and extinction happen during
-runs), while cells are static. The species table is therefore a slotmap with
-generational keys: removing a species invalidates its key, and a later slot
-reuse bumps the generation so stale identifiers are detected instead of
-silently addressing the wrong lineage. Cell storage stays a plain dense
-vector, which is faster and simpler for a fixed grid. Populations within a
-cell are kept sorted by species identifier, which makes iteration order
-deterministic and merges cheap.
+Instead of fixed-size primitive arrays indexed by raw integer constants, core
+quantities use named struct fields and typed enums:
 
-== Tick pipeline
+- *Atmosphere and terrain:* `Atmosphere` stores the seven core gases (`O2`,
+  `CO2`, `CH4`, `H2O`, `O3`, `N2`, `H2`) directly as `PositiveF64` fields while
+  spilling runtime-registered custom gases (`CustomGasId`) into a `Vec`. Each
+  cell's `EnvState` also carries `organic_matter`, `temperature_k`, `light`,
+  `UvState` (classified into `UvShieldingLevel`), `AmbientPressure` (`total_pa`,
+  `air_density_kg_m3`, `scale_height_m`), `WindVector` (`east_ms`, `north_ms`),
+  and a static `TerrainProfile` combining normalized `SurfaceCover` fractions
+  (`deep_water`, `shallow_water`, `lowland`, `highland`, `alpine`),
+  `UnevennessHistogram` slope classes (`flat`, `rolling`, `rugged`, `steep`),
+  mean elevation, `shelter_cover`, and hydrothermal `H2`/`CO2` vent fluxes.
+- *Traits and populations:* `CoreTraits` holds fifteen continuous physiological,
+  metabolic, and biomechanical traits (`optimal_temperature_k`,
+  `temperature_tolerance_k`, `uv_shielding`, `oxidative_defense`,
+  `crowding_threshold`, `methanogenesis_effort`, `anoxygenic_phototrophy`,
+  `oxygenic_phototrophy`, `fermentation_effort`, `aerobic_respiration`,
+  `predation_effort`, `body_mass`, `integument_area`, `armor_investment`,
+  `locomotor_power`), wrapped by `TraitVector` with optional custom slots
+  (`CustomTraitId`). Rather than treating every individual of a species as
+  identical, each cell stores a local `Population` distribution: biomass
+  `amount`, local `trait_mean_offset`, standing `trait_variance`, and four
+  `NeutralDrift` loci.
 
-One simulation tick runs four phases in fixed order: environment step,
-population behavior, migration, and metrics recording. Each phase receives a
-read-only context for one cell: the frozen environment snapshot of the
-previous tick, the neighbor environments in canonical order (north,
-north-east, east, south-east, south, south-west, west, north-west — the
-Moore ring, clockwise from north, resolved under the configured boundary
-topology where diagonal neighbors carry weight $1 / sqrt(2)$ in exchange
-computations since they are farther away by a factor of $sqrt(2)$), geographic
-coordinates and instantaneous orbital insolation, and the sorted populations
-of the cell. The `World` holds a `DoubleBuffer<Cell>` organized in chunk-first
-order: phases read the immutable front buffer and write directly into
-pre-allocated back-buffer cells and per-chunk flux buffers across `rayon`
-workers without cloning the grid each tick. Migration fluxes are then merged
-in canonical chunk order before swapping buffers, preserving bit-identical
-results between single-threaded and parallel execution. The metrics phase is
-consumer-defined: the kernel hands the recorder the complete final world state
-of the tick, and the recorder decides what to extract — a few aggregates,
-detailed rows, or a verbatim snapshot of every cell on every tick. The kernel
-itself knows no metrics at all.
+Downstream experiments can register extra gases (`GasRegistry::register`) and
+traits (`TraitSchema::register`) through `WorldBuilder` at setup time without
+modifying `pbma-core`.
 
-To support simultaneous telemetry extraction and replay capture without coupling
-individual recorders, `pbma-core` provides two generic primitives:
+== Planetary environment physics
 
-- *Parallel recorder fan-out (`MultiRecorder`, `SharedRecorder`):* `MultiRecorder`
-  merges an arbitrary list of `Recorder + Send` adapters and invokes them in
-  parallel across `rayon` worker threads against the immutable `&World` snapshot
-  of each tick. `SharedRecorder<R>` wraps any `Send` recorder in an
-  `Arc<Mutex<R>>` handle so callers retain typed access to recorded results
-  after the simulation finishes.
-- *Normalized CBOR trace stream (`snapshot`):* `CborTraceRecorder` encodes a
-  compact, versioned sequence of Concise Binary Object Representation (CBOR)
-  @src-cbor-rfc8949 `TraceFrame` records (`ciborium`) to any `Write` stream:
-  one `TraceHeader` (dimensions, topology, gas symbols, trait keys, planetary
-  and orbital parameters) followed by one `TickSnapshot` per tick storing
-  `f32` cell states and dense per-tick `(species_idx, amount)` population
-  pairs referencing a per-tick `SpeciesSnapshot` table. `read_trace_cbor` /
-  `read_trace_cbor_file` parse this stream back into an in-memory `Trace` for
-  offline inspection and GUI replay.
+Purely abiotic `env <-> env` dynamics are built directly into
+`pbma-core::environment::step_environment` (configured by
+`PlanetPhysicsConfig`). In each tick, a cell computes:
 
-In `pbma-sim`, `EcologicalMetricsRecorder` builds on the same `Recorder` port to
-capture per-tick thesis insight metrics: global richness ($gamma$-diversity),
-mean local richness across occupied cells ($alpha$-diversity), Whittaker
-differentiation ($beta = gamma slash alpha$) @src:whittaker-alpha-beta-diversity,
-global Shannon @src-shannon-1948 and Gini--Simpson @src-simpson-1949 indices,
-occupancy fraction, per-species totals, and atmospheric gas/temperature/UV
-summaries exportable as CSV or JSON.
+1. Orbital solar insolation (`light`, top-of-atmosphere `toa_uv_wm2`) from
+  Keplerian orbital geometry (`orbital_state`, `cell_insolation`).
+2. Mass-conserving gas transport across the eight `MooreNeighbors` (axis weight
+  `1.0`, diagonal weight `1 / sqrt(2)`), combining pairwise concentration
+  diffusion with symmetric face-centered upwind advection driven by the
+  neighbor-averaged `WindVector`. Boundary edges mirror self-cells under
+  `Clamped` and planetary poles so no gas mass crosses domain walls.
+3. Hydrothermal `H2`/`CO2` vent injection, abiotic mineralization of
+  `organic_matter`, and stoichiometric methane oxidation
+  ($upright("CH")_4 + 2 upright("O")_2 -> upright("CO")_2 + 2 upright("H")_2 upright("O")$).
+4. Chapman ozone photochemistry (`ozone_net_delta`) and Beer--Lambert surface UV
+  attenuation (`surface_uv_fraction`), updating `UvState` and
+  `UvShieldingLevel`.
+5. Moore-weighted thermal diffusion and relaxation toward radiative greenhouse
+  equilibrium (`radiative_equilibrium_temperature`) using a band-saturated
+  logarithmic greenhouse optical depth where $upright("CH")_4$ is markedly more
+  potent than $upright("CO")_2$ and $upright("H")_2 upright("O")$.
+6. Hydrostatic gravity-scaled `AmbientPressure` ($P = m_"col" g$, ideal-gas
+  `air_density_kg_m3`, `scale_height_m`) and updated `WindVector` from neighbor
+  pressure gradients and latitude-dependent Coriolis deflection.
 
-== Determinism rules
+== Population evolution and phylogeny
 
-Reproducibility is a hard requirement for the experiments of this thesis, and
-it is also what makes parallel execution safe. Four rules are enforced:
+Evolutionary mechanics are owned by `pbma-core` (`evolution` and `phylogeny`)
+so experiments share consistent population genetics and lineage tracking:
 
-1. Phases read an immutable previous-tick snapshot and write to private
-  buffers; no phase observes another phase's partial writes.
-2. Neighbor aggregation always iterates in the canonical offset order.
-3. Simulation logic never iterates hash maps; population lists are sorted
-  vectors.
-4. All randomness is passed explicitly through a seedable port, never
-  generated from global state.
+- *Microevolution:* Within each cell, `step_cell_microevolution` evaluates
+  finite-difference fitness gradients $partial W \/ partial z_k$ against the
+  injected `EnvironmentInteraction` port. Local mean offsets update according to
+  Lande's selection equation scaled by standing `trait_variance` and the
+  allometric generation rate $M^(-0.25)$, combined with genetic drift
+  proportional to $1 \/ sqrt(N)$, neutral locus drift, stabilizing/disruptive
+  variance updates with mutational replenishment, and rare structural jump
+  mutations.
+- *Gene flow:* When `MigrationPolicy` moves biomass between cells,
+  `Population::merge_gene_flow` combines resident and incoming demes via exact
+  biomass-weighted Gaussian-mixture means and the law of total variance.
+- *Macroevolution and phylogeny:* After the double-buffer swap,
+  `step_macroevolution` scans cells in canonical row-major order. Demes whose
+  functional and neutral divergence exceeds `speciation_threshold` transfer
+  their diverged deme cleanly to a daughter `SpeciesId` (`AllopatricDrift`),
+  while demes whose standing variance exceeds `disruptive_variance_threshold`
+  split symmetrically into divergent daughter and parent sub-populations
+  (`DisruptiveSelection`). Same-tick sibling divergences from the same parent
+  cluster into one shared daughter species when within `0.45 * speciation_threshold`,
+  and total active lineages are bounded by `max_live_species` (default `24`) to
+  reflect ecological niche packing. Every branch records `SpeciationCause`,
+  parent/child links, and centroid traits in `SpeciesRegistry` and
+  `PhylogeneticTree`. Co-occurring microbial demes within
+  `CompatibilityRegime::HorizontalGeneTransfer` or `Hybridizable` regimes can
+  exchange metabolic/defense trait offsets via HGT. Extinct lineages are removed
+  from `SpeciesRegistry` (making stale keys detectable) while their historical
+  `LineageNode` records are retained with `extinct_tick` in `PhylogeneticTree`,
+  enabling `patristic_distance`, `common_ancestor`, and Newick export.
 
-These rules are backed by tests: a golden-trace test asserts that the same
-seed and configuration produce identical metric hashes, and a property test
-asserts gas mass conservation under diffusion.
+== Tick pipeline and determinism
 
-== Population behavior and migration
+`TickDriver::tick` orchestrates six phases in fixed order against a
+chunk-first `DoubleBuffer<Cell>` (`64x64` tiles):
 
-The default behavior adapter implements logistic growth: each population
-grows toward the carrying capacity of its cell, which scales with light
-availability, and the growth rate is modulated by a temperature fitness
-curve that falls off linearly beyond a tolerance window around the
-species' own optimal temperature. Migration treats overcrowding as
-emigration pressure: when a species' local density exceeds its own
-crowding threshold, the excess fraction is split evenly over the four
-cardinal directions and emitted as migration fluxes. The kernel applies
-these fluxes only after all cells have been processed, so a population can
-never read a half-migrated neighbor.
+1. Core `step_environment` (`front -> back`).
+2. `EnvironmentInteraction::evaluate_fitness` and core microevolution (`front -> back`).
+3. `SpeciesInteraction::interact` (`front -> back`).
+4. `MigrationPolicy::fluxes` collected into pre-allocated per-chunk
+  `ChunkScratch` buffers, then merged sequentially in canonical chunk order
+  into `back` via `merge_gene_flow`.
+5. Buffer swap (`back -> front`) and core `step_macroevolution`.
+6. `Recorder::record` against the finalized immutable `&World`.
 
-== Species registry as the behavior interface
+#figure(
+  image("../figures/architecture_pipeline.svg", width: 100%),
+  caption: [Crate structure and six-phase tick pipeline separating core abiotic physics and evolutionary bookkeeping from pluggable ecological adapters.],
+) <fig:architecture-pipeline>
 
-The per-cell behavior and migration phases resolve trait values through
-the species registry rather than through kernel constants: growth rate,
-temperature optimum and tolerance, and the crowding threshold are all
-per-lineage quantities. This closes a feedback loop that the vertical
-slice could not express — two species in the same cell with different
-traits experience different selection pressures, and trait changes
-immediately change behavior without any code change.
+All per-cell phases read only the frozen `front` snapshot and write to disjoint
+chunk slices or pre-allocated `ChunkScratch` structs, eliminating per-tick heap
+allocations after warm-up. Random numbers in `step_cell_microevolution` and
+`step_macroevolution` derive deterministically from `(seed, tick, x, y, species)`
+via a stack-allocated SplitMix64 generator (`CellRng`), guaranteeing
+bit-identical results between sequential and `rayon` parallel execution.
 
-The registry read also defines extinction semantics. When a lineage has
-been removed, its population entries can temporarily survive in cells
-until the next pruning step; such stale populations are detected by the
-generational key check and contribute nothing to behavior or migration.
-They are inert residuals, not hidden actors.
+== Pluggable adapters and anti-demon trade-offs
 
-== Evolution as a kernel phase
+In `pbma-sim`, concrete adapters model ecological mechanisms without hardcoding
+high-level species labels:
 
-Speciation and extinction are global operations on the species table, so
-they sit outside the per-cell phases. A third port, the evolution engine,
-runs once per tick after migration and has two responsibilities. First,
-it reports every species that has no surviving population anywhere in the
-world; the kernel removes those from the registry, which invalidates
-their keys for every future use. Second, it spawns variant lineages of
-surviving species: with a configurable probability, a variant copies the
-parent's traits with a multiplicative drift applied to the growth rate
-and a shift of the temperature optimum proportional to the parent's
-tolerance width, so specialists drift less in absolute kelvin than
-eurytherm species. Variant names are derived deterministically from the
-parent name plus a batch index, and every random decision comes from an
-explicitly injected, seedable random number generator (a splitmix64
-implementation), keeping the whole evolutionary history reproducible.
+- `BiochemicalEnvInteraction` couples metabolic pathways (anaerobic
+  $upright("O")_2$-inhibited methanogenesis and fermentation, saturating
+  Michaelis--Menten anoxygenic and oxygenic water-splitting phototrophy, and
+  aerobic respiration) to local substrates (`CO2`, `H2`, `H2O`, `O2`,
+  `organic_matter`, `light`) and enforces five trade-offs to prevent
+  unconstrained generalists ("Darwinian Demons"): superlinear proteome
+  maintenance cost (`proteome_cost` with $gamma = 1.75$), Huey--Slatkin
+  area-conserving thermal efficiency buffered by `integument_area` insulation,
+  stoichiometric substrate caps with detritus return to `organic_matter`,
+  intracellular ROS stress on oxygenic phototrophy requiring
+  `oxidative_defense`, and allometric body-mass scaling ($M^(-0.25)$) with
+  $upright("O")_2$-gated `locomotor_power`.
+- `EcologicalSpeciesInteraction` models niche-overlap competition and
+  allometric predation (governed by predator-prey mass ratio,
+  `predation_effort`, `armor_investment`, `locomotor_power`, and terrain
+  `shelter_cover`), recycling unassimilated prey biomass to `organic_matter`.
+- `BiomechanicsMigration` drives dispersal from overcrowding and active
+  locomotion across Moore directions, gated by `TerrainProfile::traversability()`
+  and smoothly transitioning to terrain-bypassing, `WindVector`-coupled aerial
+  dispersal as `aerodynamic_glide_factor` increases with
+  `(integument_area * air_density) / (body_mass * gravity)`.
 
-Kernel-level integration tests prove the contract: a species that loses
-its last populations is pruned in the same tick, stale keys are detected
-instead of silently aliasing the next species in the table, and a spawned
-variant appears in the registry with the derived trait values.
+== Telemetry and verification
 
-The current variant model modifies trait values by numeric drift, but the
-direction of travel is a more expressive, *implicit* divergence model.
-Later integration of Jev-like decision models will express species
-modifications not as direct growth-rate add/subtract operations, but as
-decisions over named effects ("growth-rate-add _noun_: yes/no",
-"growth-rate-down _noun_: yes/no"). A lineage that accumulates both
-directions for the same effect is pushed toward a divergent species split:
-the modification structure itself decides when speciation happens, without
-a hand-coded threshold. This is planned work (marked as TODO in the kernel
-and tracked in the roadmap) and does not affect the current experiments.
-
-== Closed-form behavior surrogate and decision-model distillation
-
-As the first stand-in for a behavior formula derived from offline
-reinforcement learning, a second behavior adapter evaluates a closed-form
-expression per species and cell: the effective growth rate is the product
-of the species' base growth rate, a gaussian temperature fitness, a
-saturating light response, and a quadratic crowding factor, minus a
-constant baseline mortality. The gaussian fitness differs from the
-linear ramp of the logistic adapter precisely where selection matters:
-mismatched species are penalized smoothly instead of being cut off at a
-hard tolerance boundary. A bisection test proves that the formula has an
-interior equilibrium where growth and mortality cancel, and that this
-equilibrium lies between the low-density and high-density regimes — the
-qualitative property a learned policy must reproduce before it can
-replace the surrogate.
-
-To evaluate real typed decision models behind the same `PopulationBehavior`
-port, `pbma-laya` maps local `CellContext` snapshots into compact JSON states
-(`EcoStateFeatures`) and issues a five-level ordinal `QType::Score` query whose
-probability distribution maps onto discrete anchor growth rates
-($-0.08, -0.02, 0.00, +0.08, +0.20$). The same feature representation feeds both
-the `laya::Trainer` RLCD fine-tuning loop and `RandomForestBehavior`, allowing
-fair side-by-side comparison across zero-shot Laya, fine-tuned Laya, distilled
-Random Forest, and the analytic surrogate on identical worlds via `MultiRecorder`
-CBOR traces and `EcologicalMetricsRecorder`.
-
-== Verification and benchmarks
-
-The simulation is verified on three levels. Unit tests cover the domain
-rules of each crate, for example saturating arithmetic, registry staleness,
-trait-driven growth differences between coexisting species, and chunk
-bookkeeping. Integration tests assert the scientific invariants: a
-golden-trace test proves that identical seeds and configurations reproduce
-identical metric hashes, a conservation test proves that diffusion neither
-creates nor destroys gas mass, and a bookkeeping test proves that migration
-moves population between cells without creating or destroying it. Finally,
-a benchmark simulates a 1000 × 1000 cell world (one million cells) and
-measures the per-tick runtime — about 113 milliseconds per tick for the
-full eight-neighbor environment phase across six gases with orbital insolation,
-trait-resolving behavior, and migration phases — down from 225 milliseconds in
-the initial single-threaded snapshot-cloning baseline.
-
-== Extensibility contract
-
-Downstream consumers extend the framework by implementing the kernel ports
-rather than modifying it. A new environment model, a decision-model or
-formula-driven behavior adapter, or an alternative migration policy each plug in
-as an adapter behind the same trait boundary; the kernel and the existing
-binaries remain untouched. Furthermore, `GasRegistry` and `TraitSchema` allow
-consumers to register additional atmospheric gases and species traits at world
-setup via `WorldBuilder`, while `SpeciesLike` exposes derived taxon descriptors
-and lineage ancestry without patching the kernel. This is the property that
-makes the framework a reusable experimental platform rather than a one-off
-simulation script.
-
-
-== Diffusion cellular automaton
-
-The default environment step implements gas diffusion as pressure
-equalization: for each gas, a fraction of the half-difference flows from
-the higher to the lower concentration across each of the eight neighbor
-pairs (the Moore ring). The exchange between a cell and one neighbor is
-$α w_i (c_("other") - c_("own"))$, where $w_i = 1.0$ for the four axis
-neighbors and $w_i = 1 / sqrt(2)$ for the four diagonals, which are farther
-away by a factor of $sqrt(2)$ and therefore influence the exchange less.
-The weights are symmetric per neighbor pair, and inflow and outflow are
-computed from the same frozen snapshot, so exchanges cancel pairwise and
-total gas mass is conserved exactly. α is clamped to $1 / (4 + 4 / sqrt(2))
-approx 0.146$, the stability limit of the weighted scheme: total outflow
-can then never exceed the cell's own content. Boundary cells treat the
-missing neighbor as a mirror of themselves, so no mass crosses the world
-edge.
-
-== Data layout and cache behavior
-
-How the fields of a cell are arranged in memory matters for a simulation
-that touches millions of cells per tick. Two layouts compete. In an Array
-of Structures (AoS), one array stores complete records: cell 0 with all
-its fields, then cell 1 with all of its fields, and so on. In a Structure
-of Arrays (SoA), every field gets its own array: all gas amounts in one
-array, all temperatures in another, all light values in a third. The
-difference shows up in the CPU cache. A cache does not load single values
-but whole cache lines (typically 64 bytes) at once, and a cache miss — a
-round trip to main memory because the needed line is not cached — costs
-orders of magnitude more than a cached access. If one update touches all
-fields of a cell, AoS pulls exactly what is needed into the cache and
-uses every byte of the loaded line. If instead one update touches only
-one field across many cells, AoS drags the unused fields along, wastes
-most of each loaded line, and cache misses multiply.
-
-The framework deliberately uses AoS: the environment state bundles the
-four gas amounts, temperature, and light in one struct, and every
-grid-cell update of the environment phase reads and writes all fields
-together. With all fields in use per update, AoS is at least as efficient
-as SoA and considerably simpler to pass through the port interfaces. If
-profiling ever shows phases that touch only a subset of fields across many
-cells, migrating to SoA would trade interface simplicity for fewer cache
-misses, but would require redesigning the update passes and context
-types. The kernel code records this trade-off at the type definition.
-
-// TODO(thesis): add a small figure contrasting AoS and SoA memory layout
-// (two memory bars with field coloring plus a cache-line overlay).
-// Optional; the prose above is self-contained.
+`MultiRecorder` fans out immutable `&World` snapshots across `rayon` threads to
+multiple recorders wrapped in `SharedRecorder`, such as
+`EcologicalMetricsRecorder` ($alpha$, $beta$ @src-whittaker-alpha-beta-diversity,
+$gamma$, Shannon @src-shannon-1948, Gini--Simpson @src-simpson-1949, lineage
+counts, wind/pressure/gas summaries) and `CborTraceRecorder`
+(`TRACE_FORMAT_VERSION = 2`, @src-cbor-rfc8949). Unit and integration tests verify
+gas mass conservation across all topologies under diffusion and wind advection,
+exact Gaussian-mixture gene flow variance, anti-demon proteome and ROS valley
+trade-offs, phylogenetic branching and pruning, and bit-identical traces across
+sequential and `rayon` parallel runs.

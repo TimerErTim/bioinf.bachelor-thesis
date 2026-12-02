@@ -144,22 +144,20 @@ pub fn layer_bounds(snap: &TickSnapshot, layer: &GridLayer) -> (f64, f64) {
 #[must_use]
 pub fn cell_scalar(snap: &TickSnapshot, cell: &CellSnapshot, layer: &GridLayer) -> f64 {
     match layer {
-        GridLayer::DominantSpecies | GridLayer::TotalPopulation => cell
-            .populations
-            .iter()
-            .map(|(_, amt)| f64::from(*amt))
-            .sum(),
+        GridLayer::DominantSpecies | GridLayer::TotalPopulation => {
+            cell.populations.iter().map(|p| f64::from(p.amount)).sum()
+        }
         GridLayer::Species(name) => cell
             .populations
             .iter()
-            .filter_map(|(idx, amt)| {
+            .filter_map(|p| {
                 snap.species
-                    .get(*idx as usize)
+                    .get(p.species_idx as usize)
                     .filter(|sp| sp.name == *name)
-                    .map(|_| f64::from(*amt))
+                    .map(|_| f64::from(p.amount))
             })
             .sum(),
-        GridLayer::Temperature => f64::from(cell.temperature),
+        GridLayer::Temperature => f64::from(cell.temperature_k),
         GridLayer::Light => f64::from(cell.light),
         GridLayer::Uv => f64::from(cell.uv),
         GridLayer::Gas(idx) => cell.gases.get(*idx).copied().map_or(0.0, f64::from),
@@ -179,10 +177,10 @@ pub fn cell_color(
         GridLayer::DominantSpecies => {
             let mut best: Option<(u32, f32)> = None;
             let mut sum = 0.0_f64;
-            for &(idx, amt) in &cell.populations {
-                sum += f64::from(amt);
-                if best.is_none_or(|(_, b_amt)| amt > b_amt) {
-                    best = Some((idx, amt));
+            for pop in &cell.populations {
+                sum += f64::from(pop.amount);
+                if best.is_none_or(|(_, b_amt)| pop.amount > b_amt) {
+                    best = Some((pop.species_idx, pop.amount));
                 }
             }
             let Some((idx, _)) = best else {
@@ -228,16 +226,16 @@ fn viridis_like(t: f64) -> Color32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pbma_core::model::{GasId, Species, SpeciesTraits};
+    use pbma_core::model::{GasKey, Species, TraitVector};
     use pbma_core::ports::Recorder;
     use pbma_core::{CborTraceRecorder, WorldBuilder, read_trace_cbor};
 
     #[test]
     fn telemetry_extracts_aligned_series_from_cbor_trace() {
         let world = WorldBuilder::new(2, 2)
-            .gas(GasId::O2, 12.0)
-            .seed_species_at(Species::new("alpha", SpeciesTraits::default()), 0, 0, 10.0)
-            .seed_species_at(Species::new("beta", SpeciesTraits::default()), 1, 1, 20.0)
+            .gas(GasKey::O2, 12.0)
+            .seed_species_at(Species::new("alpha", TraitVector::default()), 0, 0, 10.0)
+            .seed_species_at(Species::new("beta", TraitVector::default()), 1, 1, 20.0)
             .build()
             .unwrap();
 

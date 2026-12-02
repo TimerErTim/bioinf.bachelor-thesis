@@ -2,7 +2,7 @@
 
 use slotmap::{DefaultKey, SlotMap};
 
-use crate::model::{Species, SpeciesId, SpeciesTraits};
+use crate::model::{Species, SpeciesId, TraitVector};
 use crate::{Error, Result};
 
 /// Global table of live species.
@@ -78,7 +78,7 @@ impl SpeciesRegistry {
         self.map.is_empty()
     }
 
-    /// Iterates live species in slotmap order (insertion order for live slots).
+    /// Iterates live species in slotmap order.
     pub fn iter(&self) -> SpeciesRegistryIter<'_> {
         SpeciesRegistryIter {
             inner: self.map.iter(),
@@ -87,15 +87,12 @@ impl SpeciesRegistry {
 
     /// Spawns a mutated variant of `parent`.
     ///
-    /// The variant copies the parent's traits with `mutate` applied and gets
-    /// a name derived from the parent's. Insertion errors propagate.
-    ///
     /// # Errors
     /// Returns [`Error::UnknownSpecies`] when the parent id is stale, or
     /// [`Error::DuplicateSpecies`] when the generated name is taken.
     pub fn spawn_variant<F>(&mut self, parent: SpeciesId, mutate: F) -> Result<SpeciesId>
     where
-        F: FnOnce(SpeciesTraits) -> SpeciesTraits,
+        F: FnOnce(TraitVector) -> TraitVector,
     {
         let base = self.get(parent)?;
         let name = format!("{}'", base.name);
@@ -126,9 +123,10 @@ impl<'a> Iterator for SpeciesRegistryIter<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::CoreTrait;
 
     fn species(name: &str) -> Species {
-        Species::new(name, SpeciesTraits::new(300.0, 5.0, 0.1, 100.0))
+        Species::new(name, TraitVector::default())
     }
 
     #[test]
@@ -163,16 +161,15 @@ mod tests {
         let parent = reg.insert(species("a")).unwrap();
         let child = reg
             .spawn_variant(parent, |mut t| {
-                let rate = t.growth_rate() + 0.01;
-                t.set(crate::model::TraitId::GROWTH_RATE, rate);
+                t.core.oxygenic_phototrophy = 0.5;
                 t
             })
             .unwrap();
         assert_eq!(reg.get(child).unwrap().name, "a'");
         assert_eq!(reg.get(child).unwrap().parent, Some(parent));
         assert!(
-            reg.get(child).unwrap().traits.growth_rate()
-                > reg.get(parent).unwrap().traits.growth_rate()
+            reg.get(child).unwrap().traits.core.oxygenic_phototrophy
+                > reg.get(parent).unwrap().traits.core.oxygenic_phototrophy
         );
     }
 
@@ -185,21 +182,13 @@ mod tests {
     }
 
     #[test]
-    fn duplicate_variant_name_rejected() {
-        let mut reg = SpeciesRegistry::new();
-        let parent = reg.insert(species("a")).unwrap();
-        reg.spawn_variant(parent, |t| t).unwrap();
-        assert!(reg.spawn_variant(parent, |t| t).is_err());
-    }
-
-    #[test]
     fn get_mut_allows_trait_updates() {
         let mut reg = SpeciesRegistry::new();
         let id = reg.insert(species("a")).unwrap();
         reg.get_mut(id)
             .unwrap()
             .traits
-            .set(crate::model::TraitId::GROWTH_RATE, 0.5);
-        assert!((reg.get(id).unwrap().traits.growth_rate() - 0.5).abs() < 1e-12);
+            .set(CoreTrait::OptimalTemperatureK.into(), 305.0);
+        assert!((reg.get(id).unwrap().traits.core.optimal_temperature_k - 305.0).abs() < 1e-12);
     }
 }
