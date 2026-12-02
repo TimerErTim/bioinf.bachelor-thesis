@@ -162,7 +162,7 @@
   tag => {
     show: gh.content-slide.with(
       title: [
-        Motivation & state of the art: simulating at scale is hard
+        State of the art: simulating at scale is hard
       ],
     )
 
@@ -213,7 +213,7 @@
               #v(2pt)
               #set text(size: 13.5pt)
               #set par(leading: 0.35em)
-              #emoji.thumb Effortless scaling (Latorre et al., Bosse et al.)\
+              #emoji.thumb Effortless scaling @src-macroevolutionary-trends-2025 @src-agentbased-populationbased-2012\
               #emoji.thumb.down Spatial erasure or fixed rules
             ],
             accent: acc.blue.light,
@@ -260,7 +260,7 @@
             )
             #v(4pt)
             #align(center)[
-              #cetz.canvas(length: 1cm, {
+              #cetz.canvas(length: 1.2cm, {
                 import cetz.draw: *
 
                 let x0 = 1.0
@@ -347,10 +347,13 @@
                   radius: 0.16,
                 )
                 content((mx + w / 4, my + h / 4 + 0.3), text(size: 11pt, weight: 700, fill: acc.green.light)[
-                  PBMA + Decision Models
+                  #show: place.with(center + bottom, dy: 1.5mm)
+                  #show: box.with(width: 6cm)
+                  #set par(justify: true)
+                  #title
                 ])
                 content((mx + w / 4, my + h / 4 - 0.26), text(size: 9.5pt, fill: pal.fg-default)[
-                  1M-cell Rust grid + Laya/JevK5\ Zero bespoke RL loops
+                  Cellular Automaton + Decision Models\ No Runtime RL Loops
                 ])
               })
             ]
@@ -362,10 +365,10 @@
           "The Core Scientific Gap",
           acc.green.light,
         )[
-          #set text(size: 15.5pt)
+          #set text(size: 22pt)
           #set par(leading: 0.38em)
           Real evolution unfolds over *millennia* with *two-way feedback* between environment and population.
-          We lack a *fast, extensible, reproducible* middle ground coupling *cell-population grids* with *pretrained decision models* (`Laya` / `JevK5`).
+          We lack a *fast, extensible, reproducible* middle ground coupling *cell-population grids* with *autonomous decision models*.
         ]
       ],
     )

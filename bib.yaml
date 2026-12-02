@@ -68,7 +68,7 @@ src-ecotwin-strannegard-2025:
 
 src-jevk5:
   type: repository
-  title: JevK5 v0.3---open-weight Jev alternative
+  title: JevK5 v0.3 - open-weight Jev alternative
   author:
     - Serikbay, Ali
   url:
@@ -78,7 +78,7 @@ src-jevk5:
 
 src-laya:
   type: repository
-  title: Laya---open-source non-autoregressive System 1 decision model
+  title: Laya - open-source non-autoregressive System 1 decision model
   author:
     - ConvAI Innovations
   url:
@@ -88,7 +88,7 @@ src-laya:
 
 src-laya-rs:
   type: repository
-  title: laya-rs---native Rust (Candle) inference and RLCD training engine for Laya
+  title: laya-rs - native Rust (Candle) inference and RLCD training engine for Laya
   author:
     - Rampazzo, Federico
   parent:

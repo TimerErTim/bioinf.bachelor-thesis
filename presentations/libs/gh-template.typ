@@ -373,7 +373,7 @@
     #if ctx.bib != none {
       v(1fr)
       show: pad.with(bottom: - ctx.sp.pad-bottom + ctx.ts.micro + 8pt)
-      set text(size: 10pt, fill: ctx.palette.fg-muted)
+      set text(size: 9pt, fill: ctx.palette.fg-muted)
       ctx.bib
     }
   ]
