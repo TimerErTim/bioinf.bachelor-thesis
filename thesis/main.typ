@@ -3,7 +3,7 @@
 // Refer to the documentation at https://github.com/TimerErTim/hagenberg-thesis-typst/tree/main/easy-hgb-thesis-manual.pdf for more information.
 
 #import "@preview/easy-hgb-thesis:0.2.4": (
-  WORK_TYPES, full-thesis, generative-ai-documentation, titlepage,
+  WORK_TYPES, full-thesis, generative-ai-documentation, titlepage, THESIS_STYLE
 )
 #import "style.typ": style-document
 
@@ -77,6 +77,7 @@
   abbreviations: abbr,
   include-print-size-control: printing,
 
+  thesis-style: THESIS_STYLE.classic,
   document-style: it => {
     set text(font: "Libertinus Serif")
     let sans-fonts = state("_eht-sans-fonts")
