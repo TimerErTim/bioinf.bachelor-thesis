@@ -127,7 +127,7 @@
 // 4. RESOLUTION + STATE
 // ------------------------------------------------------------
 
-#let _resolve(theme, accent, density, title) = {
+#let _resolve(theme, accent, density, title, bib) = {
   let palette = if theme == "dark" { gh-dark } else { gh-light }
   let accent-key = if accent in gh-accents { accent } else { "blue" }
   let accent-color = gh-accents.at(accent-key).at(theme)
@@ -140,13 +140,14 @@
     ts:      ts,
     sp:      sp,
     title:   title,
+    bib:     bib,
   )
 }
 
 // Live theme state. Set by register(); read inside each slide via
 // `context _gh-state.get()`. Default keeps things sane if a slide
 // function is invoked without a register call (e.g. quick scratch use).
-#let _gh-state = state("gh-theme", _resolve("light", "blue", "comfy", none))
+#let _gh-state = state("gh-theme", _resolve("light", "blue", "comfy", none, none))
 
 // Pad an integer to two digits as a string.
 #let _pad2(n) = if n < 10 { "0" + str(n) } else { str(n) }
@@ -369,6 +370,12 @@
       v(ctx.sp.pad-top - ctx.sp.chrome-top - ctx.ts.micro - 8pt)
     }
     #body
+    #if ctx.bib != none {
+      v(1fr)
+      show: pad.with(bottom: - ctx.sp.pad-bottom + ctx.ts.micro + 8pt)
+      set text(size: 10pt, fill: ctx.palette.fg-muted)
+      ctx.bib
+    }
   ]
 }
 
@@ -959,9 +966,10 @@
   density: "comfy",        // "comfy" | "compact"
   aspect-ratio: "16-9",    // "16-9" | "4-3"
   title: none,             // deck title shown as the small grey header on every chromed slide
+  bib: none,
   body,
 ) = {
-  let ctx = _resolve(theme, accent, density, title)
+  let ctx = _resolve(theme, accent, density, title, bib)
   let (w, h) = if aspect-ratio == "4-3" { (1024pt, 768pt) }
                else { (1152pt, 648pt) }
   set page(
