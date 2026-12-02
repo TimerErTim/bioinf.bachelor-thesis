@@ -51,6 +51,8 @@ pub struct EvolutionConfig {
     pub hybridization_threshold: f64,
     /// Maximum divergence distance for [`CompatibilityRegime::HorizontalGeneTransfer`].
     pub hgt_threshold: f64,
+    /// Maximum number of simultaneously living species (ecological niche-packing cap).
+    pub max_live_species: usize,
 }
 
 impl EvolutionConfig {
@@ -65,8 +67,8 @@ impl EvolutionConfig {
             variance_erosion_rate: 0.025,
             drift_strength: 0.015,
             neutral_mutation_rate: 0.006,
-            trait_jump_probability: 0.0005,
-            trait_jump_magnitude: 0.16,
+            trait_jump_probability: 0.0025,
+            trait_jump_magnitude: 0.18,
             speciation_threshold: 0.85,
             disruptive_variance_threshold: 0.35,
             min_speciation_biomass: 2.0,
@@ -75,6 +77,7 @@ impl EvolutionConfig {
             hgt_transfer_fraction: 0.12,
             hybridization_threshold: 0.50,
             hgt_threshold: 1.35,
+            max_live_species: 24,
         }
     }
 
@@ -217,8 +220,13 @@ pub(crate) fn step_cell_microevolution(
                 let w_p = scratch.eval_plus.net_per_capita_growth;
                 let w_m = scratch.eval_minus.net_per_capita_growth;
                 let g = (w_p - w_m) / span;
-                let half_eps = 0.5 * span;
-                let c = (w_p + w_m - 2.0 * baseline_fitness) / (half_eps * half_eps);
+                let symmetric = ((plus_val - base_val) - (base_val - minus_val)).abs() <= 1e-12;
+                let c = if symmetric {
+                    let half_eps = 0.5 * span;
+                    (w_p + w_m - 2.0 * baseline_fitness) / (half_eps * half_eps)
+                } else {
+                    0.0
+                };
                 (g, c)
             } else {
                 (0.0, 0.0)
@@ -335,40 +343,38 @@ pub(crate) fn step_cell_microevolution(
         locus_d: front_pop.neutral_drift.locus_d + neutral_step * rng.next_centered(),
     };
 
-    // 4. Rare structural innovation jump mutation.
+    // 4. Rare structural innovation jump mutation using CoreTrait::is_structural_pathway.
     if config.trait_jump_probability > 0.0
         && rng.next_f64() < (config.trait_jump_probability * gen_rate).clamp(0.0, 0.5)
     {
-        const JUMPABLE: [CoreTrait; 12] = [
-            CoreTrait::UvShielding,
-            CoreTrait::OxidativeDefense,
-            CoreTrait::MethanogenesisEffort,
-            CoreTrait::AnoxygenicPhototrophy,
-            CoreTrait::OxygenicPhototrophy,
-            CoreTrait::FermentationEffort,
-            CoreTrait::AerobicRespiration,
-            CoreTrait::PredationEffort,
-            CoreTrait::BodyMass,
-            CoreTrait::IntegumentArea,
-            CoreTrait::ArmorInvestment,
-            CoreTrait::LocomotorPower,
-        ];
-        let pick = JUMPABLE[((rng.next_f64() * JUMPABLE.len() as f64) as usize) % JUMPABLE.len()];
-        let def = cell.trait_schema.get_core(pick);
-        let scale = def.distance_scale.max(1e-6);
-        let sign = if rng.next_f64() < 0.5 { -1.0 } else { 1.0 };
-        let cur_eff = centroid.core.get(pick) + out_pop.trait_mean_offset.core.get(pick);
-        let jumped = (cur_eff + sign * config.trait_jump_magnitude * scale)
-            .clamp(def.min_value, def.max_value);
-        out_pop
-            .trait_mean_offset
-            .core
-            .set(pick, jumped - centroid.core.get(pick));
-        let cur_var = out_pop.trait_variance.core.get(pick);
-        out_pop.trait_variance.core.set(
-            pick,
-            (cur_var + 0.02 * scale * scale).min(0.55 * scale * scale),
-        );
+        let jumpable_count = CoreTrait::ALL
+            .iter()
+            .filter(|t| t.is_structural_pathway())
+            .count();
+        if jumpable_count > 0 {
+            let target_idx = ((rng.next_f64() * jumpable_count as f64) as usize) % jumpable_count;
+            if let Some(pick) = CoreTrait::ALL
+                .into_iter()
+                .filter(|t| t.is_structural_pathway())
+                .nth(target_idx)
+            {
+                let def = cell.trait_schema.get_core(pick);
+                let scale = def.distance_scale.max(1e-6);
+                let sign = if rng.next_f64() < 0.5 { -1.0 } else { 1.0 };
+                let cur_eff = centroid.core.get(pick) + out_pop.trait_mean_offset.core.get(pick);
+                let jumped = (cur_eff + sign * config.trait_jump_magnitude * scale)
+                    .clamp(def.min_value, def.max_value);
+                out_pop
+                    .trait_mean_offset
+                    .core
+                    .set(pick, jumped - centroid.core.get(pick));
+                let cur_var = out_pop.trait_variance.core.get(pick);
+                out_pop.trait_variance.core.set(
+                    pick,
+                    (cur_var + 0.02 * scale * scale).min(0.55 * scale * scale),
+                );
+            }
+        }
     }
 }
 
@@ -399,17 +405,24 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
 
     // 1. Speciation scan in canonical row-major (y, x) and ascending SpeciesId order.
     let split_frac = config.speciation_split_fraction.clamp(0.05, 0.85);
+    let custom_len = world.trait_schema.custom_len();
+    let mut candidate_ids = Vec::new();
+    let mut spawned_this_tick: Vec<(SpeciesId, SpeciesId, TraitVector, NeutralDrift)> = Vec::new();
+
     for y in 0..height {
         for x in 0..width {
-            let Some(cell_pops_len) = world.grid().get(x, y).map(|c| c.populations.len()) else {
-                continue;
-            };
-            for p_idx in 0..cell_pops_len {
-                let Some((parent_id, pop_snapshot)) = world
+            candidate_ids.clear();
+            if let Some(cell) = world.grid().get(x, y) {
+                for (id, _) in &cell.populations {
+                    candidate_ids.push(*id);
+                }
+            }
+            for &parent_id in &candidate_ids {
+                let Some(pop_snapshot) = world
                     .grid()
                     .get(x, y)
-                    .and_then(|c| c.populations.get(p_idx))
-                    .cloned()
+                    .and_then(|c| c.populations.iter().find(|(id, _)| *id == parent_id))
+                    .map(|(_, p)| p.clone())
                 else {
                     continue;
                 };
@@ -461,6 +474,9 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
                 // Build daughter centroid and split variance symmetrically on disruptive split.
                 let mut daughter_centroid = effective.clone();
                 let mut daughter_var = pop_snapshot.trait_variance.clone();
+                let disj_scale = world.trait_schema.get_core(disruptive_trait).distance_scale;
+                let max_post_split_var =
+                    0.5 * config.disruptive_variance_threshold * disj_scale * disj_scale;
                 if cause == SpeciationCause::DisruptiveSelection {
                     let def = world.trait_schema.get_core(disruptive_trait);
                     let sd = pop_snapshot
@@ -471,77 +487,138 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
                     let shifted = (daughter_centroid.core.get(disruptive_trait) + 0.65 * sd)
                         .clamp(def.min_value, def.max_value);
                     daughter_centroid.core.set(disruptive_trait, shifted);
-                    let reduced = (pop_snapshot.trait_variance.core.get(disruptive_trait) * 0.5)
-                        .max(1e-6 * def.distance_scale * def.distance_scale);
+                    let reduced = (pop_snapshot.trait_variance.core.get(disruptive_trait) * 0.45)
+                        .min(max_post_split_var)
+                        .max(1e-6 * disj_scale * disj_scale);
                     daughter_var.core.set(disruptive_trait, reduced);
                 }
 
-                let seq = world.phylogeny.next_sequence_id();
-                let parent_prefix = parent_def
-                    .name
-                    .split('_')
-                    .next()
-                    .unwrap_or(&parent_def.name);
-                let child_name = format!("{parent_prefix}_s{seq}");
-                let child_species = Species::variant(
-                    child_name.clone(),
-                    daughter_centroid.clone(),
-                    parent_id,
-                    tick,
-                );
-                let Ok(child_id) = world.registry.insert(child_species) else {
-                    continue;
-                };
-                if world
-                    .phylogeny
-                    .register_branch(
-                        child_id,
-                        child_name,
-                        parent_id,
-                        tick,
-                        cause,
-                        daughter_centroid,
-                        pop_snapshot.neutral_drift,
-                    )
-                    .is_err()
-                {
-                    world.registry.remove(child_id);
-                    continue;
-                }
+                // Deduplicate parallel sibling speciation across cells in the same tick.
+                let existing_sibling =
+                    spawned_this_tick
+                        .iter()
+                        .find(|(p, _, c_traits, c_neutral)| {
+                            *p == parent_id
+                                && daughter_centroid
+                                    .weighted_distance(c_traits, &world.trait_schema)
+                                    + 0.5 * pop_snapshot.neutral_drift.distance(c_neutral)
+                                    < 0.45 * config.speciation_threshold
+                        });
+
+                let (child_id, child_offset) =
+                    if let Some((_, sib_id, sib_centroid, _)) = existing_sibling {
+                        let mut off = TraitVector::zeroed(custom_len);
+                        for t in CoreTrait::ALL {
+                            off.core
+                                .set(t, effective.core.get(t) - sib_centroid.core.get(t));
+                        }
+                        for (i, slot) in off.custom.iter_mut().enumerate() {
+                            let ev = effective.custom.get(i).copied().unwrap_or(0.0);
+                            let sv = sib_centroid.custom.get(i).copied().unwrap_or(0.0);
+                            *slot = ev - sv;
+                        }
+                        (*sib_id, off)
+                    } else {
+                        if world.registry.len() >= config.max_live_species {
+                            continue;
+                        }
+                        let seq = world.phylogeny.next_sequence_id();
+                        let parent_prefix = parent_def
+                            .name
+                            .split('_')
+                            .next()
+                            .unwrap_or(&parent_def.name);
+                        let child_name = format!("{parent_prefix}_s{seq}");
+                        let child_species = Species::variant(
+                            child_name.clone(),
+                            daughter_centroid.clone(),
+                            parent_id,
+                            tick,
+                        );
+                        let Ok(new_id) = world.registry.insert(child_species) else {
+                            continue;
+                        };
+                        if world
+                            .phylogeny
+                            .register_branch(
+                                new_id,
+                                child_name,
+                                parent_id,
+                                tick,
+                                cause,
+                                daughter_centroid.clone(),
+                                pop_snapshot.neutral_drift,
+                            )
+                            .is_err()
+                        {
+                            world.registry.remove(new_id);
+                            continue;
+                        }
+                        spawned_this_tick.push((
+                            parent_id,
+                            new_id,
+                            daughter_centroid,
+                            pop_snapshot.neutral_drift,
+                        ));
+                        (new_id, TraitVector::zeroed(custom_len))
+                    };
 
                 let total_amt = pop_snapshot.amount.value();
-                let child_amt = PositiveF64::new(total_amt * split_frac);
-                let parent_rem = PositiveF64::new(total_amt - child_amt.value());
-                let custom_len = world.trait_schema.custom_len();
-                let disj_scale = world.trait_schema.get_core(disruptive_trait).distance_scale;
 
                 if let Some(cell) = world.grid_mut().get_mut(x, y) {
-                    if let Some((_, parent_pop)) =
-                        cell.populations.iter_mut().find(|(id, _)| *id == parent_id)
-                    {
-                        parent_pop.amount = parent_rem;
-                        if cause == SpeciationCause::DisruptiveSelection {
-                            let sd = parent_pop.trait_variance.core.get(disruptive_trait).sqrt();
-                            let shifted_off =
-                                parent_pop.trait_mean_offset.core.get(disruptive_trait) - 0.35 * sd;
-                            parent_pop
-                                .trait_mean_offset
-                                .core
-                                .set(disruptive_trait, shifted_off);
-                            let reduced = (parent_pop.trait_variance.core.get(disruptive_trait)
-                                * 0.5)
-                                .max(1e-6 * disj_scale * disj_scale);
-                            parent_pop
-                                .trait_variance
-                                .core
-                                .set(disruptive_trait, reduced);
+                    let child_amt = match cause {
+                        SpeciationCause::AllopatricDrift | SpeciationCause::TraitJump => {
+                            // Transfer the entire diverged local deme to child_id and reset its offset.
+                            cell.populations.retain(|(id, _)| *id != parent_id);
+                            PositiveF64::new(total_amt)
                         }
+                        SpeciationCause::DisruptiveSelection
+                        | SpeciationCause::RootSeed
+                        | SpeciationCause::HorizontalGeneTransfer => {
+                            let split_amt = PositiveF64::new(total_amt * split_frac);
+                            let parent_rem = PositiveF64::new(total_amt - split_amt.value());
+                            if let Some((_, parent_pop)) =
+                                cell.populations.iter_mut().find(|(id, _)| *id == parent_id)
+                            {
+                                parent_pop.amount = parent_rem;
+                                let sd =
+                                    parent_pop.trait_variance.core.get(disruptive_trait).sqrt();
+                                let shifted_off =
+                                    parent_pop.trait_mean_offset.core.get(disruptive_trait)
+                                        - 0.35 * sd;
+                                parent_pop
+                                    .trait_mean_offset
+                                    .core
+                                    .set(disruptive_trait, shifted_off);
+                                let reduced =
+                                    (parent_pop.trait_variance.core.get(disruptive_trait) * 0.45)
+                                        .min(max_post_split_var)
+                                        .max(1e-6 * disj_scale * disj_scale);
+                                parent_pop
+                                    .trait_variance
+                                    .core
+                                    .set(disruptive_trait, reduced);
+                            }
+                            split_amt
+                        }
+                    };
+                    if let Some((_, existing_child)) =
+                        cell.populations.iter_mut().find(|(id, _)| *id == child_id)
+                    {
+                        existing_child.merge_gene_flow(
+                            child_amt,
+                            &child_offset,
+                            &daughter_var,
+                            &pop_snapshot.neutral_drift,
+                        );
+                    } else {
+                        let mut child_pop = Population::new(child_amt, custom_len);
+                        child_pop.trait_mean_offset = child_offset;
+                        child_pop.trait_variance = daughter_var;
+                        child_pop.neutral_drift = pop_snapshot.neutral_drift;
+                        cell.populations.push((child_id, child_pop));
+                        cell.populations.sort_by_key(|(id, _)| id.raw);
                     }
-                    let mut child_pop = Population::new(child_amt, custom_len);
-                    child_pop.trait_variance = daughter_var;
-                    child_pop.neutral_drift = pop_snapshot.neutral_drift;
-                    cell.populations.push((child_id, child_pop));
-                    cell.populations.sort_by_key(|(id, _)| id.raw);
                 }
             }
         }
@@ -577,7 +654,7 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
                 let idx_b =
                     (idx_a + 1 + ((rng.next_f64() * (pop_count - 1) as f64) as usize)) % pop_count;
 
-                let (donor_id, recip_id, donor_eff) = {
+                let (recip_id, donor_eff) = {
                     let Some(cell) = world.grid().get(x, y) else {
                         continue;
                     };
@@ -618,7 +695,7 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
                     ) {
                         continue;
                     }
-                    (*id_a, *id_b, eff_a)
+                    (*id_b, eff_a)
                 };
 
                 let trait_pick = HGT_TRAITS
@@ -630,7 +707,6 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
                 let def = world.trait_schema.get_core(trait_pick);
                 let (min_val, max_val) = (def.min_value, def.max_value);
                 let donor_val = donor_eff.core.get(trait_pick);
-                let _ = donor_id;
                 if let Some(cell) = world.grid_mut().get_mut(x, y)
                     && let Some((_, recip_pop)) =
                         cell.populations.iter_mut().find(|(id, _)| *id == recip_id)

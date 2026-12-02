@@ -60,7 +60,7 @@ impl PlanetPhysicsConfig {
             coriolis_strength: 0.25,
             wind_damping: 0.60,
             ozone_rate_scale: 0.15,
-            methane_oxidation_rate: 0.002,
+            methane_oxidation_rate: 0.025,
             thermal_relaxation_rate: 0.15,
             thermal_diffusion_rate: 0.05,
             mineralization_rate: 0.008,

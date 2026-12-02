@@ -531,6 +531,19 @@ impl CoreTraits {
             CoreTrait::LocomotorPower => self.locomotor_power = value,
         }
     }
+
+    /// Continuous aerodynamic lift/glide factor in `[0, 1)` derived from
+    /// `(integument_area * air_density_kg_m3) / (body_mass * gravity_ms2)` and
+    /// `locomotor_power`.
+    #[must_use]
+    pub fn aerodynamic_glide_factor(&self, air_density_kg_m3: f64, gravity_ms2: f64) -> f64 {
+        let wing_loading_inv = (self.integument_area.max(0.0) * air_density_kg_m3.max(0.0))
+            / (self.body_mass.max(0.01) * gravity_ms2.max(0.1));
+        let active_power = 0.2 + 0.8 * self.locomotor_power.clamp(0.0, 1.0);
+        let x = wing_loading_inv * active_power;
+        let x2 = x * x;
+        x2 / (x2 + 1.0)
+    }
 }
 
 impl Default for CoreTraits {
@@ -658,6 +671,71 @@ impl TraitVector {
         }
     }
 
+    /// Computes effective [`CoreTraits`] (`self.core + offset.core`) clamped to
+    /// `schema` bounds completely on the stack (zero heap allocation).
+    #[must_use]
+    pub fn effective_core(&self, offset: &Self, schema: &TraitSchema) -> CoreTraits {
+        let mut out = CoreTraits::ZERO;
+        for t in CoreTrait::ALL {
+            let def = schema.get_core(t);
+            let sum = (self.core.get(t) + offset.core.get(t)).clamp(def.min_value, def.max_value);
+            out.set(t, sum);
+        }
+        out
+    }
+
+    /// Computes one effective trait value `self.get(key) + offset.get(key)`
+    /// clamped to `schema` bounds without allocating.
+    #[must_use]
+    #[inline]
+    pub fn effective_trait(&self, offset: &Self, key: TraitKey, schema: &TraitSchema) -> f64 {
+        let sum = self.get(key) + offset.get(key);
+        match schema.get(key) {
+            Ok(def) => sum.clamp(def.min_value, def.max_value),
+            Err(_) => sum,
+        }
+    }
+
+    /// Scale-normalized RMS trait distance directly between two `(base, offset)`
+    /// pairs without allocating intermediate [`TraitVector`]s.
+    #[must_use]
+    pub fn effective_weighted_distance(
+        base_a: &Self,
+        off_a: &Self,
+        base_b: &Self,
+        off_b: &Self,
+        schema: &TraitSchema,
+    ) -> f64 {
+        let mut sq_sum = 0.0;
+        let mut count = 0usize;
+        for t in CoreTrait::ALL {
+            let def = schema.get_core(t);
+            let va = (base_a.core.get(t) + off_a.core.get(t)).clamp(def.min_value, def.max_value);
+            let vb = (base_b.core.get(t) + off_b.core.get(t)).clamp(def.min_value, def.max_value);
+            let d = match t {
+                CoreTrait::BodyMass => {
+                    (va.max(0.01).ln() - vb.max(0.01).ln()) / def.distance_scale.max(1e-6)
+                }
+                _ => (va - vb) / def.distance_scale.max(1e-6),
+            };
+            sq_sum += d * d;
+            count += 1;
+        }
+        let custom_len = schema.custom_len();
+        for i in 0..custom_len {
+            let key = TraitKey::Custom(CustomTraitId(i as u16));
+            let va = base_a.effective_trait(off_a, key, schema);
+            let vb = base_b.effective_trait(off_b, key, schema);
+            let scale = schema
+                .get(key)
+                .map_or(1.0, |def| def.distance_scale.max(1e-6));
+            let d = (va - vb) / scale;
+            sq_sum += d * d;
+            count += 1;
+        }
+        (sq_sum / count.max(1) as f64).sqrt() * (count as f64).sqrt() * 0.5
+    }
+
     /// Clamps all trait dimensions to valid bounds defined in `schema`.
     pub fn clamp_valid(&mut self, schema: &TraitSchema) {
         for t in CoreTrait::ALL {
@@ -710,12 +788,8 @@ impl TraitVector {
     /// `locomotor_power` (no hardcoded `can_fly` flag).
     #[must_use]
     pub fn aerodynamic_glide_factor(&self, air_density_kg_m3: f64, gravity_ms2: f64) -> f64 {
-        let wing_loading_inv = (self.core.integument_area.max(0.0) * air_density_kg_m3.max(0.0))
-            / (self.core.body_mass.max(0.01) * gravity_ms2.max(0.1));
-        let active_power = 0.2 + 0.8 * self.core.locomotor_power.clamp(0.0, 1.0);
-        let x = wing_loading_inv * active_power;
-        let x2 = x * x;
-        x2 / (x2 + 1.0)
+        self.core
+            .aerodynamic_glide_factor(air_density_kg_m3, gravity_ms2)
     }
 
     /// Dimensionless scale-normalized RMS trait distance between `self` and `other`.

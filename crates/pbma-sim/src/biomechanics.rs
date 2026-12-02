@@ -6,7 +6,7 @@
 //! `aerodynamic_glide_factor(air_density, gravity)` rises.
 
 use pbma_core::Direction;
-use pbma_core::model::{GasKey, TraitVector};
+use pbma_core::model::GasKey;
 use pbma_core::ports::{CellContext, Flux, MigrationPolicy};
 
 /// Biomechanical and wind-coupled dispersal policy.
@@ -46,8 +46,6 @@ impl MigrationPolicy for BiomechanicsMigration {
         let gravity = cell.params.gravity();
         let src_trav = cell.env.terrain.traversability();
 
-        let mut eff_traits = TraitVector::default();
-
         for (species, pop) in cell.populations {
             let amount = pop.amount.value();
             if amount <= 0.0 {
@@ -56,20 +54,20 @@ impl MigrationPolicy for BiomechanicsMigration {
             let Ok(def) = cell.registry.get(*species) else {
                 continue;
             };
-            def.traits
-                .add_offset_into(&pop.trait_mean_offset, cell.trait_schema, &mut eff_traits);
+            let eff_core = def
+                .traits
+                .effective_core(&pop.trait_mean_offset, cell.trait_schema);
 
-            let thresh = eff_traits.core.crowding_threshold.max(1.0);
+            let thresh = eff_core.crowding_threshold.max(1.0);
             let crowd_frac = if amount > thresh {
                 self.overcrowding_rate * ((amount - thresh) / amount)
             } else {
                 0.0
             };
-            let active_frac = self.active_dispersal_rate
-                * eff_traits.core.locomotor_power.clamp(0.0, 1.0)
-                * o2_gate;
+            let active_frac =
+                self.active_dispersal_rate * eff_core.locomotor_power.clamp(0.0, 1.0) * o2_gate;
 
-            let glide = eff_traits.aerodynamic_glide_factor(air_density, gravity);
+            let glide = eff_core.aerodynamic_glide_factor(air_density, gravity);
             let total_departing = (amount * (crowd_frac + active_frac).clamp(0.0, 0.75))
                 * (0.35 + 0.65 * (src_trav + glide * (1.0 - src_trav)));
 
@@ -116,7 +114,8 @@ mod tests {
     use pbma_core::grid::MooreNeighbors;
     use pbma_core::model::{
         AmbientPressure, CoreTrait, EnvState, GasRegistry, GlobalParams, Insolation, Population,
-        PositiveF64, Species, TerrainProfile, TraitSchema, UnevennessHistogram, WindVector,
+        PositiveF64, Species, TerrainProfile, TraitSchema, TraitVector, UnevennessHistogram,
+        WindVector,
     };
     use pbma_core::{PhylogeneticTree, SpeciesRegistry};
 

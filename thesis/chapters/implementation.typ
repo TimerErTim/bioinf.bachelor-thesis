@@ -92,10 +92,12 @@ Purely abiotic `env <-> env` dynamics are built directly into
   attenuation (`surface_uv_fraction`), updating `UvState` and
   `UvShieldingLevel`.
 5. Moore-weighted thermal diffusion and relaxation toward radiative greenhouse
-  equilibrium (`radiative_equilibrium_temperature`).
-6. Derived `AmbientPressure` (`total_pa`, `air_density_kg_m3`, `scale_height_m`)
-  and updated `WindVector` from neighbor pressure gradients and
-  latitude-dependent Coriolis deflection.
+  equilibrium (`radiative_equilibrium_temperature`) using a band-saturated
+  logarithmic greenhouse optical depth where $upright("CH")_4$ is markedly more
+  potent than $upright("CO")_2$ and $upright("H")_2 upright("O")$.
+6. Hydrostatic gravity-scaled `AmbientPressure` ($P = m_"col" g$, ideal-gas
+  `air_density_kg_m3`, `scale_height_m`) and updated `WindVector` from neighbor
+  pressure gradients and latitude-dependent Coriolis deflection.
 
 == Population evolution and phylogeny
 
@@ -115,16 +117,21 @@ so experiments share consistent population genetics and lineage tracking:
   biomass-weighted Gaussian-mixture means and the law of total variance.
 - *Macroevolution and phylogeny:* After the double-buffer swap,
   `step_macroevolution` scans cells in canonical row-major order. Demes whose
-  functional and neutral divergence exceeds `speciation_threshold`, or whose
-  standing variance exceeds `disruptive_variance_threshold`, branch a new
-  `SpeciesId` into `SpeciesRegistry` and `PhylogeneticTree` (recording
-  `SpeciationCause`, parent/child links, and centroid traits). Co-occurring
-  microbial demes within `CompatibilityRegime::HorizontalGeneTransfer` or
-  `Hybridizable` regimes can exchange metabolic/defense trait offsets via HGT.
-  Extinct lineages are removed from `SpeciesRegistry` (making stale keys
-  detectable) while their historical `LineageNode` records are retained with
-  `extinct_tick` in `PhylogeneticTree`, enabling `patristic_distance`,
-  `common_ancestor`, and Newick export.
+  functional and neutral divergence exceeds `speciation_threshold` transfer
+  their diverged deme cleanly to a daughter `SpeciesId` (`AllopatricDrift`),
+  while demes whose standing variance exceeds `disruptive_variance_threshold`
+  split symmetrically into divergent daughter and parent sub-populations
+  (`DisruptiveSelection`). Same-tick sibling divergences from the same parent
+  cluster into one shared daughter species when within `0.45 * speciation_threshold`,
+  and total active lineages are bounded by `max_live_species` (default `24`) to
+  reflect ecological niche packing. Every branch records `SpeciationCause`,
+  parent/child links, and centroid traits in `SpeciesRegistry` and
+  `PhylogeneticTree`. Co-occurring microbial demes within
+  `CompatibilityRegime::HorizontalGeneTransfer` or `Hybridizable` regimes can
+  exchange metabolic/defense trait offsets via HGT. Extinct lineages are removed
+  from `SpeciesRegistry` (making stale keys detectable) while their historical
+  `LineageNode` records are retained with `extinct_tick` in `PhylogeneticTree`,
+  enabling `patristic_distance`, `common_ancestor`, and Newick export.
 
 == Tick pipeline and determinism
 
@@ -152,8 +159,9 @@ bit-identical results between sequential and `rayon` parallel execution.
 In `pbma-sim`, concrete adapters model ecological mechanisms without hardcoding
 high-level species labels:
 
-- `BiochemicalEnvInteraction` couples metabolic pathways (methanogenesis,
-  anoxygenic phototrophy, oxygenic water-splitting phototrophy, fermentation,
+- `BiochemicalEnvInteraction` couples metabolic pathways (anaerobic
+  $upright("O")_2$-inhibited methanogenesis and fermentation, saturating
+  Michaelis--Menten anoxygenic and oxygenic water-splitting phototrophy, and
   aerobic respiration) to local substrates (`CO2`, `H2`, `H2O`, `O2`,
   `organic_matter`, `light`) and enforces five trade-offs to prevent
   unconstrained generalists ("Darwinian Demons"): superlinear proteome

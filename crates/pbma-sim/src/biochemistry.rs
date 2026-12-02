@@ -66,6 +66,8 @@ impl EnvironmentInteraction for BiochemicalEnvInteraction {
         let h2o = cell.env.gas(GasKey::H2O).value();
         let om = cell.env.organic_matter.value();
         let light = cell.env.light.clamp(0.0, 1.0);
+        // Saturating Michaelis-Menten light response (handles diurnal-mean light ~0.32).
+        let light_sat = light / (light + 0.14);
 
         // 1. Area-conserving thermal efficiency + integument insulation exaptation.
         let tol = traits.core.temperature_tolerance_k.max(1.5);
@@ -123,7 +125,7 @@ impl EnvironmentInteraction for BiochemicalEnvInteraction {
         // 3b. Anoxygenic phototrophy: CO2 + 2 H2 + light -> biomass + H2O.
         if aph > 0.0 {
             let cap = co2.min(0.5 * h2);
-            let demand = 0.060 * aph * ribosome_dilution * light * thermal_fit * eff_pop;
+            let demand = 0.075 * aph * ribosome_dilution * light_sat * thermal_fit * eff_pop;
             let uptake = demand.min(0.45 * cap);
             gross_energy += 3.0 * (uptake / eff_pop);
             if pop > 0.0 && uptake > 0.0 {
@@ -136,7 +138,7 @@ impl EnvironmentInteraction for BiochemicalEnvInteraction {
         // 3c. Oxygenic phototrophy: CO2 + H2O + light -> biomass + O2.
         if oph > 0.0 {
             let cap = co2.min(h2o);
-            let demand = 0.095 * oph * ribosome_dilution * light * thermal_fit * eff_pop;
+            let demand = 0.120 * oph * ribosome_dilution * light_sat * thermal_fit * eff_pop;
             let uptake = demand.min(0.45 * cap);
             gross_energy += 3.8 * (uptake / eff_pop);
             if pop > 0.0 && uptake > 0.0 {
@@ -146,15 +148,16 @@ impl EnvironmentInteraction for BiochemicalEnvInteraction {
             }
         }
 
-        // 3d. Fermentation: OM -> 0.6 CO2 + 0.4 CH4.
+        // 3d. Anaerobic fermentation: OM -> CO2 + CH4 (suppressed by ambient O2).
         if frm > 0.0 {
-            let demand = 0.050 * frm * ribosome_dilution * thermal_fit * eff_pop;
+            let o2_inh = 1.0 / (1.0 + (o2 / (0.25 + 0.5 * oxd)).powi(2));
+            let demand = 0.050 * frm * ribosome_dilution * thermal_fit * o2_inh * eff_pop;
             let uptake = demand.min(0.40 * om);
             gross_energy += 2.5 * (uptake / eff_pop);
             if pop > 0.0 && uptake > 0.0 {
                 out.metabolic_flux.organic_matter_delta -= uptake;
-                out.metabolic_flux.co2_delta += 0.6 * uptake;
-                out.metabolic_flux.ch4_delta += 0.4 * uptake;
+                out.metabolic_flux.co2_delta += 0.75 * uptake;
+                out.metabolic_flux.ch4_delta += 0.25 * uptake;
             }
         }
 
@@ -175,18 +178,19 @@ impl EnvironmentInteraction for BiochemicalEnvInteraction {
 
         gross_energy *= self.energy_yield_scale;
 
-        // 4. Redox activation / intracellular ROS penalty + UV damage.
-        let internal_ros = 0.24 * oph * (0.4 + 0.6 * light);
-        let ambient_ros = 0.045 * o2 / (0.25 + o2);
+        // 4. Redox activation / intracellular ROS penalty + UV photolytic oxidative stress.
+        let uv_norm = (cell.env.uv.surface_uv_wm2 / 100.0).clamp(0.0, 2.5);
+        let water_attenuation = (1.0
+            - 0.75 * cell.env.terrain.surface_cover.deep_water
+            - 0.35 * cell.env.terrain.surface_cover.shallow_water)
+            .clamp(0.15, 1.0);
+        let internal_ros = 0.28 * oph * oph * (0.4 + 0.6 * light_sat);
+        let ambient_ros = 0.045 * o2 / (0.25 + o2) + 0.025 * uv_norm * water_attenuation;
         let ros_penalty = (internal_ros + ambient_ros) * (1.0 - 0.88 * oxd);
 
-        let uv_norm = (cell.env.uv.surface_uv_wm2 / 100.0).clamp(0.0, 2.5);
-        let water_attenuation = 1.0
-            - 0.75 * cell.env.terrain.surface_cover.deep_water
-            - 0.35 * cell.env.terrain.surface_cover.shallow_water;
         let uv_damage = 0.055
             * uv_norm
-            * water_attenuation.clamp(0.15, 1.0)
+            * water_attenuation
             * (1.0 - 0.88 * traits.core.uv_shielding.clamp(0.0, 1.0));
 
         // 5. Allometric body-mass scaling & local crowding stress.

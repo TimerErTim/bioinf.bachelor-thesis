@@ -8,8 +8,9 @@ use std::rc::Rc;
 
 use pbma_core::grid::coords::Topology;
 use pbma_core::model::{
-    CoreTrait, CustomGasId, CustomTraitId, GasDef, GasKey, PositiveF64, Species, SpeciesId,
-    TraitDef, TraitKey, TraitVector,
+    CoreTrait, CustomGasId, CustomTraitId, EnvState, GasDef, GasKey, GasRegistry, PlanetParams,
+    PositiveF64, Species, SpeciesId, SurfaceCover, TerrainProfile, TraitDef, TraitKey, TraitVector,
+    UnevennessHistogram, compute_ambient_pressure, radiative_equilibrium_temperature,
 };
 use pbma_core::ports::{
     CellContext, EnvironmentInteraction, FitnessEval, Flux, MigrationPolicy, Recorder,
@@ -312,4 +313,229 @@ fn extensible_gases_and_traits_work_end_to_end() {
             .taxon(world.trait_schema())
             .contains("sal:0.95")
     );
+}
+
+#[test]
+fn pressure_and_air_density_scale_monotonically_with_gas_column_and_gravity() {
+    let gases = GasRegistry::with_defaults();
+    let mut env_low = EnvState::new(288.0, 1.0);
+    env_low.set_gas(GasKey::N2, PositiveF64::new(39.0));
+    env_low.set_gas(GasKey::O2, PositiveF64::new(11.0));
+
+    let mut env_mid = EnvState::new(288.0, 1.0);
+    env_mid.set_gas(GasKey::N2, PositiveF64::new(78.0));
+    env_mid.set_gas(GasKey::O2, PositiveF64::new(22.0));
+
+    let mut env_high = EnvState::new(288.0, 1.0);
+    env_high.set_gas(GasKey::N2, PositiveF64::new(156.0));
+    env_high.set_gas(GasKey::O2, PositiveF64::new(44.0));
+
+    let g_earth = PlanetParams::earth_like().surface_gravity();
+    let p_low = compute_ambient_pressure(&env_low, &gases, g_earth, 1_000.0);
+    let p_mid = compute_ambient_pressure(&env_mid, &gases, g_earth, 1_000.0);
+    let p_high = compute_ambient_pressure(&env_high, &gases, g_earth, 1_000.0);
+
+    assert!(p_low.total_pa < p_mid.total_pa && p_mid.total_pa < p_high.total_pa);
+    assert!(
+        p_low.air_density_kg_m3 < p_mid.air_density_kg_m3
+            && p_mid.air_density_kg_m3 < p_high.air_density_kg_m3
+    );
+
+    // Varying planetary gravity at fixed gas column mass must scale pressure and air density monotonically.
+    let p_half_g = compute_ambient_pressure(&env_mid, &gases, 0.5 * g_earth, 1_000.0);
+    let p_one_g = compute_ambient_pressure(&env_mid, &gases, g_earth, 1_000.0);
+    let p_two_g = compute_ambient_pressure(&env_mid, &gases, 2.0 * g_earth, 1_000.0);
+
+    assert!(
+        p_half_g.scale_height_m > p_one_g.scale_height_m
+            && p_one_g.scale_height_m > p_two_g.scale_height_m
+    );
+    assert!(
+        p_half_g.total_pa < p_one_g.total_pa && p_one_g.total_pa < p_two_g.total_pa,
+        "surface pressure must increase monotonically with planetary gravity: half_g={}, one_g={}, two_g={}",
+        p_half_g.total_pa,
+        p_one_g.total_pa,
+        p_two_g.total_pa
+    );
+    assert!(
+        p_half_g.air_density_kg_m3 < p_one_g.air_density_kg_m3
+            && p_one_g.air_density_kg_m3 < p_two_g.air_density_kg_m3,
+        "air density must increase monotonically with planetary gravity: half_g={}, one_g={}, two_g={}",
+        p_half_g.air_density_kg_m3,
+        p_one_g.air_density_kg_m3,
+        p_two_g.air_density_kg_m3
+    );
+}
+
+#[test]
+fn pressure_gradient_generates_wind_toward_low_pressure_neighbors() {
+    let mut world = WorldBuilder::new(5, 5)
+        .topology(Topology::Toroidal)
+        .init_env(|x, y, _, _, _, _, env| {
+            let n2 = if x == 2 && y == 2 { 150.0 } else { 60.0 };
+            env.set_gas(GasKey::N2, PositiveF64::new(n2));
+            env.pressure.total_pa = n2 * 1_000.0;
+        })
+        .build()
+        .unwrap();
+
+    let physics = PlanetPhysicsConfig {
+        coriolis_strength: 0.0,
+        ozone_rate_scale: 0.0,
+        methane_oxidation_rate: 0.0,
+        mineralization_rate: 0.0,
+        hydrothermal_flux_enabled: false,
+        ..PlanetPhysicsConfig::earth_like()
+    };
+
+    let mut driver = TickDriver::new(
+        Box::new(SimpleEnvInteraction),
+        Box::new(NoSpeciesInteraction),
+        Box::new(CardinalMigration),
+        Box::new(HashRecorder {
+            hasher: Rc::new(RefCell::new(
+                std::collections::hash_map::DefaultHasher::new(),
+            )),
+        }),
+    )
+    .with_physics_config(physics)
+    .with_evolution_config(EvolutionConfig::disabled());
+
+    driver.tick(&mut world, 0);
+
+    // Neighbors of high-pressure center (2, 2) must receive outward wind away from center.
+    let east = world.cell(3, 2).unwrap().env.wind;
+    let west = world.cell(1, 2).unwrap().env.wind;
+    let north = world.cell(2, 1).unwrap().env.wind;
+    let south = world.cell(2, 3).unwrap().env.wind;
+
+    assert!(east.east_ms > 0.0, "east neighbor wind: {east:?}");
+    assert!(west.east_ms < 0.0, "west neighbor wind: {west:?}");
+    assert!(north.north_ms > 0.0, "north neighbor wind: {north:?}");
+    assert!(south.north_ms < 0.0, "south neighbor wind: {south:?}");
+}
+
+#[test]
+fn methane_oxidation_consumes_ch4_o2_produces_co2_h2o_and_cools_radiative_equilibrium() {
+    let mut world = WorldBuilder::new(2, 2)
+        .topology(Topology::Toroidal)
+        .day_length(0)
+        .temperature_and_light(295.0, 0.8)
+        .gas(GasKey::N2, 76.0)
+        .gas(GasKey::CH4, 8.0)
+        .gas(GasKey::O2, 16.0)
+        .gas(GasKey::CO2, 0.0)
+        .gas(GasKey::H2O, 0.0)
+        .build()
+        .unwrap();
+
+    let params = *world.params();
+    let gases = world.gases().clone();
+    let cell0 = &world.cell(0, 0).unwrap().env;
+    let ch4_before = cell0.gas(GasKey::CH4).value();
+    let o2_before = cell0.gas(GasKey::O2).value();
+    let co2_before = cell0.gas(GasKey::CO2).value();
+    let h2o_before = cell0.gas(GasKey::H2O).value();
+    let t_eq_before = radiative_equilibrium_temperature(1361.0 * 0.3, cell0, &gases, &params);
+
+    let physics = PlanetPhysicsConfig {
+        diffusion_rate: 0.0,
+        advection_strength: 0.0,
+        ozone_rate_scale: 0.0,
+        methane_oxidation_rate: 0.05,
+        mineralization_rate: 0.0,
+        hydrothermal_flux_enabled: false,
+        ..PlanetPhysicsConfig::earth_like()
+    };
+
+    let mut driver = TickDriver::new(
+        Box::new(SimpleEnvInteraction),
+        Box::new(NoSpeciesInteraction),
+        Box::new(CardinalMigration),
+        Box::new(HashRecorder {
+            hasher: Rc::new(RefCell::new(
+                std::collections::hash_map::DefaultHasher::new(),
+            )),
+        }),
+    )
+    .with_physics_config(physics)
+    .with_evolution_config(EvolutionConfig::disabled());
+
+    for t in 0..15 {
+        driver.tick(&mut world, t);
+    }
+
+    let cell1 = &world.cell(0, 0).unwrap().env;
+    let ch4_after = cell1.gas(GasKey::CH4).value();
+    let o2_after = cell1.gas(GasKey::O2).value();
+    let co2_after = cell1.gas(GasKey::CO2).value();
+    let h2o_after = cell1.gas(GasKey::H2O).value();
+    let t_eq_after = radiative_equilibrium_temperature(1361.0 * 0.3, cell1, &gases, &params);
+
+    let d_ch4 = ch4_before - ch4_after;
+    assert!(d_ch4 > 0.5, "CH4 should oxidize, delta={d_ch4}");
+    assert!(((o2_before - o2_after) - 2.0 * d_ch4).abs() < 1e-9);
+    assert!(((co2_after - co2_before) - d_ch4).abs() < 1e-9);
+    assert!(((h2o_after - h2o_before) - 2.0 * d_ch4).abs() < 1e-9);
+    assert!(
+        t_eq_after < t_eq_before,
+        "methane oxidation must cool radiative equilibrium temp when CH4 drops: before={t_eq_before}, after={t_eq_after}"
+    );
+}
+
+#[test]
+fn terrain_profile_histograms_normalize_and_order_traversability() {
+    let world = WorldBuilder::new(2, 1)
+        .init_terrain(|x, _, _, _, terrain| {
+            if x == 0 {
+                *terrain = TerrainProfile {
+                    surface_cover: SurfaceCover {
+                        deep_water: 0.0,
+                        shallow_water: 2.0,
+                        lowland: 6.0,
+                        highland: 2.0,
+                        alpine: 0.0,
+                    },
+                    unevenness: UnevennessHistogram {
+                        flat: 3.0,
+                        rolling: 1.0,
+                        rugged: 0.0,
+                        steep: 0.0,
+                    },
+                    ..TerrainProfile::flat_lowland()
+                };
+            } else {
+                *terrain = TerrainProfile {
+                    surface_cover: SurfaceCover {
+                        deep_water: 0.0,
+                        shallow_water: 0.0,
+                        lowland: 0.0,
+                        highland: 2.0,
+                        alpine: 8.0,
+                    },
+                    unevenness: UnevennessHistogram {
+                        flat: 0.0,
+                        rolling: 0.0,
+                        rugged: 2.0,
+                        steep: 8.0,
+                    },
+                    ..TerrainProfile::flat_lowland()
+                };
+            }
+        })
+        .build()
+        .unwrap();
+
+    let gentle = world.cell(0, 0).unwrap().env.terrain;
+    let harsh = world.cell(1, 0).unwrap().env.terrain;
+
+    assert!((gentle.water_fraction() - 0.2).abs() < 1e-12);
+    assert!((gentle.land_fraction() - 0.8).abs() < 1e-12);
+    assert!((gentle.water_fraction() + gentle.land_fraction() - 1.0).abs() < 1e-12);
+
+    assert!((harsh.water_fraction() - 0.0).abs() < 1e-12);
+    assert!((harsh.land_fraction() - 1.0).abs() < 1e-12);
+    assert!(gentle.unevenness_index() < harsh.unevenness_index());
+    assert!(gentle.traversability() > harsh.traversability());
+    assert!(harsh.traversability() >= 0.05 && gentle.traversability() <= 1.0);
 }

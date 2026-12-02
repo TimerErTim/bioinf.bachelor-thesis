@@ -2,12 +2,18 @@
 //! gene flow, allopatric/disruptive speciation into PhylogeneticTree, and
 //! extinction pruning preserving historical lineage records.
 
-use pbma_core::model::{CoreTrait, PositiveF64, Species, SpeciesId, TraitVector};
+use pbma_core::model::{
+    CoreTrait, CustomTraitId, NeutralDrift, Population, PositiveF64, Species, SpeciesId, TraitDef,
+    TraitKey, TraitSchema, TraitVector,
+};
 use pbma_core::ports::{
     CellContext, EnvironmentInteraction, FitnessEval, Flux, MigrationPolicy, Recorder,
     SpeciesInteraction, SpeciesInteractionEffect,
 };
-use pbma_core::{Direction, EvolutionConfig, PlanetPhysicsConfig, TickDriver, World, WorldBuilder};
+use pbma_core::{
+    CompatibilityRegime, Direction, EvolutionConfig, PhylogeneticTree, PlanetPhysicsConfig,
+    SpeciationCause, TickDriver, World, WorldBuilder,
+};
 
 struct ThermalGradientSelection;
 
@@ -129,7 +135,7 @@ fn divergence_branches_new_species_into_phylogenetic_tree() {
     traits.core.optimal_temperature_k = 285.0;
     let mut world = WorldBuilder::new(2, 1)
         .temperature_and_light(320.0, 1.0)
-        .seed_species_at(Species::new("anc", traits), 0, 0, 25.0)
+        .seed_species_everywhere(Species::new("anc", traits), 25.0)
         .build()
         .unwrap();
     let root_id = world.registry().iter().next().unwrap().0;
@@ -257,4 +263,379 @@ fn migration_gene_flow_mixes_trait_distributions_between_cells() {
         "law of total variance should inflate variance upon admixture, got {mixed_var}"
     );
     let _ = PositiveF64::ZERO;
+}
+
+#[test]
+fn gaussian_mixture_gene_flow_exact_mean_and_law_of_total_variance() {
+    let custom_key = TraitKey::Custom(CustomTraitId(0));
+    let mut resident = Population::new(PositiveF64::new(30.0), 1);
+    resident
+        .trait_mean_offset
+        .core
+        .set(CoreTrait::OptimalTemperatureK, -10.0);
+    resident
+        .trait_variance
+        .core
+        .set(CoreTrait::OptimalTemperatureK, 4.0);
+    resident.trait_mean_offset.set(custom_key, 0.2);
+    resident.trait_variance.set(custom_key, 0.01);
+    resident.neutral_drift = NeutralDrift {
+        locus_a: 1.0,
+        locus_b: -2.0,
+        locus_c: 0.0,
+        locus_d: 4.0,
+    };
+
+    let mut migrant_off = TraitVector::zeroed(1);
+    migrant_off.core.set(CoreTrait::OptimalTemperatureK, 20.0);
+    migrant_off.set(custom_key, 0.6);
+
+    let mut migrant_var = TraitVector::zeroed(1);
+    migrant_var.core.set(CoreTrait::OptimalTemperatureK, 9.0);
+    migrant_var.set(custom_key, 0.05);
+
+    let migrant_drift = NeutralDrift {
+        locus_a: 0.0,
+        locus_b: 8.0,
+        locus_c: 10.0,
+        locus_d: 0.0,
+    };
+
+    resident.merge_gene_flow(
+        PositiveF64::new(70.0),
+        &migrant_off,
+        &migrant_var,
+        &migrant_drift,
+    );
+
+    // w1 = 0.3, w2 = 0.7
+    assert!((resident.amount.value() - 100.0).abs() < 1e-12);
+    let expected_ot_mean: f64 = 0.3 * (-10.0) + 0.7 * 20.0; // 11.0
+    let expected_ot_var: f64 = 0.3 * (4.0 + (-10.0_f64 - expected_ot_mean).powi(2))
+        + 0.7 * (9.0 + (20.0_f64 - expected_ot_mean).powi(2));
+    assert!(
+        (resident
+            .trait_mean_offset
+            .core
+            .get(CoreTrait::OptimalTemperatureK)
+            - expected_ot_mean)
+            .abs()
+            < 1e-12
+    );
+    assert!(
+        (resident
+            .trait_variance
+            .core
+            .get(CoreTrait::OptimalTemperatureK)
+            - expected_ot_var)
+            .abs()
+            < 1e-12
+    );
+
+    let expected_c_mean: f64 = 0.3 * 0.2 + 0.7 * 0.6; // 0.48
+    let expected_c_var: f64 = 0.3 * (0.01 + (0.2_f64 - expected_c_mean).powi(2))
+        + 0.7 * (0.05 + (0.6_f64 - expected_c_mean).powi(2));
+    assert!((resident.trait_mean_offset.get(custom_key) - expected_c_mean).abs() < 1e-12);
+    assert!((resident.trait_variance.get(custom_key) - expected_c_var).abs() < 1e-12);
+
+    assert!((resident.neutral_drift.locus_a - 0.3).abs() < 1e-12);
+    assert!((resident.neutral_drift.locus_b - 5.0).abs() < 1e-12);
+    assert!((resident.neutral_drift.locus_c - 7.0).abs() < 1e-12);
+    assert!((resident.neutral_drift.locus_d - 1.2).abs() < 1e-12);
+}
+
+#[test]
+fn selection_clamps_variance_and_drift_scales_inversely_with_population_size() {
+    struct FlatFitness;
+    impl EnvironmentInteraction for FlatFitness {
+        fn evaluate_fitness(
+            &self,
+            _species: SpeciesId,
+            _traits: &TraitVector,
+            _population_amount: f64,
+            _cell: &CellContext<'_>,
+            out: &mut FitnessEval,
+        ) {
+            out.net_per_capita_growth = 0.0;
+        }
+    }
+
+    // 1. Variance clamping under strong stabilizing selection.
+    let mut custom_key = TraitKey::Custom(CustomTraitId(0));
+    let mut world = WorldBuilder::new(2, 1)
+        .temperature_and_light(288.0, 1.0)
+        .register_trait(
+            TraitDef {
+                key: "res".into(),
+                description: "Custom resistance".into(),
+                default_value: 0.5,
+                min_value: 0.0,
+                max_value: 1.0,
+                distance_scale: 1.0,
+            },
+            Some(&mut custom_key),
+        )
+        .seed_species_at(Species::new("sp", TraitVector::default()), 0, 0, 50.0)
+        .build()
+        .unwrap();
+
+    // Inject extreme variances above ceiling and below floor before running ticks.
+    {
+        let pop = &mut world.cell_mut(0, 0).unwrap().populations[0].1;
+        pop.trait_variance
+            .core
+            .set(CoreTrait::OptimalTemperatureK, 10_000.0);
+        pop.trait_variance
+            .core
+            .set(CoreTrait::TemperatureToleranceK, 1e-12);
+        pop.trait_variance.set(custom_key, 10.0);
+    }
+
+    let evo = EvolutionConfig {
+        speciation_threshold: 100.0,
+        disruptive_variance_threshold: 100.0,
+        trait_jump_probability: 0.0,
+        ..EvolutionConfig::standard()
+    };
+    let mut driver = bare_driver(evo);
+    for t in 0..5 {
+        driver.tick(&mut world, t);
+    }
+
+    let pop = &world.cell(0, 0).unwrap().populations[0].1;
+    let ot_scale = world
+        .trait_schema()
+        .get_core(CoreTrait::OptimalTemperatureK)
+        .distance_scale;
+    let tt_scale = world
+        .trait_schema()
+        .get_core(CoreTrait::TemperatureToleranceK)
+        .distance_scale;
+    let ot_var = pop.trait_variance.core.get(CoreTrait::OptimalTemperatureK);
+    let tt_var = pop
+        .trait_variance
+        .core
+        .get(CoreTrait::TemperatureToleranceK);
+    let c_var = pop.trait_variance.get(custom_key);
+
+    assert!(
+        (1e-6 * ot_scale * ot_scale - 1e-12..=0.55 * ot_scale * ot_scale + 1e-9).contains(&ot_var),
+        "OptimalTemperatureK variance {ot_var} out of clamped bounds"
+    );
+    assert!(
+        (1e-6 * tt_scale * tt_scale - 1e-12..=0.55 * tt_scale * tt_scale + 1e-9).contains(&tt_var),
+        "TemperatureToleranceK variance {tt_var} out of clamped bounds"
+    );
+    assert!(
+        (1e-6 - 1e-12..=0.55 + 1e-9).contains(&c_var),
+        "custom trait variance {c_var} out of clamped bounds"
+    );
+
+    // 2. Genetic drift dispersion under flat fitness is strictly larger in small N than large N.
+    let mut small_world = WorldBuilder::new(8, 8)
+        .seed_species_everywhere(Species::new("small", TraitVector::default()), 4.0)
+        .build()
+        .unwrap();
+    let mut large_world = WorldBuilder::new(8, 8)
+        .seed_species_everywhere(Species::new("large", TraitVector::default()), 4000.0)
+        .build()
+        .unwrap();
+
+    let drift_evo = EvolutionConfig {
+        selection_rate: 0.0,
+        drift_strength: 0.08,
+        neutral_mutation_rate: 0.0,
+        trait_jump_probability: 0.0,
+        speciation_threshold: 100.0,
+        disruptive_variance_threshold: 100.0,
+        ..EvolutionConfig::standard()
+    };
+
+    let mut d_small = TickDriver::new(
+        Box::new(FlatFitness),
+        Box::new(NullSpeciesInteraction),
+        Box::new(NullMigration),
+        Box::new(SinkRecorder),
+    )
+    .with_physics_config(PlanetPhysicsConfig {
+        enabled: false,
+        ..PlanetPhysicsConfig::earth_like()
+    })
+    .with_evolution_config(drift_evo);
+    let mut d_large = TickDriver::new(
+        Box::new(FlatFitness),
+        Box::new(NullSpeciesInteraction),
+        Box::new(NullMigration),
+        Box::new(SinkRecorder),
+    )
+    .with_physics_config(PlanetPhysicsConfig {
+        enabled: false,
+        ..PlanetPhysicsConfig::earth_like()
+    })
+    .with_evolution_config(drift_evo);
+
+    for t in 0..20 {
+        d_small.tick(&mut small_world, t);
+        d_large.tick(&mut large_world, t);
+    }
+
+    let rms_drift = |w: &World| -> f64 {
+        let sum_sq: f64 = w
+            .cells()
+            .iter()
+            .map(|c| {
+                let n = c.populations[0].1.neutral_drift;
+                n.locus_a * n.locus_a
+                    + n.locus_b * n.locus_b
+                    + n.locus_c * n.locus_c
+                    + n.locus_d * n.locus_d
+            })
+            .sum();
+        (sum_sq / (w.cells().len() as f64 * 4.0)).sqrt()
+    };
+
+    let small_drift = rms_drift(&small_world);
+    let large_drift = rms_drift(&large_world);
+    assert!(
+        small_drift > large_drift * 5.0,
+        "small population drift ({small_drift}) must greatly exceed large population drift ({large_drift})"
+    );
+}
+
+#[test]
+fn phylogenetic_compatibility_regimes_and_newick_output() {
+    let schema = TraitSchema::with_defaults();
+    let mut tree = PhylogeneticTree::new();
+    let sid = |raw: u64| SpeciesId { raw };
+
+    let root_t = TraitVector::default();
+    tree.register_root(sid(1), "anc".into(), 0, root_t.clone(), NeutralDrift::ZERO)
+        .unwrap();
+
+    // Close relative -> Hybridizable.
+    let mut close_t = root_t.clone();
+    close_t.core.set(CoreTrait::UvShielding, 0.35);
+    tree.register_branch(
+        sid(2),
+        "close".into(),
+        sid(1),
+        10,
+        SpeciationCause::AllopatricDrift,
+        close_t,
+        NeutralDrift::ZERO,
+    )
+    .unwrap();
+
+    // Moderately diverged relative -> HorizontalGeneTransfer.
+    let mut hgt_t = root_t.clone();
+    hgt_t.core.set(CoreTrait::OxygenicPhototrophy, 0.9);
+    hgt_t.core.set(CoreTrait::OxidativeDefense, 0.8);
+    hgt_t.core.set(CoreTrait::OptimalTemperatureK, 315.0);
+    tree.register_branch(
+        sid(3),
+        "hgt_cousin".into(),
+        sid(1),
+        20,
+        SpeciationCause::DisruptiveSelection,
+        hgt_t,
+        NeutralDrift {
+            locus_a: 0.6,
+            locus_b: 0.6,
+            locus_c: 0.0,
+            locus_d: 0.0,
+        },
+    )
+    .unwrap();
+
+    // Distantly diverged relative -> Isolated.
+    let mut far_t = root_t;
+    far_t.core.set(CoreTrait::OxygenicPhototrophy, 1.0);
+    far_t.core.set(CoreTrait::BodyMass, 250.0);
+    far_t.core.set(CoreTrait::ArmorInvestment, 1.0);
+    far_t.core.set(CoreTrait::OptimalTemperatureK, 370.0);
+    tree.register_branch(
+        sid(4),
+        "isolated".into(),
+        sid(3),
+        30,
+        SpeciationCause::TraitJump,
+        far_t,
+        NeutralDrift {
+            locus_a: 3.0,
+            locus_b: -3.0,
+            locus_c: 3.0,
+            locus_d: -3.0,
+        },
+    )
+    .unwrap();
+    tree.mark_extinct(sid(2), 45);
+
+    assert_eq!(
+        tree.compatibility(sid(1), sid(1), 50, &schema, 0.50, 1.35),
+        CompatibilityRegime::SameSpecies
+    );
+    assert_eq!(
+        tree.compatibility(sid(1), sid(2), 50, &schema, 0.50, 1.35),
+        CompatibilityRegime::Hybridizable
+    );
+    assert_eq!(
+        tree.compatibility(sid(1), sid(3), 50, &schema, 0.50, 1.35),
+        CompatibilityRegime::HorizontalGeneTransfer
+    );
+    assert_eq!(
+        tree.compatibility(sid(1), sid(4), 50, &schema, 0.50, 1.35),
+        CompatibilityRegime::Isolated
+    );
+
+    let newick = tree.to_newick(60);
+    assert!(newick.ends_with(';'));
+    assert_eq!(newick.matches('(').count(), newick.matches(')').count());
+    assert!(newick.contains("anc:60"));
+    assert!(newick.contains("close:35"));
+    assert!(newick.contains("hgt_cousin:40"));
+    assert!(newick.contains("isolated:30"));
+}
+
+#[test]
+fn allopatric_speciation_does_not_bud_repeated_clones_from_same_deme() {
+    let mut traits = TraitVector::default();
+    traits.core.optimal_temperature_k = 285.0;
+    let mut world = WorldBuilder::new(1, 1)
+        .temperature_and_light(320.0, 1.0)
+        .seed_species_at(Species::new("anc", traits), 0, 0, 50.0)
+        .build()
+        .unwrap();
+
+    {
+        let off = &mut world.cell_mut(0, 0).unwrap().populations[0]
+            .1
+            .trait_mean_offset;
+        off.core.set(CoreTrait::OptimalTemperatureK, 25.0);
+        off.core.set(CoreTrait::OxygenicPhototrophy, 0.8);
+    }
+
+    let evo = EvolutionConfig {
+        speciation_threshold: 0.5,
+        trait_jump_probability: 0.0,
+        ..EvolutionConfig::standard()
+    };
+    let mut driver = bare_driver(evo);
+    for t in 0..5 {
+        driver.tick(&mut world, t);
+    }
+
+    // One diverged deme in 1 cell should fork once into a daughter species,
+    // not repeatedly bud identical clones on ticks 1, 2, 3, 4.
+    assert_eq!(
+        world.phylogeny().len(),
+        2,
+        "same diverged deme budded {} lineages instead of 2: {:?}",
+        world.phylogeny().len(),
+        world
+            .phylogeny()
+            .nodes()
+            .iter()
+            .map(|n| (&n.name, n.spawn_tick, n.cause))
+            .collect::<Vec<_>>()
+    );
 }

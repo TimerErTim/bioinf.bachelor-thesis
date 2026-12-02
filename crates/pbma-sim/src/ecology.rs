@@ -5,7 +5,7 @@
 //! `SpeciesInteractionEffect`s cleanly behind the `SpeciesInteraction` port,
 //! leaving a clean integration boundary for future MARL controllers.
 
-use pbma_core::model::GasKey;
+use pbma_core::model::{GasKey, TraitVector};
 use pbma_core::ports::{CellContext, SpeciesInteraction, SpeciesInteractionEffect};
 
 /// Hand-written ecological `SpeciesInteraction` adapter implementing
@@ -65,10 +65,9 @@ impl SpeciesInteraction for EcologicalSpeciesInteraction {
             let Ok(def_i) = cell.registry.get(*id_i) else {
                 continue;
             };
-            let mut eff_i = def_i.traits.clone();
-            def_i
+            let eff_i = def_i
                 .traits
-                .add_offset_into(&pop_i.trait_mean_offset, cell.trait_schema, &mut eff_i);
+                .effective_core(&pop_i.trait_mean_offset, cell.trait_schema);
 
             // 1. Niche-overlap competition across co-occurring populations.
             let mut comp_pressure = 0.0;
@@ -81,17 +80,17 @@ impl SpeciesInteraction for EcologicalSpeciesInteraction {
                 let Ok(def_j) = cell.registry.get(*id_j) else {
                     continue;
                 };
-                let mut eff_j = def_j.traits.clone();
-                def_j.traits.add_offset_into(
-                    &pop_j.trait_mean_offset,
-                    cell.trait_schema,
-                    &mut eff_j,
-                );
 
                 let overlap = if i == j {
                     1.0
                 } else {
-                    let dist = eff_i.weighted_distance(&eff_j, cell.trait_schema);
+                    let dist = TraitVector::effective_weighted_distance(
+                        &def_i.traits,
+                        &pop_i.trait_mean_offset,
+                        &def_j.traits,
+                        &pop_j.trait_mean_offset,
+                        cell.trait_schema,
+                    );
                     (-0.5 * dist * dist).exp()
                 };
                 comp_pressure += overlap * amt_j;
@@ -101,12 +100,12 @@ impl SpeciesInteraction for EcologicalSpeciesInteraction {
             out_effects[i].organic_matter_delta += comp_loss * 0.4;
 
             // 2. Allometric predation: i as predator against prey j != i.
-            let pred_effort = eff_i.core.predation_effort.clamp(0.0, 1.0);
+            let pred_effort = eff_i.predation_effort.clamp(0.0, 1.0);
             if pred_effort <= 0.02 || n_pops < 2 {
                 continue;
             }
-            let pred_mass = eff_i.core.body_mass.max(0.01);
-            let pred_cap = 0.25 + 0.75 * eff_i.core.locomotor_power.clamp(0.0, 1.0) * o2_gate;
+            let pred_mass = eff_i.body_mass.max(0.01);
+            let pred_cap = 0.25 + 0.75 * eff_i.locomotor_power.clamp(0.0, 1.0) * o2_gate;
             let mut total_gain = 0.0;
 
             for j in 0..n_pops {
@@ -121,23 +120,20 @@ impl SpeciesInteraction for EcologicalSpeciesInteraction {
                 let Ok(def_j) = cell.registry.get(*id_j) else {
                     continue;
                 };
-                let mut eff_j = def_j.traits.clone();
-                def_j.traits.add_offset_into(
-                    &pop_j.trait_mean_offset,
-                    cell.trait_schema,
-                    &mut eff_j,
-                );
+                let eff_j = def_j
+                    .traits
+                    .effective_core(&pop_j.trait_mean_offset, cell.trait_schema);
 
-                let prey_mass = eff_j.core.body_mass.max(0.01);
+                let prey_mass = eff_j.body_mass.max(0.01);
                 let ratio = pred_mass / prey_mass;
                 if ratio < 1.1 {
                     continue;
                 }
                 // Optimal predator-prey mass ratio peaks near ~5x (ln(5) ~ 1.61).
                 let mass_match = (-0.5 * ((ratio.ln() - 1.6) / 1.25).powi(2)).exp();
-                let prey_defense = (1.0 - 0.65 * eff_j.core.armor_investment.clamp(0.0, 1.0))
+                let prey_defense = (1.0 - 0.65 * eff_j.armor_investment.clamp(0.0, 1.0))
                     * (1.0 - 0.45 * shelter)
-                    * (1.0 - 0.35 * eff_j.core.locomotor_power.clamp(0.0, 1.0) * o2_gate);
+                    * (1.0 - 0.35 * eff_j.locomotor_power.clamp(0.0, 1.0) * o2_gate);
 
                 let raw_capture = self.predation_strength
                     * pred_effort

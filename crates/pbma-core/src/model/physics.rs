@@ -161,12 +161,13 @@ pub fn radiative_equilibrium_temperature(
     let local_albedo =
         (params.orbit.bond_albedo + env.terrain.surface_cover.albedo_offset()).clamp(0.05, 0.90);
     let absorbed = toa_flux_wm2 * (1.0 - local_albedo) + params.planet.geothermal_flux_wm2;
-    let tau_gh: f64 = gases
+    let raw_tau: f64 = gases
         .iter()
         .map(|(key, def)| def.greenhouse_factor * env.gas(key).value())
         .sum();
-    // Single-layer grey greenhouse amplification: T_s = T_eff * (1 + 0.75 * tau)^0.25.
-    let gh_factor = 1.0 + 0.75 * tau_gh.max(0.0);
+    // Band-saturated grey greenhouse optical depth: T_s = T_eff * (1 + 0.75 * tau)^0.25.
+    let tau_gh = 0.95 * (1.0 + raw_tau.max(0.0)).ln();
+    let gh_factor = 1.0 + 0.75 * tau_gh;
     let surface_t = ((absorbed.max(1e-6) * gh_factor) / STEFAN_BOLTZMANN).powf(0.25);
     let lapse = 0.0065 * env.terrain.mean_elevation_m.max(0.0);
     (surface_t - lapse).max(50.0)
@@ -224,7 +225,8 @@ pub fn barometric_scale_height_m(env: &EnvState, gases: &GasRegistry, gravity: f
 }
 
 /// Computes derived [`AmbientPressure`] (`total_pa`, `air_density_kg_m3`,
-/// `scale_height_m`) from cell gas amounts, molar masses, temperature, and gravity.
+/// `scale_height_m`) from cell gas column mass, molar masses, temperature, and
+/// planetary surface gravity ($P = m_{\mathrm{col}} g$, $\rho = P M / (R T)$).
 #[must_use]
 pub fn compute_ambient_pressure(
     env: &EnvState,
@@ -238,8 +240,8 @@ pub fn compute_ambient_pressure(
     }
     let temp = env.temperature_k.max(10.0);
     let mean_molar = mean_molar_mass_kg(env, gases).max(1e-4);
-    let thermal_factor = (temp / 288.0).clamp(0.25, 4.0);
-    let total_pa = total_mass * gas_mass_to_pa * thermal_factor;
+    let g_factor = (gravity / 9.806_65).max(1e-6);
+    let total_pa = total_mass * gas_mass_to_pa * g_factor;
     let air_density_kg_m3 = (total_pa * mean_molar) / (IDEAL_GAS_CONSTANT * temp);
     let scale_height_m = if gravity > 0.0 {
         IDEAL_GAS_CONSTANT * temp / (mean_molar * gravity)
@@ -317,7 +319,7 @@ mod tests {
         env.set_gas(GasKey::N2, PositiveF64::new(78.0));
         env.set_gas(GasKey::O2, PositiveF64::new(21.0));
         env.set_gas(GasKey::CO2, PositiveF64::new(1.0));
-        let p = compute_ambient_pressure(&env, &gases, 9.81, 1_000.0);
+        let p = compute_ambient_pressure(&env, &gases, 9.806_65, 1_000.0);
         assert!((p.total_pa - 100_000.0).abs() < 1.0);
         assert!(p.air_density_kg_m3 > 1.1 && p.air_density_kg_m3 < 1.3);
         assert!(p.scale_height_m > 7_500.0 && p.scale_height_m < 9_500.0);
