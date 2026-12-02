@@ -162,163 +162,212 @@
   tag => {
     show: gh.content-slide.with(
       title: [
-        Motivation & state of the art: isolated strengths, open gap
+        Motivation & state of the art: simulating at scale is hard
       ],
     )
 
-    grid(
-      columns: (1.12fr, 0.88fr),
-      gutter: 18pt,
-      block(
-        width: 100%,
-        fill: pal.bg-canvas-subtle,
-        stroke: 1pt + pal.border-muted,
-        radius: 8pt,
-        inset: 9pt,
-      )[
-        #text(
-          font: ("JetBrains Mono", "DejaVu Sans Mono"),
-          size: 12pt,
-          weight: 700,
-          fill: acc.blue.light,
-          "SIMULATION LANDSCAPE (SCALE VS. AUTONOMY)",
-        )
-        #v(4pt)
-        #align(center)[
-          #cetz.canvas(length: 1cm, {
-            import cetz.draw: *
-
-            let x0 = 1.0
-            let y0 = 0.7
-            let w = 12.0
-            let h = 4.5
-            let mx = x0 + w / 2
-            let my = y0 + h / 2
-
-            // Quadrant dividers
-            line(
-              (mx, y0),
-              (mx, y0 + h),
-              stroke: (paint: pal.border-default, thickness: 0.9pt, dash: "dashed"),
-            )
-            line(
-              (x0, my),
-              (x0 + w, my),
-              stroke: (paint: pal.border-default, thickness: 0.9pt, dash: "dashed"),
-            )
-
-            // Axes
-            line((x0, y0), (x0 + w + 0.25, y0), stroke: 1.3pt + pal.fg-default, mark: (end: ">", size: 0.2))
-            line((x0, y0), (x0, y0 + h + 0.25), stroke: 1.3pt + pal.fg-default, mark: (end: ">", size: 0.2))
-
-            content((x0 + w / 2, y0 - 0.45), text(size: 11pt, weight: 700, fill: pal.fg-muted)[
-              Spatial Scale & Throughput
-            ])
-            content((x0 - 0.5, y0 + h / 2), angle: 90deg, text(size: 11pt, weight: 700, fill: pal.fg-muted)[
-              Decision Autonomy
-            ])
-
-            // Bottom-left: Classic ABMs / ALife
-            rect(
-              (x0 + 0.25, y0 + 0.25),
-              (mx - 0.25, my - 0.25),
-              fill: pal.bg-canvas,
-              stroke: 1.2pt + acc.orange.light,
-              radius: 0.16,
-            )
-            content((x0 + w / 4, y0 + h / 4 + 0.33), text(size: 11.5pt, weight: 700, fill: acc.orange.light)[
-              Tierra · Avida · ABMs
-            ])
-            content((x0 + w / 4, y0 + h / 4 - 0.28), text(size: 9.8pt, fill: pal.fg-muted)[
-              Local rules · 10⁹+ agents explode
-            ])
-
-            // Bottom-right: Multi-Level & PBM / ODEs
-            rect(
-              (mx + 0.25, y0 + 0.25),
-              (x0 + w - 0.2, my - 0.25),
-              fill: rgb("#ddf4ff"),
-              stroke: 1.2pt + acc.blue.light,
-              radius: 0.16,
-            )
-            content((mx + w / 4, y0 + h / 4 + 0.33), text(size: 11.5pt, weight: 700, fill: acc.blue.light)[
-              ODEs · PBM & Multi-Level
-            ])
-            content((mx + w / 4, y0 + h / 4 - 0.28), text(size: 9.8pt, fill: pal.fg-muted)[
-              Latorre et al. · Bosse et al.\ Scales well · fixed rules / 0 space
-            ])
-
-            // Top-left: MARL Ecosystems
-            rect(
-              (x0 + 0.25, my + 0.25),
-              (mx - 0.25, y0 + h - 0.2),
-              fill: rgb("#fbefff"),
-              stroke: 1.2pt + acc.purple.light,
-              radius: 0.16,
-            )
-            content((x0 + w / 4, my + h / 4 + 0.33), text(size: 11.5pt, weight: 700, fill: acc.purple.light)[
-              MARL Ecosystems
-            ])
-            content((x0 + w / 4, my + h / 4 - 0.28), text(size: 9.8pt, fill: pal.fg-muted)[
-              EcoTwin · PredPreyGrass · HRL\ Adaptive · artificial rewards
-            ])
-
-            // Top-right: Target synthesis
-            rect(
-              (mx + 0.25, my + 0.25),
-              (x0 + w - 0.2, y0 + h - 0.2),
-              fill: rgb("#dafbe1"),
-              stroke: (paint: acc.green.light, thickness: 1.8pt, dash: "dashed"),
-              radius: 0.16,
-            )
-            content((mx + w / 4, my + h / 4 + 0.33), text(size: 11.5pt, weight: 700, fill: acc.green.light)[
-              PBMA + Decision Models
-            ])
-            content((mx + w / 4, my + h / 4 - 0.28), text(size: 9.8pt, fill: pal.fg-default)[
-              1M-cell Rust grid + Laya/JevK5\ Zero bespoke RL loops
-            ])
-          })
-        ]
-      ],
-      stack(
-        spacing: 6pt,
-        card(
-          none,
-          [
-            #text(size: 16pt, weight: 700, fill: acc.blue.light)[Scale Without Autonomy (ABMs · ODEs · PBM)]
-            #v(2pt)
-            #set text(size: 14pt)
-            - *Latorre et al. (2025):* multi-level OEE, fixed rules.
-            - *Bosse et al. (2012):* large-$N$ ABMs #sym.approx PBMs; ODEs erase space.
-          ],
-          accent: acc.blue.light,
-          inset: 7pt,
+    stack(
+      spacing: 8pt,
+      grid(
+        columns: (0.94fr, 1.06fr),
+        gutter: 16pt,
+        stack(
+          spacing: 6pt,
+          card(
+            none,
+            [
+              #grid(
+                columns: (1fr, auto),
+                align: horizon,
+                text(size: 15.5pt, weight: 700, fill: acc.orange.light)[Individual-Based Models],
+                text(
+                  font: ("JetBrains Mono", "DejaVu Sans Mono"),
+                  size: 13pt,
+                  weight: 700,
+                  fill: acc.orange.light,
+                )[10⁹+ Agents],
+              )
+              #v(2pt)
+              #set text(size: 13.5pt)
+              #set par(leading: 0.35em)
+              #emoji.thumb Local behavior (Tierra, Avida, classic ABMs)\
+              #emoji.thumb.down Compute explosion
+            ],
+            accent: acc.orange.light,
+            inset: 7pt,
+          ),
+          card(
+            none,
+            [
+              #grid(
+                columns: (1fr, auto),
+                align: horizon,
+                text(size: 15.5pt, weight: 700, fill: acc.blue.light)[Aggregate ODEs & PBM],
+                text(
+                  font: ("JetBrains Mono", "DejaVu Sans Mono"),
+                  size: 13pt,
+                  weight: 700,
+                  fill: acc.blue.light,
+                )[0 Space],
+              )
+              #v(2pt)
+              #set text(size: 13.5pt)
+              #set par(leading: 0.35em)
+              #emoji.thumb Effortless scaling (Latorre et al., Bosse et al.)\
+              #emoji.thumb.down Spatial erasure or fixed rules
+            ],
+            accent: acc.blue.light,
+            inset: 7pt,
+          ),
+          card(
+            none,
+            [
+              #grid(
+                columns: (1fr, auto),
+                align: horizon,
+                text(size: 15.5pt, weight: 700, fill: acc.purple.light)[Custom Multi-Agent RL],
+                text(
+                  font: ("JetBrains Mono", "DejaVu Sans Mono"),
+                  size: 13pt,
+                  weight: 700,
+                  fill: acc.purple.light,
+                )[Reward?],
+              )
+              #v(2pt)
+              #set text(size: 13.5pt)
+              #set par(leading: 0.35em)
+              #emoji.thumb Circumvents brittle rules (EcoTwin, PredPreyGrass, HRL)\
+              #emoji.thumb.down Requires artificial rewards & costly RL
+            ],
+            accent: acc.purple.light,
+            inset: 7pt,
+          ),
         ),
-        card(
-          none,
-          [
-            #text(size: 16pt, weight: 700, fill: acc.purple.light)[Autonomy Without Scale (Custom MARL)]
-            #v(2pt)
-            #set text(size: 14pt)
-            - *EcoTwin (2025) & PredPreyGrass:* avoids brittle rules, costly RL.
-            - *Homeostatic RL (2021):* intrinsic drives, still single-agent RL.
-          ],
-          accent: acc.purple.light,
-          inset: 7pt,
-        ),
-        tag("loop")[
-          #callout(
-            "The Core Scientific Gap",
-            acc.green.light,
+        tag("landscape")[
+          #block(
+            width: 100%,
+            fill: pal.bg-canvas-subtle,
+            stroke: 1pt + pal.border-muted,
+            radius: 8pt,
+            inset: 9pt,
           )[
-            #set text(size: 14pt)
-            #set par(leading: 0.35em)
-            Evolution spans *millennia* with *two-way env–pop feedback*.
-            #show: tag.with("lack", hidden: [])
-            \ We lack a *fast, reproducible* middle ground coupling *cell grids* with *pretrained decision models* (`Laya` / `JevK5`).
+            #text(
+              font: ("JetBrains Mono", "DejaVu Sans Mono"),
+              size: 12pt,
+              weight: 700,
+              fill: acc.blue.light,
+              "SIMULATION LANDSCAPE (SCALE VS. AUTONOMY)",
+            )
+            #v(4pt)
+            #align(center)[
+              #cetz.canvas(length: 1cm, {
+                import cetz.draw: *
+
+                let x0 = 1.0
+                let y0 = 0.65
+                let w = 11.4
+                let h = 4.2
+                let mx = x0 + w / 2
+                let my = y0 + h / 2
+
+                // Quadrant dividers
+                line(
+                  (mx, y0),
+                  (mx, y0 + h),
+                  stroke: (paint: pal.border-default, thickness: 0.9pt, dash: "dashed"),
+                )
+                line(
+                  (x0, my),
+                  (x0 + w, my),
+                  stroke: (paint: pal.border-default, thickness: 0.9pt, dash: "dashed"),
+                )
+
+                // Axes
+                line((x0, y0), (x0 + w + 0.25, y0), stroke: 1.3pt + pal.fg-default, mark: (end: ">", size: 0.2))
+                line((x0, y0), (x0, y0 + h + 0.25), stroke: 1.3pt + pal.fg-default, mark: (end: ">", size: 0.2))
+
+                content((x0 + w / 2, y0 - 0.42), text(size: 10.5pt, weight: 700, fill: pal.fg-muted)[
+                  Spatial Scale & Throughput
+                ])
+                content((x0 - 0.48, y0 + h / 2), angle: 90deg, text(size: 10.5pt, weight: 700, fill: pal.fg-muted)[
+                  Decision Autonomy
+                ])
+
+                // Bottom-left: Classic ABMs / ALife
+                rect(
+                  (x0 + 0.22, y0 + 0.22),
+                  (mx - 0.22, my - 0.22),
+                  fill: pal.bg-canvas,
+                  stroke: 1.2pt + acc.orange.light,
+                  radius: 0.16,
+                )
+                content((x0 + w / 4, y0 + h / 4 + 0.3), text(size: 11pt, weight: 700, fill: acc.orange.light)[
+                  Tierra · Avida · ABMs
+                ])
+                content((x0 + w / 4, y0 + h / 4 - 0.26), text(size: 9.5pt, fill: pal.fg-muted)[
+                  Local rules · 10⁹+ agents explode
+                ])
+
+                // Bottom-right: Multi-Level & PBM / ODEs
+                rect(
+                  (mx + 0.22, y0 + 0.22),
+                  (x0 + w - 0.18, my - 0.22),
+                  fill: rgb("#ddf4ff"),
+                  stroke: 1.2pt + acc.blue.light,
+                  radius: 0.16,
+                )
+                content((mx + w / 4, y0 + h / 4 + 0.3), text(size: 11pt, weight: 700, fill: acc.blue.light)[
+                  ODEs · PBM & Multi-Level
+                ])
+                content((mx + w / 4, y0 + h / 4 - 0.26), text(size: 9.5pt, fill: pal.fg-muted)[
+                  Latorre et al. · Bosse et al.\ Scales well · fixed rules / 0 space
+                ])
+
+                // Top-left: MARL Ecosystems
+                rect(
+                  (x0 + 0.22, my + 0.22),
+                  (mx - 0.22, y0 + h - 0.18),
+                  fill: rgb("#fbefff"),
+                  stroke: 1.2pt + acc.purple.light,
+                  radius: 0.16,
+                )
+                content((x0 + w / 4, my + h / 4 + 0.3), text(size: 11pt, weight: 700, fill: acc.purple.light)[
+                  MARL Ecosystems
+                ])
+                content((x0 + w / 4, my + h / 4 - 0.26), text(size: 9.5pt, fill: pal.fg-muted)[
+                  EcoTwin · PredPreyGrass · HRL\ Adaptive · artificial rewards
+                ])
+
+                // Top-right: Target synthesis
+                rect(
+                  (mx + 0.22, my + 0.22),
+                  (x0 + w - 0.18, y0 + h - 0.18),
+                  fill: rgb("#dafbe1"),
+                  stroke: (paint: acc.green.light, thickness: 1.8pt, dash: "dashed"),
+                  radius: 0.16,
+                )
+                content((mx + w / 4, my + h / 4 + 0.3), text(size: 11pt, weight: 700, fill: acc.green.light)[
+                  PBMA + Decision Models
+                ])
+                content((mx + w / 4, my + h / 4 - 0.26), text(size: 9.5pt, fill: pal.fg-default)[
+                  1M-cell Rust grid + Laya/JevK5\ Zero bespoke RL loops
+                ])
+              })
+            ]
           ]
         ],
       ),
+      tag("gap")[
+        #callout(
+          "The Core Scientific Gap",
+          acc.green.light,
+        )[
+          #set text(size: 15.5pt)
+          #set par(leading: 0.38em)
+          Real evolution unfolds over *millennia* with *two-way feedback* between environment and population.
+          We lack a *fast, extensible, reproducible* middle ground coupling *cell-population grids* with *pretrained decision models* (`Laya` / `JevK5`).
+        ]
+      ],
     )
 
     cite(<src-agentbased-populationbased-2012>, form: none)
@@ -329,8 +378,8 @@
   },
   controls: (
     (),
-    sr.apply("loop"),
-    sr.apply("lack"),
+    sr.apply("landscape"),
+    sr.apply("gap"),
   ),
 )
 
