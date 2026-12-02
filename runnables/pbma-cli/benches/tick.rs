@@ -3,9 +3,11 @@
 use std::hint::black_box;
 
 use pbma_core::grid::coords::Topology;
-use pbma_core::model::{GasId, Species, SpeciesTraits};
-use pbma_core::{TickDriver, World, WorldBuilder};
-use pbma_sim::{DiffusionStep, LogisticBehavior, OvercrowdingMigration, VecRecorder};
+use pbma_core::model::{CoreTrait, GasKey, Species, TraitVector};
+use pbma_core::{SharedRecorder, TickDriver, World, WorldBuilder};
+use pbma_sim::{
+    BiochemicalEnvInteraction, BiomechanicsMigration, EcologicalSpeciesInteraction, VecRecorder,
+};
 
 /// Builds a 1000x1000 world with one seeded species.
 fn world_1m() -> World {
@@ -13,11 +15,19 @@ fn world_1m() -> World {
         .topology(Topology::Planetary)
         .diffusion(0.14)
         .temperature_and_light(300.0, 0.5)
-        .gas(GasId::O2, 21.0)
-        .gas(GasId::CO2, 0.04)
-        .gas(GasId::H2O, 1.0)
+        .gas(GasKey::N2, 78.0)
+        .gas(GasKey::O2, 21.0)
+        .gas(GasKey::CO2, 0.5)
+        .gas(GasKey::H2O, 1.0)
+        .organic_matter(5.0)
         .seed_species_everywhere(
-            Species::new("bench", SpeciesTraits::new(300.0, 10.0, 0.1, 100.0)),
+            Species::new(
+                "bench",
+                TraitVector::default()
+                    .with(CoreTrait::OptimalTemperatureK.into(), 300.0)
+                    .with(CoreTrait::OxygenicPhototrophy.into(), 0.7)
+                    .with(CoreTrait::OxidativeDefense.into(), 0.6),
+            ),
             10.0,
         )
         .build()
@@ -26,18 +36,12 @@ fn world_1m() -> World {
 
 fn main() {
     let mut world = black_box(world_1m());
-    let recorder = std::rc::Rc::new(std::cell::RefCell::new(VecRecorder::default()));
-    struct RcRecorder(std::rc::Rc<std::cell::RefCell<VecRecorder>>);
-    impl pbma_core::ports::Recorder for RcRecorder {
-        fn record(&mut self, tick: u64, world: &World) {
-            self.0.borrow_mut().record(tick, world);
-        }
-    }
+    let recorder = SharedRecorder::new(VecRecorder::default());
     let mut driver = TickDriver::new(
-        Box::new(DiffusionStep::new(0.14)),
-        Box::new(LogisticBehavior),
-        Box::new(OvercrowdingMigration),
-        Box::new(RcRecorder(std::rc::Rc::clone(&recorder))),
+        Box::new(BiochemicalEnvInteraction::standard()),
+        Box::new(EcologicalSpeciesInteraction::standard()),
+        Box::new(BiomechanicsMigration::standard()),
+        Box::new(recorder),
     );
 
     // warmup

@@ -1,39 +1,30 @@
-//! Default simulation adapters implementing the `pbma-core` ports.
-//!
-//! Everything here is replaceable: downstream consumers implement their own
-//! `EnvironmentStep`, `PopulationBehavior`, or `MigrationPolicy` and the
-//! kernel treats them identically.
-// TODO(audit): the adapters in this crate have not been independently
-// verified yet (reviewer audit pending). Tracked in ROADMAP.md (M3 design
-// items).
+//! Pluggable experimental adapters and scenario builders implementing the
+//! `pbma-core` ports (`EnvironmentInteraction`, `SpeciesInteraction`,
+//! `MigrationPolicy`, `Recorder`, `Rng`).
 
 #![deny(missing_docs)]
 
-/// Mass-conserving gas diffusion cellular automaton.
-pub mod diffusion;
+/// Mechanistic `env <-> species` biochemistry and physiological trade-offs.
+pub mod biochemistry;
 
-/// Population growth/decline behavior.
-pub mod behavior;
+/// Biomechanical and wind-coupled dispersal adapter.
+pub mod biomechanics;
 
-/// RL-surrogate closed-form behavior (stand-in for a learned policy).
-pub mod formula;
+/// Ecological `species <-> species` competition and allometric predation.
+pub mod ecology;
 
-/// Overcrowding-driven migration.
-pub mod migration;
+/// Preconfigured planetary evolutionary experiments.
+pub mod experiments;
 
-/// Metrics recorder.
+/// Metrics and ecological insight recorders.
 pub mod recorder;
 
 /// Deterministic seedable random number generator.
 pub mod rng;
 
-/// Deterministic evolution: variant spawning and extinction pruning.
-pub mod evolution;
-
-pub use behavior::LogisticBehavior;
-pub use diffusion::DiffusionStep;
-pub use evolution::VariationEngine;
-pub use formula::FormulaBehavior;
-pub use migration::OvercrowdingMigration;
+pub use biochemistry::BiochemicalEnvInteraction;
+pub use biomechanics::BiomechanicsMigration;
+pub use ecology::EcologicalSpeciesInteraction;
+pub use experiments::{early_earth_goe_world, rugged_radiation_world};
 pub use recorder::{EcologicalMetricsRecorder, EcologicalTickMetrics, VecRecorder};
 pub use rng::SplitMixRng;

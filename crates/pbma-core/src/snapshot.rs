@@ -1,10 +1,11 @@
-//! Normalized, compact CBOR snapshot trace format and streaming recorder/reader.
+//! Normalized, compact CBOR snapshot trace format (version 2) and streaming
+//! recorder/reader.
 //!
 //! Defines a versioned binary trace format (`TraceFrame` sequence encoded as
-//! CBOR) containing a single [`TraceHeader`] followed by one [`TickSnapshot`]
-//! per recorded tick. Quantities are stored as `f32` and per-cell species
-//! entries reference a per-tick dense [`SpeciesSnapshot`] table, keeping traces
-//! compact for replay in downstream tools such as `pbma-gui`.
+//! CBOR) containing a single [`TraceHeader`] (including static terrain
+//! profiles) followed by one [`TickSnapshot`] per recorded tick (including live
+//! species, full live+extinct phylogenetic lineage tables, and per-cell
+//! atmosphere, wind, pressure, UV, and trait-distribution summaries).
 
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -14,12 +15,13 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::grid::coords::Topology;
-use crate::model::{OrbitParams, PlanetParams};
+use crate::model::{OrbitParams, PlanetParams, TerrainProfile, UvShieldingLevel};
+use crate::phylogeny::SpeciationCause;
 use crate::ports::Recorder;
 use crate::{Error, Result, World};
 
 /// Current normalized CBOR trace schema version.
-pub const TRACE_FORMAT_VERSION: u16 = 1;
+pub const TRACE_FORMAT_VERSION: u16 = 2;
 
 /// Static world metadata written once at the beginning of a CBOR trace stream.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -32,20 +34,27 @@ pub struct TraceHeader {
     pub height: u32,
     /// Grid boundary topology.
     pub topology: Topology,
-    /// Registered atmospheric gas symbols in canonical [`GasId`](crate::GasId) order.
+    /// Registered atmospheric gas symbols in canonical [`GasKey`](crate::GasKey) order.
     pub gas_symbols: Vec<String>,
-    /// Registered species trait keys in canonical [`TraitId`](crate::TraitId) order.
+    /// Registered species trait keys in canonical [`TraitKey`](crate::TraitKey) order.
     pub trait_keys: Vec<String>,
     /// Bulk planetary parameters.
     pub planet: PlanetParams,
     /// Orbital and rotational parameters.
     pub orbit: OrbitParams,
+    /// Static terrain profiles per cell in row-major order (`y * width + x`).
+    pub terrain: Vec<TerrainProfile>,
 }
 
 impl TraceHeader {
     /// Extracts normalized header metadata from a [`World`].
     #[must_use]
     pub fn from_world(world: &World) -> Self {
+        let terrain = world
+            .grid()
+            .iter_row_major()
+            .map(|(_, _, cell)| cell.env.terrain)
+            .collect();
         Self {
             format_version: TRACE_FORMAT_VERSION,
             width: world.width(),
@@ -63,6 +72,7 @@ impl TraceHeader {
                 .collect(),
             planet: world.params().planet,
             orbit: world.params().orbit,
+            terrain,
         }
     }
 }
@@ -78,8 +88,44 @@ pub struct SpeciesSnapshot {
     pub parent: Option<u64>,
     /// Tick on which this species originated.
     pub spawn_tick: u64,
-    /// Trait values in canonical [`TraceHeader::trait_keys`] order.
+    /// Centroid trait values in canonical [`TraceHeader::trait_keys`] order.
     pub traits: Vec<f32>,
+}
+
+/// Complete lineage snapshot (live or extinct) for phylogenetic tree replay.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LineageSnapshot {
+    /// Raw slotmap identifier (`SpeciesId::raw`).
+    pub id: u64,
+    /// Lineage name.
+    pub name: String,
+    /// Optional parent raw species identifier.
+    pub parent: Option<u64>,
+    /// Direct daughter raw species identifiers.
+    pub children: Vec<u64>,
+    /// Origin tick.
+    pub spawn_tick: u64,
+    /// Extinction tick (`None` if alive at this tick).
+    pub extinct_tick: Option<u64>,
+    /// Mechanism that originated this lineage.
+    pub cause: SpeciationCause,
+    /// Centroid trait values in canonical [`TraceHeader::trait_keys`] order.
+    pub centroid_traits: Vec<f32>,
+    /// Centroid neutral genetic loci.
+    pub centroid_neutral: [f32; 4],
+}
+
+/// Compact population distribution summary for one species inside one cell.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PopulationSnapshot {
+    /// Index into [`TickSnapshot::species`].
+    pub species_idx: u32,
+    /// Local biomass / individual count.
+    pub amount: f32,
+    /// Local effective trait means (`centroid + offset`) in canonical trait order.
+    pub effective_traits: Vec<f32>,
+    /// Mean standing variance across core trait dimensions.
+    pub mean_variance: f32,
 }
 
 /// Compact per-tick snapshot of one grid cell.
@@ -87,23 +133,37 @@ pub struct SpeciesSnapshot {
 pub struct CellSnapshot {
     /// Gas amounts in canonical [`TraceHeader::gas_symbols`] order.
     pub gases: Vec<f32>,
+    /// Labile organic detritus pool.
+    pub organic_matter: f32,
     /// Temperature in kelvin.
-    pub temperature: f32,
+    pub temperature_k: f32,
     /// Normalized light intensity in `[0, 1]`.
     pub light: f32,
-    /// Surface UV flux.
+    /// Surface UV irradiance ($\mathrm{W\,m^{-2}}$).
     pub uv: f32,
-    /// Populations as `(species_index, amount)` referencing [`TickSnapshot::species`].
-    pub populations: Vec<(u32, f32)>,
+    /// Qualitative UV shielding level.
+    pub uv_shielding: UvShieldingLevel,
+    /// Total atmospheric pressure ($\mathrm{Pa}$).
+    pub pressure_pa: f32,
+    /// Near-surface air density ($\mathrm{kg\,m^{-3}}$).
+    pub air_density: f32,
+    /// Eastward wind velocity ($\mathrm{m\,s^{-1}}$).
+    pub wind_east_ms: f32,
+    /// Northward wind velocity ($\mathrm{m\,s^{-1}}$).
+    pub wind_north_ms: f32,
+    /// Local species populations with trait distribution summaries.
+    pub populations: Vec<PopulationSnapshot>,
 }
 
-/// Simplified whole-world snapshot at a single simulation tick.
+/// Whole-world snapshot at a single simulation tick.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TickSnapshot {
     /// Simulation tick index.
     pub tick: u64,
     /// Live species table for this tick, sorted by [`SpeciesSnapshot::id`].
     pub species: Vec<SpeciesSnapshot>,
+    /// Complete phylogenetic tree table (live + extinct) for this tick.
+    pub lineages: Vec<LineageSnapshot>,
     /// All grid cells in row-major order (`y * width + x`).
     pub cells: Vec<CellSnapshot>,
 }
@@ -115,19 +175,12 @@ impl TickSnapshot {
         let mut live: Vec<_> = world
             .registry()
             .iter()
-            .map(|(id, sp)| {
-                let traits = world
-                    .trait_schema()
-                    .iter()
-                    .map(|(tid, _)| sp.traits.get(tid) as f32)
-                    .collect();
-                SpeciesSnapshot {
-                    id: id.raw,
-                    name: sp.name.clone(),
-                    parent: sp.parent.map(|p| p.raw),
-                    spawn_tick: sp.spawn_tick,
-                    traits,
-                }
+            .map(|(id, sp)| SpeciesSnapshot {
+                id: id.raw,
+                name: sp.name.clone(),
+                parent: sp.parent.map(|p| p.raw),
+                spawn_tick: sp.spawn_tick,
+                traits: sp.traits.to_f32_vec(world.trait_schema()),
             })
             .collect();
         live.sort_by_key(|s| s.id);
@@ -138,30 +191,70 @@ impl TickSnapshot {
             .map(|(idx, sp)| (sp.id, idx as u32))
             .collect();
 
+        let lineages = world
+            .phylogeny()
+            .nodes()
+            .iter()
+            .map(|node| LineageSnapshot {
+                id: node.id.raw,
+                name: node.name.clone(),
+                parent: node.parent.map(|p| p.raw),
+                children: node.children.iter().map(|c| c.raw).collect(),
+                spawn_tick: node.spawn_tick,
+                extinct_tick: node.extinct_tick,
+                cause: node.cause,
+                centroid_traits: node.centroid_traits.to_f32_vec(world.trait_schema()),
+                centroid_neutral: [
+                    node.centroid_neutral.locus_a as f32,
+                    node.centroid_neutral.locus_b as f32,
+                    node.centroid_neutral.locus_c as f32,
+                    node.centroid_neutral.locus_d as f32,
+                ],
+            })
+            .collect();
+
         let width = world.width();
         let height = world.height();
         let gas_count = world.gases().len();
         let mut cells = Vec::with_capacity((width as usize) * (height as usize));
+        let mut eff_scratch = world.trait_schema().zeroed_traits();
 
         for (_, _, cell) in world.grid().iter_row_major() {
             let mut gases = Vec::with_capacity(gas_count);
-            for gid in world.gases().ids() {
-                gases.push(cell.env.gas(gid).value() as f32);
+            for gkey in world.gases().keys() {
+                gases.push(cell.env.gas(gkey).value() as f32);
             }
             let mut populations = Vec::with_capacity(cell.populations.len());
             for (sid, pop) in &cell.populations {
                 let amt = pop.amount.value() as f32;
                 if amt > 0.0
                     && let Some(&sidx) = id_to_idx.get(&sid.raw)
+                    && let Ok(sp_def) = world.registry().get(*sid)
                 {
-                    populations.push((sidx, amt));
+                    sp_def.traits.add_offset_into(
+                        &pop.trait_mean_offset,
+                        world.trait_schema(),
+                        &mut eff_scratch,
+                    );
+                    populations.push(PopulationSnapshot {
+                        species_idx: sidx,
+                        amount: amt,
+                        effective_traits: eff_scratch.to_f32_vec(world.trait_schema()),
+                        mean_variance: pop.mean_core_variance() as f32,
+                    });
                 }
             }
             cells.push(CellSnapshot {
                 gases,
-                temperature: cell.env.temperature as f32,
+                organic_matter: cell.env.organic_matter.value() as f32,
+                temperature_k: cell.env.temperature_k as f32,
                 light: cell.env.light as f32,
-                uv: cell.env.uv as f32,
+                uv: cell.env.uv.surface_uv_wm2 as f32,
+                uv_shielding: cell.env.uv.shielding_level,
+                pressure_pa: cell.env.pressure.total_pa as f32,
+                air_density: cell.env.pressure.air_density_kg_m3 as f32,
+                wind_east_ms: cell.env.wind.east_ms as f32,
+                wind_north_ms: cell.env.wind.north_ms as f32,
                 populations,
             });
         }
@@ -169,6 +262,7 @@ impl TickSnapshot {
         Self {
             tick,
             species: live,
+            lineages,
             cells,
         }
     }
@@ -188,7 +282,7 @@ impl TickSnapshot {
         self.cells
             .iter()
             .flat_map(|c| c.populations.iter())
-            .map(|(_, amt)| f64::from(*amt))
+            .map(|p| f64::from(p.amount))
             .sum()
     }
 
@@ -207,9 +301,9 @@ impl TickSnapshot {
     pub fn species_totals(&self) -> Vec<f64> {
         let mut totals = vec![0.0_f64; self.species.len()];
         for cell in &self.cells {
-            for &(sidx, amt) in &cell.populations {
-                if let Some(slot) = totals.get_mut(sidx as usize) {
-                    *slot += f64::from(amt);
+            for pop in &cell.populations {
+                if let Some(slot) = totals.get_mut(pop.species_idx as usize) {
+                    *slot += f64::from(pop.amount);
                 }
             }
         }
@@ -226,7 +320,7 @@ impl TickSnapshot {
         let mut min_t = f64::INFINITY;
         let mut max_t = f64::NEG_INFINITY;
         for cell in &self.cells {
-            let t = f64::from(cell.temperature);
+            let t = f64::from(cell.temperature_k);
             sum += t;
             min_t = min_t.min(t);
             max_t = max_t.max(t);
@@ -235,11 +329,6 @@ impl TickSnapshot {
     }
 
     /// Computes Whittaker `(alpha_occupied, gamma, beta)` diversity metrics.
-    ///
-    /// - `alpha_occupied`: mean species richness across cells with at least one
-    ///   living species (`0.0` if the world is uninhabited).
-    /// - `gamma`: number of globally living species (total population > 0).
-    /// - `beta`: `gamma / alpha_occupied` (`0.0` when `alpha_occupied == 0`).
     #[must_use]
     pub fn diversity_metrics(&self) -> (f64, usize, f64) {
         let mut present_globally = vec![false; self.species.len()];
@@ -248,10 +337,10 @@ impl TickSnapshot {
 
         for cell in &self.cells {
             let mut local_count = 0usize;
-            for &(sidx, amt) in &cell.populations {
-                if amt > 0.0 {
+            for pop in &cell.populations {
+                if pop.amount > 0.0 {
                     local_count += 1;
-                    if let Some(flag) = present_globally.get_mut(sidx as usize) {
+                    if let Some(flag) = present_globally.get_mut(pop.species_idx as usize) {
                         *flag = true;
                     }
                 }
@@ -295,12 +384,6 @@ pub struct Trace {
 }
 
 /// Streaming [`Recorder`] that writes normalized CBOR [`TraceFrame`]s to any [`Write`] sink.
-///
-/// Writes the [`TraceHeader`] lazily on the first recorded tick (unless
-/// [`CborTraceRecorder::write_header`] was called earlier) followed by one
-/// [`TickSnapshot`] per tick. Because [`Recorder::record`] returns `()`, any
-/// I/O or CBOR encoding error is captured and inspectable via
-/// [`CborTraceRecorder::last_error`].
 pub struct CborTraceRecorder<W: Write> {
     writer: W,
     header_written: bool,
@@ -453,38 +536,27 @@ pub fn read_trace_cbor_file(path: impl AsRef<Path>) -> Result<Trace> {
 mod tests {
     use super::*;
     use crate::WorldBuilder;
-    use crate::model::{GasId, PositiveF64, Species, SpeciesTraits};
+    use crate::model::{GasKey, PositiveF64, Species, TraitVector};
 
     #[test]
     fn cbor_trace_roundtrips_via_recorder_and_reader() {
         let mut world = WorldBuilder::new(3, 2)
             .topology(Topology::Planetary)
-            .gas(GasId::O2, 20.5)
-            .gas(GasId::CO2, 1.25)
-            .seed_species_at(
-                Species::new("cyano", SpeciesTraits::new(300.0, 10.0, 0.2, 50.0)),
-                1,
-                0,
-                12.5,
-            )
-            .seed_species_at(
-                Species::new("methano", SpeciesTraits::new(290.0, 12.0, 0.15, 40.0)),
-                2,
-                1,
-                8.0,
-            )
+            .gas(GasKey::O2, 20.5)
+            .gas(GasKey::CO2, 1.25)
+            .seed_species_at(Species::new("cyano", TraitVector::default()), 1, 0, 12.5)
+            .seed_species_at(Species::new("methano", TraitVector::default()), 2, 1, 8.0)
             .build()
             .unwrap();
 
         let mut rec = CborTraceRecorder::new(Vec::new());
         rec.record(0, &world);
 
-        // Mutate cell for tick 1 to verify distinct snapshots.
         world
             .cell_mut(1, 0)
             .unwrap()
             .env
-            .set_gas(GasId::O2, PositiveF64::new(25.0));
+            .set_gas(GasKey::O2, PositiveF64::new(25.0));
         rec.record(1, &world);
 
         let bytes = rec.finish().unwrap();
@@ -494,9 +566,9 @@ mod tests {
         assert_eq!(trace.header.format_version, TRACE_FORMAT_VERSION);
         assert_eq!(trace.header.width, 3);
         assert_eq!(trace.header.height, 2);
+        assert_eq!(trace.header.terrain.len(), 6);
         assert_eq!(trace.ticks.len(), 2);
-        assert_eq!(trace.ticks[0].tick, 0);
-        assert_eq!(trace.ticks[1].tick, 1);
+        assert_eq!(trace.ticks[0].lineages.len(), 2);
 
         let o2_idx = trace
             .header

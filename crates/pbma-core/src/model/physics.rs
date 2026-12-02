@@ -1,7 +1,7 @@
 //! Pure planetary physics helpers: orbital insolation, ozone UV attenuation,
-//! greenhouse radiative balance, and barometric scale height.
+//! greenhouse radiative balance, ambient pressure, and barometric scale height.
 
-use crate::model::env::{EnvState, GasId, GasRegistry};
+use crate::model::env::{AmbientPressure, EnvState, GasKey, GasRegistry};
 use crate::model::params::{
     GlobalParams, IDEAL_GAS_CONSTANT, SOLAR_CONSTANT_WM2, STEFAN_BOLTZMANN,
 };
@@ -138,18 +138,19 @@ pub fn cell_insolation(
 
 /// Beer-Lambert UV transmission fraction in `(0, 1]` through atmospheric gases.
 ///
-/// Driven primarily by ozone (`O3`) optical depth via [`GasDef::uv_absorption`].
+/// Driven primarily by ozone (`O3`) optical depth via [`GasDef::uv_absorption`](crate::GasDef::uv_absorption).
 #[must_use]
 pub fn surface_uv_fraction(env: &EnvState, gases: &GasRegistry) -> f64 {
     let optical_depth: f64 = gases
         .iter()
-        .map(|(id, def)| def.uv_absorption * env.gas(id).value())
+        .map(|(key, def)| def.uv_absorption * env.gas(key).value())
         .sum();
     (-optical_depth.max(0.0)).exp()
 }
 
 /// Effective radiative equilibrium temperature in kelvin for a cell given local
-/// TOA flux, planetary Bond albedo, geothermal flux, and greenhouse optical depth.
+/// TOA flux, planetary Bond albedo (adjusted by surface cover), geothermal flux,
+/// greenhouse optical depth, and elevation lapse rate.
 #[must_use]
 pub fn radiative_equilibrium_temperature(
     toa_flux_wm2: f64,
@@ -157,22 +158,25 @@ pub fn radiative_equilibrium_temperature(
     gases: &GasRegistry,
     params: &GlobalParams,
 ) -> f64 {
-    let absorbed =
-        toa_flux_wm2 * (1.0 - params.orbit.bond_albedo) + params.planet.geothermal_flux_wm2;
+    let local_albedo =
+        (params.orbit.bond_albedo + env.terrain.surface_cover.albedo_offset()).clamp(0.05, 0.90);
+    let absorbed = toa_flux_wm2 * (1.0 - local_albedo) + params.planet.geothermal_flux_wm2;
     let tau_gh: f64 = gases
         .iter()
-        .map(|(id, def)| def.greenhouse_factor * env.gas(id).value())
+        .map(|(key, def)| def.greenhouse_factor * env.gas(key).value())
         .sum();
     // Single-layer grey greenhouse amplification: T_s = T_eff * (1 + 0.75 * tau)^0.25.
     let gh_factor = 1.0 + 0.75 * tau_gh.max(0.0);
-    ((absorbed.max(1e-6) * gh_factor) / STEFAN_BOLTZMANN).powf(0.25)
+    let surface_t = ((absorbed.max(1e-6) * gh_factor) / STEFAN_BOLTZMANN).powf(0.25);
+    let lapse = 0.0065 * env.terrain.mean_elevation_m.max(0.0);
+    (surface_t - lapse).max(50.0)
 }
 
 /// Chapman-inspired ozone formation/photolysis net tendency per step.
 ///
 /// Production scales with oxygen (`O2`) and UV flux; destruction scales with
-/// ozone (`O3`) squared (self-recombination) and UV photolysis, optionally
-/// modulated by planetary magnetic field protection against stellar wind loss.
+/// ozone (`O3`) squared (self-recombination) and UV photolysis, modulated by
+/// planetary magnetic field protection against stellar wind loss.
 #[must_use]
 pub fn ozone_net_delta(
     o2_amount: f64,
@@ -190,46 +194,69 @@ pub fn ozone_net_delta(
     production - loss
 }
 
-/// Atmospheric barometric scale height $H = R T / (M g)$ in meters.
-///
-/// Connects cell temperature, gas composition (mean molar mass), and planet
-/// gravity ($g = G M / R^2$).
-#[must_use]
-pub fn barometric_scale_height_m(env: &EnvState, gases: &GasRegistry, gravity: f64) -> f64 {
-    if gravity <= 0.0 {
-        return 0.0;
-    }
-    let total_mass = env.total_mass();
-    let mean_molar_mass = if total_mass <= 1e-12 {
-        0.029 // dry air baseline in kg/mol
-    } else {
-        let weighted: f64 = gases
-            .iter()
-            .map(|(id, def)| env.gas(id).value() * def.molar_mass_kg)
-            .sum();
-        (weighted / total_mass).max(1e-4)
-    };
-    IDEAL_GAS_CONSTANT * env.temperature.max(0.0) / (mean_molar_mass * gravity)
-}
-
 /// Mean molar mass of the cell's atmosphere in kg/mol.
 #[must_use]
 pub fn mean_molar_mass_kg(env: &EnvState, gases: &GasRegistry) -> f64 {
-    let total = env.total_mass();
+    let total = env.total_gas_mass();
     if total <= 1e-12 {
         return 0.0;
     }
     gases
         .iter()
-        .map(|(id, def)| env.gas(id).value() * def.molar_mass_kg)
+        .map(|(key, def)| env.gas(key).value() * def.molar_mass_kg)
         .sum::<f64>()
         / total
+}
+
+/// Atmospheric barometric scale height $H = R T / (M g)$ in meters.
+#[must_use]
+pub fn barometric_scale_height_m(env: &EnvState, gases: &GasRegistry, gravity: f64) -> f64 {
+    if gravity <= 0.0 {
+        return 0.0;
+    }
+    let total_mass = env.total_gas_mass();
+    let mean_molar_mass = if total_mass <= 1e-12 {
+        0.029
+    } else {
+        mean_molar_mass_kg(env, gases).max(1e-4)
+    };
+    IDEAL_GAS_CONSTANT * env.temperature_k.max(0.0) / (mean_molar_mass * gravity)
+}
+
+/// Computes derived [`AmbientPressure`] (`total_pa`, `air_density_kg_m3`,
+/// `scale_height_m`) from cell gas amounts, molar masses, temperature, and gravity.
+#[must_use]
+pub fn compute_ambient_pressure(
+    env: &EnvState,
+    gases: &GasRegistry,
+    gravity: f64,
+    gas_mass_to_pa: f64,
+) -> AmbientPressure {
+    let total_mass = env.total_gas_mass();
+    if total_mass <= 1e-12 {
+        return AmbientPressure::default();
+    }
+    let temp = env.temperature_k.max(10.0);
+    let mean_molar = mean_molar_mass_kg(env, gases).max(1e-4);
+    let thermal_factor = (temp / 288.0).clamp(0.25, 4.0);
+    let total_pa = total_mass * gas_mass_to_pa * thermal_factor;
+    let air_density_kg_m3 = (total_pa * mean_molar) / (IDEAL_GAS_CONSTANT * temp);
+    let scale_height_m = if gravity > 0.0 {
+        IDEAL_GAS_CONSTANT * temp / (mean_molar * gravity)
+    } else {
+        0.0
+    };
+    AmbientPressure {
+        total_pa,
+        air_density_kg_m3,
+        scale_height_m,
+    }
 }
 
 /// Helper to read ozone concentration directly from an [`EnvState`].
 #[must_use]
 pub fn ozone_amount(env: &EnvState) -> f64 {
-    env.gas(GasId::O3).value()
+    env.gas(GasKey::O3).value()
 }
 
 #[cfg(test)]
@@ -240,10 +267,9 @@ mod tests {
     #[test]
     fn ozone_shields_surface_uv_exponentially() {
         let gases = GasRegistry::with_defaults();
-        let mut anoxic = EnvState::new(288.0, 1.0);
+        let anoxic = EnvState::new(288.0, 1.0);
         let mut oxic = anoxic.clone();
-        oxic.set_gas(GasId::O3, PositiveF64::new(1.0));
-        anoxic.set_gas(GasId::O3, PositiveF64::ZERO);
+        oxic.set_gas(GasKey::O3, PositiveF64::new(1.0));
 
         let uv_anoxic = surface_uv_fraction(&anoxic, &gases);
         let uv_oxic = surface_uv_fraction(&oxic, &gases);
@@ -268,7 +294,7 @@ mod tests {
     #[test]
     fn equator_receives_more_diurnal_light_than_poles_at_equinox() {
         let mut params = GlobalParams::earth_like();
-        params.orbit.day_length_ticks = 0; // diurnal average
+        params.orbit.day_length_ticks = 0;
         let orb = orbital_state(0, &params);
         let eq = cell_insolation(0.0, 0.0, &orb, &params);
         let pole = cell_insolation(std::f64::consts::FRAC_PI_2 - 0.05, 0.0, &orb, &params);
@@ -285,15 +311,15 @@ mod tests {
     }
 
     #[test]
-    fn scale_height_matches_earth_order_of_magnitude() {
+    fn scale_height_and_pressure_match_earth_order_of_magnitude() {
         let gases = GasRegistry::with_defaults();
         let mut env = EnvState::new(288.0, 1.0);
-        env.set_gas(GasId::N2, PositiveF64::new(78.0));
-        env.set_gas(GasId::O2, PositiveF64::new(21.0));
-        let h = barometric_scale_height_m(&env, &gases, 9.81);
-        assert!(
-            h > 7_500.0 && h < 9_500.0,
-            "Earth scale height ~8.5km, got {h}"
-        );
+        env.set_gas(GasKey::N2, PositiveF64::new(78.0));
+        env.set_gas(GasKey::O2, PositiveF64::new(21.0));
+        env.set_gas(GasKey::CO2, PositiveF64::new(1.0));
+        let p = compute_ambient_pressure(&env, &gases, 9.81, 1_000.0);
+        assert!((p.total_pa - 100_000.0).abs() < 1.0);
+        assert!(p.air_density_kg_m3 > 1.1 && p.air_density_kg_m3 < 1.3);
+        assert!(p.scale_height_m > 7_500.0 && p.scale_height_m < 9_500.0);
     }
 }

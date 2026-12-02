@@ -335,7 +335,7 @@ impl ReplayApp {
                 let val = cell_scalar(snap, cell, &self.layer);
                 response.on_hover_text(format!(
                     "({hx}, {hy}) val={val:.3} T={:.2}K L={:.2}",
-                    cell.temperature, cell.light
+                    cell.temperature_k, cell.light
                 ));
             }
         }
@@ -387,7 +387,7 @@ impl ReplayApp {
                 && let Some(cell) = snap.cell(trace.header.width, x, y)
             {
                 ui.label(format!("Coords: ({x}, {y})"));
-                ui.label(format!("Temperature: {:.2} K", cell.temperature));
+                ui.label(format!("Temperature: {:.2} K", cell.temperature_k));
                 ui.label(format!("Light: {:.3} | UV: {:.3}", cell.light, cell.uv));
                 for (gi, sym) in trace.header.gas_symbols.iter().enumerate() {
                     if let Some(val) = cell.gases.get(gi) {
@@ -398,12 +398,12 @@ impl ReplayApp {
                 if cell.populations.is_empty() {
                     ui.label("  (empty)");
                 } else {
-                    for &(sidx, amt) in &cell.populations {
+                    for pop in &cell.populations {
                         let name = snap
                             .species
-                            .get(sidx as usize)
+                            .get(pop.species_idx as usize)
                             .map_or("?", |s| s.name.as_str());
-                        ui.label(format!("  {name}: {amt:.3}"));
+                        ui.label(format!("  {name}: {:.3}", pop.amount));
                     }
                 }
             }

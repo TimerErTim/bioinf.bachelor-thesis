@@ -1,18 +1,32 @@
-//! Headless PBMA runner: config -> tick loop -> CSV metrics.
+//! Headless PBMA runner: scenario/config -> tick loop -> CSV metrics + optional CBOR trace.
 
 use std::io::{BufWriter, Write};
 use std::path::PathBuf;
 
-use pbma_core::grid::coords::Topology;
-use pbma_core::model::{GasId, Species, SpeciesTraits};
-use pbma_core::{CborTraceRecorder, MultiRecorder, SharedRecorder, TickDriver, WorldBuilder};
-use pbma_sim::{DiffusionStep, LogisticBehavior, OvercrowdingMigration, VecRecorder};
+use pbma_core::{CborTraceRecorder, MultiRecorder, SharedRecorder, TickDriver};
+use pbma_sim::{
+    BiochemicalEnvInteraction, BiomechanicsMigration, EcologicalMetricsRecorder,
+    EcologicalSpeciesInteraction, early_earth_goe_world, rugged_radiation_world,
+};
 use serde::Deserialize;
+
+/// Built-in planetary scenario preset.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Scenario {
+    /// Anoxic Early Earth / Great Oxidation Event world.
+    #[default]
+    EarlyEarth,
+    /// Oxygenated rugged highland world for exaptation & flight dispersal.
+    RuggedRadiation,
+}
 
 /// Simulation configuration, loaded from a TOML file or built from CLI args.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    /// Scenario preset (`early-earth` or `rugged-radiation`).
+    pub scenario: Scenario,
     /// World width in cells.
     pub width: u32,
     /// World height in cells.
@@ -21,12 +35,8 @@ pub struct Config {
     pub ticks: u64,
     /// Seed for deterministic runs.
     pub seed: u64,
-    /// Diffusion fraction per neighbor pair.
-    pub diffusion: f64,
-    /// Initial temperature in kelvin for all cells.
-    pub initial_temperature: f64,
-    /// Initial light intensity for all cells, in [0, 1].
-    pub initial_light: f64,
+    /// Optional diffusion rate override.
+    pub diffusion: Option<f64>,
     /// Optional CSV output path; stdout when absent.
     pub output: Option<PathBuf>,
     /// Optional CBOR trace output path for `pbma-gui` replay.
@@ -36,13 +46,12 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            width: 100,
-            height: 100,
+            scenario: Scenario::EarlyEarth,
+            width: 64,
+            height: 32,
             ticks: 100,
             seed: 42,
-            diffusion: 0.14,
-            initial_temperature: 300.0,
-            initial_light: 0.5,
+            diffusion: None,
             output: None,
             cbor_output: None,
         }
@@ -52,6 +61,7 @@ impl Default for Config {
 fn main() {
     let mut config = Config::default();
     let mut cbor_override: Option<PathBuf> = None;
+    let mut scenario_override: Option<Scenario> = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         if arg == "--config" {
@@ -62,6 +72,17 @@ fn main() {
         } else if arg == "--cbor" {
             let path = args.next().unwrap_or_else(|| die("--cbor needs a path"));
             cbor_override = Some(PathBuf::from(path));
+        } else if arg == "--scenario" {
+            let name = args
+                .next()
+                .unwrap_or_else(|| die("--scenario needs a name"));
+            scenario_override = Some(match name.as_str() {
+                "early-earth" => Scenario::EarlyEarth,
+                "rugged-radiation" => Scenario::RuggedRadiation,
+                _ => die(&format!(
+                    "unknown scenario {name:?} (expected 'early-earth' or 'rugged-radiation')"
+                )),
+            });
         } else if arg == "--help" || arg == "-h" {
             print_help();
             return;
@@ -69,33 +90,31 @@ fn main() {
             die(&format!("unknown argument {arg:?} (try --help)"));
         }
     }
-    if cbor_override.is_some() {
-        config.cbor_output = cbor_override;
+    if let Some(cbor) = cbor_override {
+        config.cbor_output = Some(cbor);
+    }
+    if let Some(sc) = scenario_override {
+        config.scenario = sc;
     }
 
     run(config);
 }
 
 fn run(config: Config) {
-    let mut world = WorldBuilder::new(config.width, config.height)
-        .topology(Topology::Planetary)
-        .diffusion(config.diffusion)
-        .temperature_and_light(config.initial_temperature, config.initial_light)
-        .gas(GasId::O2, 21.0)
-        .gas(GasId::CO2, 0.04)
-        .gas(GasId::H2O, 1.0)
-        .seed_species_everywhere(
-            Species::new(
-                "pioneer",
-                SpeciesTraits::new(config.initial_temperature, 10.0, 0.1, 100.0),
-            ),
-            10.0,
-        )
-        .build()
-        .unwrap_or_else(|e| die(&format!("build world: {e}")));
+    let (mut world, mut physics, evolution) = match config.scenario {
+        Scenario::EarlyEarth => early_earth_goe_world(config.width, config.height, config.seed),
+        Scenario::RuggedRadiation => {
+            rugged_radiation_world(config.width, config.height, config.seed)
+        }
+    }
+    .unwrap_or_else(|e| die(&format!("build world: {e}")));
 
-    let shared_csv = SharedRecorder::new(VecRecorder::default());
-    let mut multi = MultiRecorder::new().with(shared_csv.clone());
+    if let Some(diff) = config.diffusion {
+        physics.diffusion_rate = diff;
+    }
+
+    let shared_metrics = SharedRecorder::new(EcologicalMetricsRecorder::new());
+    let mut multi = MultiRecorder::new().with(shared_metrics.clone());
     let cbor_handle = config.cbor_output.as_ref().map(|path| {
         let file = std::fs::File::create(path)
             .unwrap_or_else(|e| die(&format!("create {}: {e}", path.display())));
@@ -105,11 +124,13 @@ fn run(config: Config) {
     });
 
     let mut driver = TickDriver::new(
-        Box::new(DiffusionStep::new(config.diffusion)),
-        Box::new(LogisticBehavior),
-        Box::new(OvercrowdingMigration),
+        Box::new(BiochemicalEnvInteraction::standard()),
+        Box::new(EcologicalSpeciesInteraction::standard()),
+        Box::new(BiomechanicsMigration::standard()),
         Box::new(multi),
-    );
+    )
+    .with_physics_config(physics)
+    .with_evolution_config(evolution);
 
     for tick in 0..config.ticks {
         driver.tick(&mut world, tick);
@@ -127,25 +148,28 @@ fn run(config: Config) {
             .unwrap_or_else(|e| die(&format!("flush cbor trace: {e}")));
     }
 
+    let csv = {
+        let guard = shared_metrics
+            .lock()
+            .unwrap_or_else(|e| die(&format!("metrics lock: {e}")));
+        guard.to_csv()
+    };
+
     let mut out: Box<dyn Write> = match &config.output {
         Some(path) => Box::new(
             std::fs::File::create(path).unwrap_or_else(|e| die(&format!("create {path:?}: {e}"))),
         ),
         None => Box::new(std::io::stdout().lock()),
     };
-    writeln!(out, "tick,metric,value").unwrap_or_else(|e| die(&format!("write csv: {e}")));
-    let mut csv_guard = shared_csv
-        .lock()
-        .unwrap_or_else(|e| die(&format!("csv lock: {e}")));
-    for (tick, metric, value) in csv_guard.drain() {
-        writeln!(out, "{tick},{metric},{value}")
-            .unwrap_or_else(|e| die(&format!("write csv: {e}")));
-    }
+    out.write_all(csv.as_bytes())
+        .unwrap_or_else(|e| die(&format!("write csv: {e}")));
 }
 
 fn print_help() {
-    println!("pbma-cli [--config <config.toml>] [--cbor <trace.cbor>]");
-    println!("Runs the population-based multi-agent simulation and emits CSV metrics.");
+    println!(
+        "pbma-cli [--config <config.toml>] [--scenario early-earth|rugged-radiation] [--cbor <trace.cbor>]"
+    );
+    println!("Runs the evolutionary PBMA simulation and emits ecological CSV metrics.");
 }
 
 fn die(message: &str) -> ! {
