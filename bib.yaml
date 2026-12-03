@@ -510,3 +510,13 @@ src:liebig-1840:
   publisher: Friedrich Vieweg und Sohn
   location: Braunschweig
 
+src:coronavirus-pictogram:
+  type: artwork
+  url:
+    value: https://commons.wikimedia.org/wiki/File:Corona_virus_icon.svg
+    date: 2026-12-03
+  date: 2022-11-13
+  title: Coronavirus reminiscent icon
+  organization: Wikipedia
+  author:
+    - Nux, Maciej

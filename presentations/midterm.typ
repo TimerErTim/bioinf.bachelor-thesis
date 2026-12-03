@@ -43,6 +43,7 @@
 #let pal = gh.gh-light
 #let acc = gh.gh-accents
 #let eval-data = json("data/midterm_eval.json")
+#let ai-label = image("../assets/ai_label.png", height: 24pt)
 
 #let card(
   heading,
@@ -175,6 +176,7 @@
           [
             #set align(center)
             #image("assets/Corona_virus_icon.svg", height: 35%)
+            #cite(<src:coronavirus-pictogram>, form: none)
           ],
           kicker: "Micro-Scale · Rapid",
           accent: acc.purple.light,
@@ -182,6 +184,7 @@
         card(
           "Historical Earth",
           [
+            #place(right + bottom, ai-label)
             #set align(center)
             #image("assets/globe_picto.png", height: 35%)
           ],
@@ -191,6 +194,7 @@
         card(
           "Exoplanet Habitability",
           [
+            #place(right + bottom, ai-label)
             #set align(center)
             #image("assets/exoplanet_picto.png", height: 35%)
           ],
@@ -611,7 +615,7 @@
 )
 
 // ------------------------------------------------------------
-// 05 — Live Simulation Output: Multi-Gas Mixture & Competitive Biogeography (~0:55)
+// Live Simulation Output: Multi-Gas Mixture & Competitive Biogeography (~0:55)
 // ------------------------------------------------------------
 #scene(
   tag => {
@@ -729,7 +733,7 @@
           )
           #v(6pt)
           #align(center)[
-            #cetz.canvas(length: 0.35cm, {
+            #cetz.canvas(length: 0.45cm, {
               import cetz.draw: *
               for (y, row) in goe-rows.enumerate() {
                 for (x, ch) in row.clusters().enumerate() {
@@ -787,67 +791,7 @@
 )
 
 // ------------------------------------------------------------
-// 06 — Target Hypothesis: Hyperoptimal vs. Harsh Biodiversity (~0:50)
-// ------------------------------------------------------------
-#scene(
-  tag => {
-    show: gh.content-slide.with(
-      title: "Evaluation scenario: testing the homogenization hypothesis",
-    )
-
-    grid(
-      columns: (1fr, 1fr),
-      gutter: 22pt,
-      card(
-        "Uniform Ideal Conditions",
-        [
-          #text(
-            font: ("JetBrains Mono", "DejaVu Sans Mono"),
-            size: 32pt,
-            weight: 700,
-            fill: acc.green.light,
-            $"Local" approx "Global"$,
-          )
-          #v(10pt)
-          - Warm, resource-rich, zero harsh barriers.
-          - Super-generalists outcompete specialists globally.
-          - *Prediction:* every region converges to same species set.
-        ],
-        kicker: "Regime A: Hyperoptimal World",
-        accent: acc.green.light,
-      ),
-      tag("harsh")[
-        #card(
-          "Heterogeneous Barriers",
-          [
-            #text(
-              font: ("JetBrains Mono", "DejaVu Sans Mono"),
-              size: 32pt,
-              weight: 700,
-              fill: acc.orange.light,
-              $"Local" < "Global"$,
-            )
-            #v(10pt)
-            - Strong thermal, UV, and chemical gradients.
-            - Local niches isolate specialized populations.
-            - *Prediction:* high global differentiation.
-          ],
-          kicker: "Regime B: Harsh World",
-          accent: acc.orange.light,
-        )
-      ],
-    )
-
-    cite(<src:whittaker-alpha-beta-diversity>, form: none)
-  },
-  controls: (
-    (),
-    sr.apply("harsh"),
-  ),
-)
-
-// ------------------------------------------------------------
-// 07 — Current Results: Verified Kernel & Coupled Dynamics (~1:35)
+// Current Results: Verified Kernel & Coupled Dynamics (~1:35)
 // ------------------------------------------------------------
 #scene(
   tag => {
@@ -866,7 +810,7 @@
     stack(
       spacing: 14pt,
       grid(
-        columns: (2fr, 2fr, 1fr),
+        columns: (2fr, 2fr),
         gutter: 14pt,
         block(
           width: 100%,
@@ -1118,6 +1062,66 @@
   controls: (
     (),
     sr.apply("popgraph"),
+  ),
+)
+
+// ------------------------------------------------------------
+// Target Hypothesis: Hyperoptimal vs. Harsh Biodiversity (~0:50)
+// ------------------------------------------------------------
+#scene(
+  tag => {
+    show: gh.content-slide.with(
+      title: "Evaluation scenario: testing the homogenization hypothesis",
+    )
+
+    grid(
+      columns: (1fr, 1fr),
+      gutter: 22pt,
+      card(
+        "Uniform Ideal Conditions",
+        [
+          #text(
+            font: ("JetBrains Mono", "DejaVu Sans Mono"),
+            size: 32pt,
+            weight: 700,
+            fill: acc.green.light,
+            $"Local" approx "Global"$,
+          )
+          #v(10pt)
+          - Warm, resource-rich, zero harsh barriers.
+          - Super-generalists outcompete specialists globally.
+          - *Prediction:* every region converges to same species set.
+        ],
+        kicker: "Regime A: Hyperoptimal World",
+        accent: acc.green.light,
+      ),
+      tag("harsh")[
+        #card(
+          "Heterogeneous Barriers",
+          [
+            #text(
+              font: ("JetBrains Mono", "DejaVu Sans Mono"),
+              size: 32pt,
+              weight: 700,
+              fill: acc.orange.light,
+              $"Local" < "Global"$,
+            )
+            #v(10pt)
+            - Strong thermal, UV, and chemical gradients.
+            - Local niches isolate specialized populations.
+            - *Prediction:* high global differentiation.
+          ],
+          kicker: "Regime B: Harsh World",
+          accent: acc.orange.light,
+        )
+      ],
+    )
+
+    cite(<src:whittaker-alpha-beta-diversity>, form: none)
+  },
+  controls: (
+    (),
+    sr.apply("harsh"),
   ),
 )
 
