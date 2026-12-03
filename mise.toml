@@ -8,7 +8,7 @@ idiomatic_version_file_enable_tools = ["rust"]
 
 [env]
 TYPST_ROOT = "{{config_root}}"
-TYPST_FONT_PATHS = "{{config_root}}/thesis/fonts"
+TYPST_FONT_PATHS = "{{config_root}}/assets/fonts"
 
 [vars]
 THESIS_TITLE = "A population-based multi-agent framework for simulating large-scale evolution dynamics with decision models in discrete environments"
