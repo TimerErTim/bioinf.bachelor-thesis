@@ -74,7 +74,11 @@ Evolutionary mechanics live in `pbma-core` so individual concrete experiments do
 
 ---
 
-## 6. Deferred GUI Requirements (Stored for Later)
+## 6. Long-Horizon Scaling, Universal Traits, Distance Phylogeny & Predictability RL (ADR-7–ADR-14)
+
+The full decision rationale and mutually exclusive trade-offs extending this design to 5,000+ tick horizons, MTE parameter reduction, universal 13-axis biophysical traits (microbes $\to$ aquatic macrofauna $\to$ terrestrial fauna $\to$ endothermic fliers), distribution-aware distance phylogenetics (`Hellinger` / `NeighborJoining`), CBOR v3 traces, and non-DL Predictive-Information RL are recorded in [ADRS.md](./ADRS.md) and archived in [BRAINSTORM_ARCHIVE.md](./BRAINSTORM_ARCHIVE.md).
+
+## 7. Deferred GUI Requirements (Stored for Later)
 
 `runnables/pbma-gui` is only synced to compile against the new trace schema (`TRACE_FORMAT_VERSION = 2`) for now. When GUI feature work resumes, its **highest priority** is:
 1. **Live / Interactive Phylogenetic Tree View** (rendering parent-child speciation splits, extinction endpoints, patristic branch lengths, and compatibility clusters directly from `TraceHeader` / `TickSnapshot` lineage tables).
