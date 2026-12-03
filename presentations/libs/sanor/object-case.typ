@@ -23,7 +23,7 @@
 #let case(
   /// Named stylers and positional wrapper functions.
   /// -> any
-  ..modifiers
+  ..modifiers,
 ) = {
   let stylers = modifiers.named()
   let wrappers = modifiers.pos()
@@ -82,11 +82,11 @@
   /// -> function
   func,
   /// The case to use when the object is hidden.
-  /// -> case | function 
-  hidden: case(hide), 
+  /// -> case | function
+  hidden: case(hide),
   /// Named cases defining different states.
   /// -> arguments
-  ..defined-cases
+  ..defined-cases,
 ) = {
   assert(defined-cases.pos() == (), message: "Unexpected positional arguments")
 

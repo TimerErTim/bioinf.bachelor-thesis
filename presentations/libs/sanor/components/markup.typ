@@ -1,13 +1,13 @@
 #import "component.typ"
 
 /// Markup component constructor
-/// 
+///
 /// Example usage:
 /// ```typ
-/// #import components.markup as mc 
-/// #let new-markup-component = mc.new("name", func) 
+/// #import components.markup as mc
+/// #let new-markup-component = mc.new("name", func)
 /// ```
-/// 
+///
 /// -> object
 #let new(
   /// Default name for the component

@@ -2,13 +2,13 @@
 #import "component.typ"
 
 /// CeTZ component constructor
-/// 
+///
 /// Example usage:
-/// ```typ 
-/// #import components.cetz as cc 
+/// ```typ
+/// #import components.cetz as cc
 /// #let new-cetz-component = cc.new("name", func)
 /// ```
-/// 
+///
 /// -> object
 #let new(
   /// Default name of the component

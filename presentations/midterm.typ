@@ -244,7 +244,11 @@
               #grid(
                 columns: (1fr, auto),
                 align: horizon,
-                text(size: 15.5pt, weight: 700, fill: acc.orange.light)[Individual-Based Models],
+                text(
+                  size: 15.5pt,
+                  weight: 700,
+                  fill: acc.orange.light,
+                )[Individual-Based Models],
                 text(
                   font: ("JetBrains Mono", "DejaVu Sans Mono"),
                   size: 13pt,
@@ -267,7 +271,11 @@
               #grid(
                 columns: (1fr, auto),
                 align: horizon,
-                text(size: 15.5pt, weight: 700, fill: acc.blue.light)[Aggregate ODEs & PBM],
+                text(
+                  size: 15.5pt,
+                  weight: 700,
+                  fill: acc.blue.light,
+                )[Aggregate ODEs & PBM],
                 text(
                   font: ("JetBrains Mono", "DejaVu Sans Mono"),
                   size: 13pt,
@@ -290,7 +298,11 @@
               #grid(
                 columns: (1fr, auto),
                 align: horizon,
-                text(size: 15.5pt, weight: 700, fill: acc.purple.light)[Custom Multi-Agent RL],
+                text(
+                  size: 15.5pt,
+                  weight: 700,
+                  fill: acc.purple.light,
+                )[Custom Multi-Agent RL],
                 text(
                   font: ("JetBrains Mono", "DejaVu Sans Mono"),
                   size: 13pt,
@@ -339,22 +351,48 @@
                 line(
                   (mx, y0),
                   (mx, y0 + h),
-                  stroke: (paint: pal.border-default, thickness: 0.9pt, dash: "dashed"),
+                  stroke: (
+                    paint: pal.border-default,
+                    thickness: 0.9pt,
+                    dash: "dashed",
+                  ),
                 )
                 line(
                   (x0, my),
                   (x0 + w, my),
-                  stroke: (paint: pal.border-default, thickness: 0.9pt, dash: "dashed"),
+                  stroke: (
+                    paint: pal.border-default,
+                    thickness: 0.9pt,
+                    dash: "dashed",
+                  ),
                 )
 
                 // Axes
-                line((x0, y0), (x0 + w + 0.25, y0), stroke: 1.3pt + pal.fg-default, mark: (end: ">", size: 0.2))
-                line((x0, y0), (x0, y0 + h + 0.25), stroke: 1.3pt + pal.fg-default, mark: (end: ">", size: 0.2))
+                line(
+                  (x0, y0),
+                  (x0 + w + 0.25, y0),
+                  stroke: 1.3pt + pal.fg-default,
+                  mark: (end: ">", size: 0.2),
+                )
+                line(
+                  (x0, y0),
+                  (x0, y0 + h + 0.25),
+                  stroke: 1.3pt + pal.fg-default,
+                  mark: (end: ">", size: 0.2),
+                )
 
-                content((x0 + w / 2, y0 - 0.42), text(size: 10.5pt, weight: 700, fill: pal.fg-muted)[
+                content((x0 + w / 2, y0 - 0.42), text(
+                  size: 10.5pt,
+                  weight: 700,
+                  fill: pal.fg-muted,
+                )[
                   Spatial Scale & Throughput
                 ])
-                content((x0 - 0.48, y0 + h / 2), angle: 90deg, text(size: 10.5pt, weight: 700, fill: pal.fg-muted)[
+                content((x0 - 0.48, y0 + h / 2), angle: 90deg, text(
+                  size: 10.5pt,
+                  weight: 700,
+                  fill: pal.fg-muted,
+                )[
                   Decision Autonomy
                 ])
 
@@ -366,10 +404,17 @@
                   stroke: 1.2pt + acc.orange.light,
                   radius: 0.16,
                 )
-                content((x0 + w / 4, y0 + h / 4 + 0.3), text(size: 11pt, weight: 700, fill: acc.orange.light)[
+                content((x0 + w / 4, y0 + h / 4 + 0.3), text(
+                  size: 11pt,
+                  weight: 700,
+                  fill: acc.orange.light,
+                )[
                   Tierra · Avida · ABMs
                 ])
-                content((x0 + w / 4, y0 + h / 4 - 0.26), text(size: 9.5pt, fill: pal.fg-muted)[
+                content((x0 + w / 4, y0 + h / 4 - 0.26), text(
+                  size: 9.5pt,
+                  fill: pal.fg-muted,
+                )[
                   Local rules · 10⁹+ agents explode
                 ])
 
@@ -381,10 +426,17 @@
                   stroke: 1.2pt + acc.blue.light,
                   radius: 0.16,
                 )
-                content((mx + w / 4, y0 + h / 4 + 0.3), text(size: 11pt, weight: 700, fill: acc.blue.light)[
+                content((mx + w / 4, y0 + h / 4 + 0.3), text(
+                  size: 11pt,
+                  weight: 700,
+                  fill: acc.blue.light,
+                )[
                   ODEs · PBM & Multi-Level
                 ])
-                content((mx + w / 4, y0 + h / 4 - 0.26), text(size: 9.5pt, fill: pal.fg-muted)[
+                content((mx + w / 4, y0 + h / 4 - 0.26), text(
+                  size: 9.5pt,
+                  fill: pal.fg-muted,
+                )[
                   Latorre et al. · Bosse et al.\ Scales well · fixed rules / 0 space
                 ])
 
@@ -396,10 +448,17 @@
                   stroke: 1.2pt + acc.purple.light,
                   radius: 0.16,
                 )
-                content((x0 + w / 4, my + h / 4 + 0.3), text(size: 11pt, weight: 700, fill: acc.purple.light)[
+                content((x0 + w / 4, my + h / 4 + 0.3), text(
+                  size: 11pt,
+                  weight: 700,
+                  fill: acc.purple.light,
+                )[
                   MARL Ecosystems
                 ])
-                content((x0 + w / 4, my + h / 4 - 0.26), text(size: 9.5pt, fill: pal.fg-muted)[
+                content((x0 + w / 4, my + h / 4 - 0.26), text(
+                  size: 9.5pt,
+                  fill: pal.fg-muted,
+                )[
                   EcoTwin · PredPreyGrass · HRL\ Adaptive · artificial rewards
                 ])
 
@@ -408,17 +467,28 @@
                   (mx + 0.22, my + 0.22),
                   (x0 + w - 0.18, y0 + h - 0.18),
                   fill: rgb("#dafbe1"),
-                  stroke: (paint: acc.green.light, thickness: 1.8pt, dash: "dashed"),
+                  stroke: (
+                    paint: acc.green.light,
+                    thickness: 1.8pt,
+                    dash: "dashed",
+                  ),
                   radius: 0.16,
                 )
-                content((mx + w / 4, my + h / 4 + 0.3), text(size: 11pt, weight: 700, fill: acc.green.light)[
+                content((mx + w / 4, my + h / 4 + 0.3), text(
+                  size: 11pt,
+                  weight: 700,
+                  fill: acc.green.light,
+                )[
                   #show: place.with(center + bottom, dy: 1.5mm)
                   #show: box.with(width: 6cm)
                   #set par(justify: true)
                   #title.slice(0, count: 58)
                   ...
                 ])
-                content((mx + w / 4, my + h / 4 - 0.26), text(size: 9.5pt, fill: pal.fg-default)[
+                content((mx + w / 4, my + h / 4 - 0.26), text(
+                  size: 9.5pt,
+                  fill: pal.fg-default,
+                )[
                   Cellular Automaton + Decision Models\ No Runtime RL Loops
                 ])
               })
@@ -949,7 +1019,13 @@
         ],
         // Graph 2: Coupled 3-species GOE competition & O3/UV feedback from JSON
         tag("popgraph")[
-          #block(width: 100%, fill: pal.bg-canvas-subtle, stroke: 1pt + pal.border-muted, radius: 8pt, inset: 12pt)[
+          #block(
+            width: 100%,
+            fill: pal.bg-canvas-subtle,
+            stroke: 1pt + pal.border-muted,
+            radius: 8pt,
+            inset: 12pt,
+          )[
             #text(
               font: ("JetBrains Mono", "DejaVu Sans Mono"),
               size: 12.5pt,
@@ -980,7 +1056,10 @@
                     lbl,
                   ))
                 }
-                content((x0 - 0.2, y0 + h + 0.35), anchor: "east", text(size: 11pt, fill: pal.fg-subtle)[Pop])
+                content((x0 - 0.2, y0 + h + 0.35), anchor: "east", text(
+                  size: 11pt,
+                  fill: pal.fg-subtle,
+                )[Pop])
 
                 // Right Y-axis for UV (0..25 W/m^2)
                 for (uv, lbl) in ((0, "0"), (12.5, "12.5"), (25, "25")) {
@@ -992,12 +1071,19 @@
                     lbl,
                   ))
                 }
-                content((x0 + w + 0.2, y0 + h + 0.35), anchor: "west", text(size: 10.5pt, fill: acc.purple.light)[UV])
+                content((x0 + w + 0.2, y0 + h + 0.35), anchor: "west", text(
+                  size: 10.5pt,
+                  fill: acc.purple.light,
+                )[UV])
 
                 // Axes
                 line((x0, y0), (x0 + w, y0), stroke: 1pt + pal.fg-default)
                 line((x0, y0), (x0, y0 + h), stroke: 1pt + pal.fg-default)
-                line((x0 + w, y0), (x0 + w, y0 + h), stroke: 0.8pt + acc.purple.light)
+                line(
+                  (x0 + w, y0),
+                  (x0 + w, y0 + h),
+                  stroke: 0.8pt + acc.purple.light,
+                )
 
                 // X ticks
                 for tk in (0, 45, 90, 135, 180) {
@@ -1009,17 +1095,35 @@
                     [#tk],
                   ))
                 }
-                content((x0 + w / 2, y0 - 0.62), text(size: 10.5pt, fill: pal.fg-subtle)[Simulation Ticks])
+                content((x0 + w / 2, y0 - 0.62), text(
+                  size: 10.5pt,
+                  fill: pal.fg-subtle,
+                )[Simulation Ticks])
 
-                let pt-pop(t, v) = (x0 + (t / max-tick) * w, y0 + (v / max-pop) * h)
-                let pt-uv(t, uv) = (x0 + (t / max-tick) * w, y0 + (uv / max-uv) * h)
+                let pt-pop(t, v) = (
+                  x0 + (t / max-tick) * w,
+                  y0 + (v / max-pop) * h,
+                )
+                let pt-uv(t, uv) = (
+                  x0 + (t / max-tick) * w,
+                  y0 + (uv / max-uv) * h,
+                )
 
                 let meth-pts = goe-series.map(r => pt-pop(r.tick, r.methanogen))
-                let cyano-pts = goe-series.map(r => pt-pop(r.tick, r.cyanobacteria))
+                let cyano-pts = goe-series.map(r => pt-pop(
+                  r.tick,
+                  r.cyanobacteria,
+                ))
                 let aerobe-pts = goe-series.map(r => pt-pop(r.tick, r.aerobe))
-                let uv-pts = goe-series.filter(r => r.tick > 0).map(r => pt-uv(r.tick, r.mean_uv))
+                let uv-pts = goe-series
+                  .filter(r => r.tick > 0)
+                  .map(r => pt-uv(r.tick, r.mean_uv))
 
-                line(..uv-pts, stroke: (paint: acc.purple.light, thickness: 2pt, dash: "dashed"))
+                line(..uv-pts, stroke: (
+                  paint: acc.purple.light,
+                  thickness: 2pt,
+                  dash: "dashed",
+                ))
                 line(..meth-pts, stroke: 2.4pt + acc.orange.light)
                 line(..cyano-pts, stroke: 2.4pt + acc.green.light)
                 line(..aerobe-pts, stroke: 2.4pt + acc.blue.light)
@@ -1180,14 +1284,18 @@
             columns: (1fr, 1fr),
             align: center,
             gutter: 10pt,
-            align(horizon, stack(dir: ltr, spacing: 0.5em, 
+            align(horizon, stack(
+              dir: ltr,
+              spacing: 0.5em,
               text(fill: pal.success, sym.arrow.t, size: 1.5em),
               [Scientific measurability],
             )),
-            align(horizon, stack(dir: ltr, spacing: 0.5em, 
+            align(horizon, stack(
+              dir: ltr,
+              spacing: 0.5em,
               text(fill: pal.danger, sym.arrow.b, size: 1.5em),
               [Extra simulation features],
-            ))
+            )),
           )
         ]
       ],
@@ -1238,7 +1346,7 @@
             ]
           ]
           #v(10pt)
-          Path forward: *distillation*\ 
+          Path forward: *distillation*\
           Query Jev or similar on state space, extract fast formulas.
         ],
         kicker: "Performance Bottleneck",

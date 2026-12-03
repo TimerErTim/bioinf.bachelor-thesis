@@ -1,6 +1,6 @@
-#import "sanor.typ": slide, pause, tag, set-option, scene
-#import "object-case.typ": case, object,
-#import "rules.typ": apply, once, revert, cover, force, clear
+#import "sanor.typ": pause, scene, set-option, slide, tag
+#import "object-case.typ": case, object
+#import "rules.typ": apply, clear, cover, force, once, revert
 #import "pdfpc.typ"
 #import "selector.typ": select
 #import "components/export.typ" as components

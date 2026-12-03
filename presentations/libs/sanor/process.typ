@@ -98,18 +98,18 @@
         status.track += (applier,)
       }
     }
-  
+
     if applier.kind == "clear" {
       status.history = ()
       status.track = ()
     }
     // When the rule is active/inactive, it has their own appliers.
-    // When the rule is auto active, if it inherits, 
+    // When the rule is auto active, if it inherits,
     // it can hide/show based on the history.
-    // When the rule is auto active and it does not inherit, 
-    // it must ne hidden or show based on status. By default, 
-    // it is "base", so we have to force "hidden" when 
-    // status.active is false. 
+    // When the rule is auto active and it does not inherit,
+    // it must ne hidden or show based on status. By default,
+    // it is "base", so we have to force "hidden" when
+    // status.active is false.
     if applier.active == auto and not applier.inherit and not status.active {
       status.appliers += (status.current-hidden,)
     }
@@ -123,8 +123,20 @@
 }
 
 #let _process-steps(ctx, steps) = {
-  let base-display = Applier("apply", ("base",), inherit: true, active: auto, remain: true)
-  let base-hidden = Applier("apply", ("hidden",), inherit: true, active: auto, remain: true)
+  let base-display = Applier(
+    "apply",
+    ("base",),
+    inherit: true,
+    active: auto,
+    remain: true,
+  )
+  let base-hidden = Applier(
+    "apply",
+    ("hidden",),
+    inherit: true,
+    active: auto,
+    remain: true,
+  )
 
   let status = class(
     "status",
@@ -152,7 +164,10 @@
 /// Resolve the commands into cases that can sent to the `tag` function.
 #let _process(ctx, actions) = {
   ctx = _allocate-appliers(ctx, actions)
-  ctx.cases = utils.map-dict-values(ctx.cases, steps => _process-steps(ctx, steps))
+  ctx.cases = utils.map-dict-values(ctx.cases, steps => _process-steps(
+    ctx,
+    steps,
+  ))
 
   return ctx
 }

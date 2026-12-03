@@ -12,7 +12,7 @@
 #let select(
   /// The thing to turn into a selector.
   /// -> content
-  element
+  element,
 ) = {
   if type(element) in (str, selector, function, regex, symbol, label) {
     return selector(element)

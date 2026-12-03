@@ -2,7 +2,10 @@
 
 /// `class` is a dictionary with a `name` that is like a label that differentiate between each objects
 #let class(name, ..fields) = {
-  assert(fields.pos().len() == 0, message: "Fields of a class must be keyword arguments.")
+  assert(
+    fields.pos().len() == 0,
+    message: "Fields of a class must be keyword arguments.",
+  )
   (
     __sanor_class_name: name,
     ..fields.named(),

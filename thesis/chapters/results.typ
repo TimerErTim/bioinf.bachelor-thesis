@@ -30,7 +30,13 @@ In a `16 × 10` grid (`150` ticks), four identical starting lineages were placed
     caption: [Comparison of final biomass, Whittaker diversity components ($alpha$, $beta$, $gamma$) @src:whittaker-alpha-beta-diversity, Shannon evenness $H'$ @src:shannon-1948, and cumulative lineage splits after 149 ticks.],
   )
   show: format-table(
-    none, (digits: 0), (digits: 2), (digits: 2), (digits: 2), (digits: 2), (digits: 2)
+    none,
+    (digits: 0),
+    (digits: 2),
+    (digits: 2),
+    (digits: 2),
+    (digits: 2),
+    (digits: 2),
   )
 
   table(
@@ -89,7 +95,14 @@ To test whether oxygenic photosynthesis and planetary oxygenation emerge without
     caption: [Transition from an anoxic methane world (`t = 0`) through evolutionary branching (`t = 80`) to an oxygenated, UV-shielded world (`t = 199`).],
   )
   show: format-table(
-    none, (digits: 2), (digits: 2), (digits: 2), (digits: 2), (digits: 2), (digits: 2), (digits: 0)
+    none,
+    (digits: 2),
+    (digits: 2),
+    (digits: 2),
+    (digits: 2),
+    (digits: 2),
+    (digits: 2),
+    (digits: 0),
   )
   let num = num.with(digits: 2)
 
@@ -178,7 +191,12 @@ Next, we tested both constraints against unconstrained generalists and whether m
     caption: [Empirical results for the Darwinian Demon elimination test (`80` ticks) and the prehistoric rugged-terrain exaptation run (`200` ticks).],
   )
   show: format-table(
-    none, (digits: 2), (digits: 2), (digits: 2), none, auto
+    none,
+    (digits: 2),
+    (digits: 2),
+    (digits: 2),
+    none,
+    auto,
   )
 
   table(
@@ -210,7 +228,13 @@ Next, we tested both constraints against unconstrained generalists and whether m
     [#ex_0.mean_integument],
     [#ex_end.mean_integument],
     [#nonum[Max ]#ex_end.max_integument],
-    [#zi.percent(ex_0.highland_hetero_share * 100.0, digits: 1) #sym.arrow #zi.percent(ex_end.highland_hetero_share * 100.0, digits: 1)],
+    [#zi.percent(
+        ex_0.highland_hetero_share * 100.0,
+        digits: 1,
+      ) #sym.arrow #zi.percent(
+        ex_end.highland_hetero_share * 100.0,
+        digits: 1,
+      )],
     [#evo.exaptation_phylogeny_total],
 
     [Exaptation: body mass],
@@ -254,7 +278,12 @@ Next, we tested both constraints against unconstrained generalists and whether m
     caption: [Sequential versus `rayon` parallel tick latency in release mode and verified byte-identical CBOR output.],
   )
   show: format-table(
-    none, (digits: 2), (digits: 2), (digits: 2), (digits: 2), none
+    none,
+    (digits: 2),
+    (digits: 2),
+    (digits: 2),
+    (digits: 2),
+    none,
   )
 
   table(
@@ -339,7 +368,12 @@ equator). Every run streams a normalized CBOR trace @src:cbor-rfc8949 alongside
     caption: [Traits and spatial thermal-niche alignment of the two specialist lineages evaluated in the `4 × 3` small-world scenario (`12` cells, initial seed `12.0` per cell per species).],
   )
   show: format-table(
-    none, (digits: 2), (digits: 2), (digits: 2), (digits: 2), none
+    none,
+    (digits: 2),
+    (digits: 2),
+    (digits: 2),
+    (digits: 2),
+    none,
   )
   table(
     columns: 6,
@@ -394,7 +428,12 @@ overhead. However, fine-tuning exposed two concrete engineering constraints:
     caption: [Held-out ecological decision accuracy, Expected Calibration Error (ECE) @src:guo-calibration-2017, and per-query CPU latency across the baseline Laya model, RLCD-finetuned Laya model, teacher-distilled Random Forest (`MAE_teacher =` #num(eval.distilled_rf_dataset.mae_vs_teacher, digits: 2)), and oracle Random Forest.],
   )
   show: format-table.with(
-    none, auto, auto, auto, auto, auto
+    none,
+    auto,
+    auto,
+    auto,
+    auto,
+    auto,
   )
 
   table(
@@ -467,7 +506,12 @@ overhead. However, fine-tuning exposed two concrete engineering constraints:
     caption: [Macroscopic dynamics and wall-clock runtimes in the `4 × 3` small-world replay (`12` ticks, `288` total cell-species decisions). Each run streamed a `16.2 KB` normalized CBOR trace @src:cbor-rfc8949 for inspection in `pbma-gui` alongside Shannon diversity $H'$ @src:shannon-1948.],
   )
   show: format-table(
-    none, (digits: 2), (digits: 0), (digits: 2), (digits: 0), (digits: 2)
+    none,
+    (digits: 2),
+    (digits: 0),
+    (digits: 2),
+    (digits: 0),
+    (digits: 2),
   )
 
   table(

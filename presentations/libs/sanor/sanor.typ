@@ -100,7 +100,9 @@
 ) = {
   let (ctx, ..actions) = s
   let current-step = get-total-steps(actions)
-  let hidden-case = if hidden == auto { ctx.defined-cases.hidden } else { hidden }
+  let hidden-case = if hidden == auto { ctx.defined-cases.hidden } else {
+    hidden
+  }
   let obj = provide-object(body, hidden: hidden-case)
 
   if ctx.subslide > current-step {
@@ -206,7 +208,9 @@
   if steps == 0 { steps += 1 }
 
   if ctx.handout {
-    ctx.subslide = if ctx.handout-index == auto { steps } else { ctx.handout-index }
+    ctx.subslide = if ctx.handout-index == auto { steps } else {
+      ctx.handout-index
+    }
 
     return subslide(ctx, func)
   } else {

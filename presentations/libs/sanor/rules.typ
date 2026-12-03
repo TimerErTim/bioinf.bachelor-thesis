@@ -82,7 +82,13 @@
 ) = rule(
   name,
   default: "base",
-  make-applier("apply", ..cases, inherit: inherit, remain: remain, active: active),
+  make-applier(
+    "apply",
+    ..cases,
+    inherit: inherit,
+    remain: remain,
+    active: active,
+  ),
 )
 
 /// Applies cases to tagged content for only one step.
@@ -104,7 +110,13 @@
 ) = rule(
   name,
   default: "base",
-  make-applier("once", ..cases, inherit: inherit, remain: remain, active: active),
+  make-applier(
+    "once",
+    ..cases,
+    inherit: inherit,
+    remain: remain,
+    active: active,
+  ),
 )
 
 /// Covers tagged content by applying cases and preventing inheritedance.
@@ -126,7 +138,13 @@
 ) = rule(
   name,
   default: "hidden",
-  make-applier("apply", ..cases, inherit: inherit, remain: remain, active: active),
+  make-applier(
+    "apply",
+    ..cases,
+    inherit: inherit,
+    remain: remain,
+    active: active,
+  ),
 )
 
 /// Reverts tagged content to specified cases without inheritance.
@@ -149,7 +167,13 @@
 ) = rule(
   name,
   default: "base",
-  make-applier("revert", ..cases, inherit: inherit, remain: remain, active: active),
+  make-applier(
+    "revert",
+    ..cases,
+    inherit: inherit,
+    remain: remain,
+    active: active,
+  ),
 )
 
 /// Forces application of cases without inheritance.
