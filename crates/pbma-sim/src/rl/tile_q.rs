@@ -47,8 +47,7 @@ impl EcologicalAction {
 }
 
 #[derive(Debug, Clone, Copy)]
-struct PrevQObs {
-    log_pop: f64,
+struct PrevPairQObs {
     tiles: [usize; NUM_TILINGS],
     action: usize,
 }
@@ -64,7 +63,8 @@ pub struct TileCodedQAdapter {
     trait_dim: usize,
     q_table: Vec<[f64; 5]>,
     rls: OnlineRlsPredictor,
-    prev_obs: BTreeMap<(u32, u32, SpeciesId), PrevQObs>,
+    prev_obs: BTreeMap<(u32, u32, SpeciesId), f64>,
+    prev_pair_obs: BTreeMap<(u32, u32, SpeciesId, SpeciesId), PrevPairQObs>,
     prev_cell_peer_log: BTreeMap<(u32, u32), f64>,
     /// RL objective configuration.
     pub config: RlControllerConfig,
@@ -89,6 +89,7 @@ impl TileCodedQAdapter {
                 config.rls_reg,
             ),
             prev_obs: BTreeMap::new(),
+            prev_pair_obs: BTreeMap::new(),
             prev_cell_peer_log: BTreeMap::new(),
             config,
             floor: ThermodynamicFloor::standard(),
@@ -188,9 +189,34 @@ impl TileCodedQAdapter {
         EcologicalAction::ALL[best_idx]
     }
 
+    /// Resets per-episode trajectory buffers and the online RLS predictor while
+    /// preserving the learned Q-table across training episodes.
+    pub fn reset_episode(&mut self) {
+        self.prev_obs.clear();
+        self.prev_pair_obs.clear();
+        self.prev_cell_peer_log.clear();
+        self.rls = OnlineRlsPredictor::new(
+            self.trait_dim + ENV_FEATURE_DIM + 3,
+            2,
+            self.config.rls_forgetting,
+            self.config.rls_reg,
+        );
+    }
+
     /// Runs sequential between-tick TD(0) Q-learning updates using [`OnlineRlsPredictor`]
     /// and the configured [`RewardMode`](crate::rl::RewardMode).
     pub fn update_from_world(&mut self, world: &World, tick: u64) -> RlMetrics {
+        self.update_from_world_with_learning(world, tick, true)
+    }
+
+    /// Runs sequential between-tick diagnostics over `world`, updating Q-table
+    /// weights only when `learn` is `true`.
+    pub fn update_from_world_with_learning(
+        &mut self,
+        world: &World,
+        tick: u64,
+        learn: bool,
+    ) -> RlMetrics {
         let dim = self.trait_dim;
         let width = world.width();
         let height = world.height();
@@ -262,69 +288,63 @@ impl TileCodedQAdapter {
                     );
                     env_x[..dim].copy_from_slice(&zi[..dim]);
 
-                    // Summarize geometric invariant against strongest peer j != i.
-                    let peer_idx = cell
-                        .populations
-                        .iter()
-                        .enumerate()
-                        .filter(|&(j, (_, pj))| j != i && pj.amount.value() > 0.0)
-                        .max_by(|a, b| a.1.1.amount.value().total_cmp(&b.1.1.amount.value()))
-                        .map(|(j, _)| j);
+                    let cur_log = (amt + 1.0).ln();
 
-                    let inv = if let Some(j) = peer_idx
-                        && let Ok(sp_j) = world.registry().get(cell.populations[j].0)
-                    {
+                    let mut act_cost_sum = 0.0;
+                    let mut pair_count = 0usize;
+                    for (j, (sid_j, pop_j)) in cell.populations.iter().enumerate() {
+                        if j == i || pop_j.amount.value() <= 0.0 {
+                            continue;
+                        }
+                        let Ok(sp_j) = world.registry().get(*sid_j) else {
+                            continue;
+                        };
                         self.encoder.encode_traits(
                             &sp_j.traits,
-                            &cell.populations[j].1.trait_mean_offset,
+                            &pop_j.trait_mean_offset,
                             world.trait_schema(),
                             &mut zj[..dim],
                         );
-                        self.compute_invariants(
+                        let inv = self.compute_invariants(
                             &zi[..dim],
                             &zj[..dim],
                             amt,
-                            cell.populations[j].1.amount.value(),
+                            pop_j.amount.value(),
                             total_crowd,
-                        )
-                    } else {
-                        [0.5, 0.5, 0.5, (total_crowd / 120.0).tanh().clamp(0.0, 1.0)]
-                    };
-
-                    let tiles = Self::tile_indices(&inv);
-                    let act = self.select_action(&tiles, tick, x, y, sid.raw);
-                    let cur_log = (amt + 1.0).ln();
-
-                    if let (Some(prev), Some(&prev_peer_log)) = (
-                        self.prev_obs.get(&(x, y, *sid)).copied(),
-                        self.prev_cell_peer_log.get(&(x, y)),
-                    ) {
-                        env_x[dim + ENV_FEATURE_DIM] = prev.log_pop / 5.0;
-                        env_x[dim + ENV_FEATURE_DIM + 1] = prev_peer_log / 5.0;
-                        env_x[dim + ENV_FEATURE_DIM + 2] = 1.0;
-                        let target = [mean_peer_log - prev_peer_log, cur_log - prev.log_pop];
-                        let stats = self
-                            .rls
-                            .update(&env_x[..dim + ENV_FEATURE_DIM + 3], &target);
-                        let act_cost = match act {
+                        );
+                        let tiles = Self::tile_indices(&inv);
+                        let pair_salt = sid.raw ^ sid_j.raw.rotate_left(17);
+                        let act = self.select_action(&tiles, tick, x, y, pair_salt);
+                        act_cost_sum += match act {
                             EcologicalAction::Neutral | EcologicalAction::Avoid => 0.0,
                             _ => 0.25,
                         };
+                        pair_count += 1;
+                    }
+                    let mean_act_cost = if pair_count > 0 {
+                        act_cost_sum / (pair_count as f64)
+                    } else {
+                        0.0
+                    };
+
+                    let rew_opt = if let (Some(&prev_log_pop), Some(&prev_peer_log)) = (
+                        self.prev_obs.get(&(x, y, *sid)),
+                        self.prev_cell_peer_log.get(&(x, y)),
+                    ) {
+                        env_x[dim + ENV_FEATURE_DIM] = prev_log_pop / 5.0;
+                        env_x[dim + ENV_FEATURE_DIM + 1] = prev_peer_log / 5.0;
+                        env_x[dim + ENV_FEATURE_DIM + 2] = 1.0;
+                        let target = [mean_peer_log - prev_peer_log, cur_log - prev_log_pop];
+                        let stats = self
+                            .rls
+                            .update(&env_x[..dim + ENV_FEATURE_DIM + 3], &target);
                         let rew = compute_reward(
                             self.config.reward_mode,
                             &self.config,
                             stats,
                             amt,
-                            act_cost,
+                            mean_act_cost,
                         );
-                        let q_next = self.q_values(&tiles);
-                        let max_q_next = q_next.into_iter().fold(f64::NEG_INFINITY, f64::max);
-                        let q_prev = self.q_values(&prev.tiles)[prev.action];
-                        let td = (rew + gamma * max_q_next - q_prev).clamp(-2.5, 2.5);
-                        for &t_idx in &prev.tiles {
-                            self.q_table[t_idx][prev.action] =
-                                (self.q_table[t_idx][prev.action] + alpha * td).clamp(-10.0, 10.0);
-                        }
 
                         reward_sum += rew;
                         mse_sum += stats.mse;
@@ -332,16 +352,63 @@ impl TileCodedQAdapter {
                         pi_sum += stats.predictive_info;
                         surv_sum += homeostatic_survival(amt, self.config.homeostatic_target_pop);
                         count += 1;
+                        Some(rew)
+                    } else {
+                        None
+                    };
+
+                    if learn {
+                        for (j, (sid_j, pop_j)) in cell.populations.iter().enumerate() {
+                            if j == i || pop_j.amount.value() <= 0.0 {
+                                continue;
+                            }
+                            let Ok(sp_j) = world.registry().get(*sid_j) else {
+                                continue;
+                            };
+                            self.encoder.encode_traits(
+                                &sp_j.traits,
+                                &pop_j.trait_mean_offset,
+                                world.trait_schema(),
+                                &mut zj[..dim],
+                            );
+                            let inv = self.compute_invariants(
+                                &zi[..dim],
+                                &zj[..dim],
+                                amt,
+                                pop_j.amount.value(),
+                                total_crowd,
+                            );
+                            let tiles = Self::tile_indices(&inv);
+                            let pair_salt = sid.raw ^ sid_j.raw.rotate_left(17);
+                            let act = self.select_action(&tiles, tick, x, y, pair_salt);
+
+                            if let (Some(rew), Some(prev_pair)) = (
+                                rew_opt,
+                                self.prev_pair_obs.get(&(x, y, *sid, *sid_j)).copied(),
+                            ) {
+                                let q_next = self.q_values(&tiles);
+                                let max_q_next =
+                                    q_next.into_iter().fold(f64::NEG_INFINITY, f64::max);
+                                let q_prev = self.q_values(&prev_pair.tiles)[prev_pair.action];
+                                let td = (rew + gamma * max_q_next - q_prev).clamp(-2.5, 2.5);
+                                for &t_idx in &prev_pair.tiles {
+                                    self.q_table[t_idx][prev_pair.action] =
+                                        (self.q_table[t_idx][prev_pair.action] + alpha * td)
+                                            .clamp(-10.0, 10.0);
+                                }
+                            }
+
+                            self.prev_pair_obs.insert(
+                                (x, y, *sid, *sid_j),
+                                PrevPairQObs {
+                                    tiles,
+                                    action: act as usize,
+                                },
+                            );
+                        }
                     }
 
-                    self.prev_obs.insert(
-                        (x, y, *sid),
-                        PrevQObs {
-                            log_pop: cur_log,
-                            tiles,
-                            action: act as usize,
-                        },
-                    );
+                    self.prev_obs.insert((x, y, *sid), cur_log);
                 }
                 if n_occ > 0 {
                     self.prev_cell_peer_log.insert((x, y), mean_peer_log);

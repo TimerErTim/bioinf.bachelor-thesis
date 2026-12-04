@@ -1008,3 +1008,263 @@ fn hellinger_metric_axioms_nj_upgma_newick_rf_and_faith_pd() {
         assert_eq!(robinson_foulds_distance(&ct, &ct), Some(0.0));
     }
 }
+
+#[test]
+fn single_quarter_power_allometric_microevolution_scaling() {
+    struct AllometricThermalSelection;
+    impl EnvironmentInteraction for AllometricThermalSelection {
+        fn evaluate_fitness(
+            &self,
+            _species: SpeciesId,
+            traits: &TraitVector,
+            _population_amount: f64,
+            cell: &CellContext<'_>,
+            out: &mut FitnessEval,
+        ) {
+            let m_rate = cell
+                .params
+                .allometry
+                .mass_specific_rate(traits.core.log_body_mass, cell.env.temperature_k);
+            let diff = (cell.env.temperature_k - traits.core.optimal_temperature_k) / 10.0;
+            out.net_per_capita_growth = m_rate * (0.15 - 0.10 * diff * diff);
+        }
+    }
+
+    let run_shift = |log_mass: f64| -> f64 {
+        let mut traits = TraitVector::default();
+        traits.core.log_body_mass = log_mass;
+        traits.core.optimal_temperature_k = 280.0;
+
+        let mut world = WorldBuilder::new(1, 1)
+            .temperature_and_light(288.0, 1.0)
+            .seed_species_at(Species::new("sp", traits), 0, 0, 25.0)
+            .build()
+            .unwrap();
+
+        let evo = EvolutionConfig {
+            selection_rate: 0.25,
+            mutation_variance_rate: 0.0,
+            variance_erosion_rate: 0.0,
+            drift_strength: 0.0,
+            neutral_mutation_rate: 0.0,
+            trait_jump_probability: 0.0,
+            centroid_recenter_rate: 0.0,
+            speciation_threshold: 100.0,
+            disruptive_variance_threshold: 100.0,
+            include_species_interaction_gradient: false,
+            gradient_estimator: GradientEstimator::CentralFiniteDiff,
+            ..EvolutionConfig::standard()
+        };
+        let mut driver = TickDriver::new(
+            Box::new(AllometricThermalSelection),
+            Box::new(NullSpeciesInteraction),
+            Box::new(NullMigration),
+            Box::new(SinkRecorder),
+        )
+        .with_physics_config(PlanetPhysicsConfig {
+            enabled: false,
+            ..PlanetPhysicsConfig::earth_like()
+        })
+        .with_evolution_config(evo);
+
+        driver.tick(&mut world, 0);
+        let (_, pop) = &world.cell(0, 0).unwrap().populations[0];
+        pop.trait_mean_offset
+            .core
+            .get(CoreTrait::OptimalTemperatureK)
+    };
+
+    // M = 10^-12 kg => (M / M0)^-1/4 = 1.0; M = 10^-8 kg => (M / M0)^-1/4 = 0.1.
+    // Single-power scaling yields a 10:1 shift ratio (vs. 100:1 under double M^-1/4).
+    let shift_microbe = run_shift(-12.0);
+    let shift_macro = run_shift(-8.0);
+    let ratio = shift_microbe / shift_macro;
+    assert!(
+        shift_microbe > 0.0 && shift_macro > 0.0 && (9.5..=10.5).contains(&ratio),
+        "expected single M^-1/4 scaling ratio ~10.0 (10^0 vs 10^-1), got ratio={ratio} (microbe={shift_microbe}, macro={shift_macro})"
+    );
+}
+
+#[test]
+fn custom_trait_curvature_adaptation_and_disruptive_speciation() {
+    struct CustomCurvatureFitness {
+        key: TraitKey,
+        curvature_sign: f64,
+    }
+    impl EnvironmentInteraction for CustomCurvatureFitness {
+        fn evaluate_fitness(
+            &self,
+            _species: SpeciesId,
+            traits: &TraitVector,
+            _population_amount: f64,
+            _cell: &CellContext<'_>,
+            out: &mut FitnessEval,
+        ) {
+            let v = traits.get(self.key);
+            out.net_per_capita_growth = 0.05 + self.curvature_sign * 0.5 * v * v;
+        }
+    }
+
+    // 1. Verify curvature adaptation on CustomTraitId under both CentralFiniteDiff and SPSA.
+    for estimator in [
+        GradientEstimator::CentralFiniteDiff,
+        GradientEstimator::SpsaPerturbation,
+    ] {
+        let eval_var = |curvature_sign: f64| -> f64 {
+            let mut key = TraitKey::Custom(CustomTraitId(0));
+            let mut world = WorldBuilder::new(1, 1)
+                .temperature_and_light(288.0, 1.0)
+                .register_trait(
+                    TraitDef {
+                        key: "niche_axis".into(),
+                        description: "Disruptive custom axis".into(),
+                        default_value: 0.0,
+                        min_value: -2.0,
+                        max_value: 2.0,
+                        distance_scale: 1.0,
+                    },
+                    Some(&mut key),
+                )
+                .seed_species_at(Species::new("sp", TraitVector::zeroed(1)), 0, 0, 30.0)
+                .build()
+                .unwrap();
+            world.cell_mut(0, 0).unwrap().populations[0]
+                .1
+                .trait_variance
+                .set(key, 0.20);
+
+            let evo = EvolutionConfig {
+                selection_rate: 0.0,
+                mutation_variance_rate: 0.0,
+                variance_erosion_rate: 0.20,
+                drift_strength: 0.0,
+                neutral_mutation_rate: 0.0,
+                trait_jump_probability: 0.0,
+                speciation_threshold: 100.0,
+                disruptive_variance_threshold: 100.0,
+                include_species_interaction_gradient: false,
+                gradient_estimator: estimator,
+                ..EvolutionConfig::standard()
+            };
+            let mut driver = TickDriver::new(
+                Box::new(CustomCurvatureFitness {
+                    key,
+                    curvature_sign,
+                }),
+                Box::new(NullSpeciesInteraction),
+                Box::new(NullMigration),
+                Box::new(SinkRecorder),
+            )
+            .with_physics_config(PlanetPhysicsConfig {
+                enabled: false,
+                ..PlanetPhysicsConfig::earth_like()
+            })
+            .with_evolution_config(evo);
+
+            for t in 0..5 {
+                driver.tick(&mut world, t);
+            }
+            world.cell(0, 0).unwrap().populations[0]
+                .1
+                .trait_variance
+                .get(key)
+        };
+
+        let var_stabilizing = eval_var(-1.0);
+        let var_disruptive = eval_var(1.0);
+        assert!(
+            var_stabilizing < 0.20 && var_disruptive > 0.20,
+            "{estimator:?}: stabilizing ({var_stabilizing}) must erode and disruptive ({var_disruptive}) must inflate custom-trait variance"
+        );
+    }
+
+    // 2. Verify DisruptiveSelection triggers directly on CustomTraitId variance threshold.
+    let mut custom_key = TraitKey::Custom(CustomTraitId(0));
+    let mut world = WorldBuilder::new(1, 1)
+        .temperature_and_light(288.0, 1.0)
+        .register_trait(
+            TraitDef {
+                key: "niche_axis".into(),
+                description: "Disruptive custom axis".into(),
+                default_value: 0.0,
+                min_value: -2.0,
+                max_value: 2.0,
+                distance_scale: 1.0,
+            },
+            Some(&mut custom_key),
+        )
+        .seed_species_at(Species::new("anc", TraitVector::zeroed(1)), 0, 0, 40.0)
+        .build()
+        .unwrap();
+    let root_id = world.registry().iter().next().unwrap().0;
+    {
+        let pop = &mut world.cell_mut(0, 0).unwrap().populations[0].1;
+        for t in CoreTrait::ALL {
+            pop.trait_variance.core.set(t, 1e-6);
+        }
+        pop.trait_variance.set(custom_key, 0.42);
+    }
+
+    let evo = EvolutionConfig {
+        selection_rate: 0.0,
+        mutation_variance_rate: 0.0,
+        variance_erosion_rate: 0.0,
+        drift_strength: 0.0,
+        neutral_mutation_rate: 0.0,
+        trait_jump_probability: 0.0,
+        centroid_recenter_rate: 0.0,
+        speciation_threshold: 100.0,
+        disruptive_variance_threshold: 0.35,
+        include_species_interaction_gradient: false,
+        ..EvolutionConfig::standard()
+    };
+    let mut driver = TickDriver::new(
+        Box::new(CustomCurvatureFitness {
+            key: custom_key,
+            curvature_sign: 0.0,
+        }),
+        Box::new(NullSpeciesInteraction),
+        Box::new(NullMigration),
+        Box::new(SinkRecorder),
+    )
+    .with_physics_config(PlanetPhysicsConfig {
+        enabled: false,
+        ..PlanetPhysicsConfig::earth_like()
+    })
+    .with_evolution_config(evo);
+
+    driver.tick(&mut world, 0);
+
+    assert_eq!(
+        world.registry().len(),
+        2,
+        "DisruptiveSelection on CustomTraitId must fork a daughter species"
+    );
+    let daughter_node = world
+        .phylogeny()
+        .nodes()
+        .iter()
+        .find(|n| n.id != root_id)
+        .expect("daughter lineage recorded");
+    assert_eq!(daughter_node.cause, SpeciationCause::DisruptiveSelection);
+    let daughter_val = daughter_node.centroid_traits.get(custom_key);
+    assert!(
+        daughter_val > 0.3,
+        "daughter centroid on CustomTraitId must split upward (+0.65 * sd), got {daughter_val}"
+    );
+    let cell_pops = &world.cell(0, 0).unwrap().populations;
+    let (_, parent_pop) = cell_pops.iter().find(|(id, _)| *id == root_id).unwrap();
+    let (_, child_pop) = cell_pops
+        .iter()
+        .find(|(id, _)| *id == daughter_node.id)
+        .unwrap();
+    assert!(
+        parent_pop.trait_mean_offset.get(custom_key) < -0.15,
+        "parent offset must shift downward (-0.35 * sd)"
+    );
+    assert!(
+        parent_pop.trait_variance.get(custom_key) < 0.20
+            && child_pop.trait_variance.get(custom_key) < 0.20,
+        "post-split CustomTraitId variance must be reduced on both parent and daughter"
+    );
+}

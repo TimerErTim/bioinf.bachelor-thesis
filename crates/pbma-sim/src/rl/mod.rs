@@ -21,7 +21,9 @@ use pbma_core::ports::{
 };
 use serde::{Deserialize, Serialize};
 
-pub use bilinear::{BilinearNesAdapter, NesTrainingReport, train_episode_nes};
+pub use bilinear::{
+    BilinearNesAdapter, NesTrainingReport, eval_bilinear_rollout, train_episode_nes,
+};
 pub use conservation::ThermodynamicFloor;
 pub use predictor::{OnlineRlsPredictor, PredictionStats, compute_reward, homeostatic_survival};
 pub use rff_ac::RffActorCriticAdapter;

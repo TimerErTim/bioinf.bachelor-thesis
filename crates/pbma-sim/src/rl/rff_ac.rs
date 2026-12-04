@@ -31,6 +31,14 @@ struct PrevCellObs {
     pair_action: f64,
 }
 
+#[derive(Debug, Clone, Copy)]
+struct PrevPairObs {
+    phi_sym: [f64; NUM_RFF],
+    phi_anti: [f64; NUM_RFF],
+    sym_action: f64,
+    pred_action: f64,
+}
+
 /// Pure safe-Rust Random Fourier Features Actor-Critic adapter implementing both
 /// `EnvironmentInteraction` and `SpeciesInteraction` over arbitrary unlabeled
 /// trait dimensions.
@@ -49,6 +57,7 @@ pub struct RffActorCriticAdapter {
     theta_pair_pred: [f64; NUM_RFF],
     rls: OnlineRlsPredictor,
     prev_obs: BTreeMap<(u32, u32, SpeciesId), PrevCellObs>,
+    prev_pair_obs: BTreeMap<(u32, u32, SpeciesId, SpeciesId), PrevPairObs>,
     prev_cell_peer_log: BTreeMap<(u32, u32), f64>,
     /// Controller hyperparameters.
     pub config: RlControllerConfig,
@@ -112,6 +121,7 @@ impl RffActorCriticAdapter {
                 config.rls_reg,
             ),
             prev_obs: BTreeMap::new(),
+            prev_pair_obs: BTreeMap::new(),
             prev_cell_peer_log: BTreeMap::new(),
             config,
             floor: ThermodynamicFloor::standard(),
@@ -142,9 +152,34 @@ impl RffActorCriticAdapter {
         s
     }
 
+    /// Resets per-episode trajectory buffers and the online RLS predictor while
+    /// preserving learned actor/critic weights across training episodes.
+    pub fn reset_episode(&mut self) {
+        self.prev_obs.clear();
+        self.prev_pair_obs.clear();
+        self.prev_cell_peer_log.clear();
+        self.rls = OnlineRlsPredictor::new(
+            self.env_input_dim + 3,
+            2,
+            self.config.rls_forgetting,
+            self.config.rls_reg,
+        );
+    }
+
     /// Runs one sequential between-tick Actor-Critic update over the finalized
     /// [`World`] state, updating [`OnlineRlsPredictor`] and actor/critic weights.
     pub fn update_from_world(&mut self, world: &World, tick: u64) -> RlMetrics {
+        self.update_from_world_with_learning(world, tick, true)
+    }
+
+    /// Runs one sequential between-tick diagnostics pass over `world`, updating
+    /// actor/critic weights only when `learn` is `true`.
+    pub fn update_from_world_with_learning(
+        &mut self,
+        world: &World,
+        tick: u64,
+        learn: bool,
+    ) -> RlMetrics {
         let dim = self.trait_dim;
         let width = world.width();
         let height = world.height();
@@ -152,6 +187,11 @@ impl RffActorCriticAdapter {
         let mut env_x = [0.0_f64; MAX_TRAIT_DIM + ENV_FEATURE_DIM];
         let mut rls_x = [0.0_f64; MAX_TRAIT_DIM + ENV_FEATURE_DIM + 3];
         let mut phi = [0.0_f64; NUM_RFF];
+        let mut pair_x_ij = [0.0_f64; 2 * MAX_TRAIT_DIM + ENV_FEATURE_DIM];
+        let mut pair_x_ji = [0.0_f64; 2 * MAX_TRAIT_DIM + ENV_FEATURE_DIM];
+        let mut phi_ij = [0.0_f64; NUM_RFF];
+        let mut phi_ji = [0.0_f64; NUM_RFF];
+        let mut zj = [0.0_f64; MAX_TRAIT_DIM];
 
         let mut reward_sum = 0.0;
         let mut mse_sum = 0.0;
@@ -225,9 +265,10 @@ impl RffActorCriticAdapter {
                     let noise = self.config.exploration_std
                         * deterministic_normal(self.config.seed, tick, x, y, sid.raw);
                     let env_action = (mean_env + noise).tanh();
-                    let pair_action = Self::dot_rff(&self.theta_pair_pred, &phi).tanh();
+                    let mut pair_action_sum = 0.0_f64;
+                    let mut pair_action_n = 0usize;
 
-                    if let (Some(prev), Some(&prev_peer_log)) = (
+                    let adv_opt = if let (Some(prev), Some(&prev_peer_log)) = (
                         self.prev_obs.get(&(x, y, *sid)).copied(),
                         self.prev_cell_peer_log.get(&(x, y)),
                     ) {
@@ -249,23 +290,17 @@ impl RffActorCriticAdapter {
                         );
                         let adv = (rew + gamma * v_curr - prev.value_est).clamp(-2.5, 2.5);
 
-                        for m in 0..NUM_RFF {
-                            let phi_m = prev.rff_env[m];
-                            self.critic_env[m] =
-                                (self.critic_env[m] + lr_v * adv * phi_m).clamp(-5.0, 5.0);
-                            self.theta_env[m] = (self.theta_env[m]
-                                + lr_a
-                                    * adv
-                                    * (prev.env_action
-                                        - Self::dot_rff(&self.theta_env, &prev.rff_env))
-                                    * phi_m)
-                                .clamp(-4.0, 4.0);
-                            self.theta_pair_sym[m] = (self.theta_pair_sym[m]
-                                + 0.5 * lr_a * adv * phi_m)
-                                .clamp(-4.0, 4.0);
-                            self.theta_pair_pred[m] = (self.theta_pair_pred[m]
-                                + 0.5 * lr_a * adv * prev.pair_action * phi_m)
-                                .clamp(-4.0, 4.0);
+                        if learn {
+                            let cur_mean_env = Self::dot_rff(&self.theta_env, &prev.rff_env);
+                            let score_env = prev.env_action - cur_mean_env;
+                            for m in 0..NUM_RFF {
+                                let phi_m = prev.rff_env[m];
+                                self.critic_env[m] =
+                                    (self.critic_env[m] + lr_v * adv * phi_m).clamp(-5.0, 5.0);
+                                self.theta_env[m] = (self.theta_env[m]
+                                    + lr_a * adv * score_env * phi_m)
+                                    .clamp(-4.0, 4.0);
+                            }
                         }
 
                         reward_sum += rew;
@@ -274,8 +309,117 @@ impl RffActorCriticAdapter {
                         pi_sum += stats.predictive_info;
                         surv_sum += homeostatic_survival(amt, self.config.homeostatic_target_pop);
                         count += 1;
+                        Some(adv)
+                    } else {
+                        None
+                    };
+
+                    if learn {
+                        for (sid_j, pop_j) in &cell.populations {
+                            if sid_j == sid || pop_j.amount.value() <= 0.0 {
+                                continue;
+                            }
+                            let Ok(sp_j) = world.registry().get(*sid_j) else {
+                                continue;
+                            };
+                            self.encoder.encode_traits(
+                                &sp_j.traits,
+                                &pop_j.trait_mean_offset,
+                                world.trait_schema(),
+                                &mut zj[..dim],
+                            );
+
+                            pair_x_ij[..dim].copy_from_slice(&env_x[..dim]);
+                            pair_x_ij[dim..2 * dim].copy_from_slice(&zj[..dim]);
+                            pair_x_ij[2 * dim..2 * dim + ENV_FEATURE_DIM]
+                                .copy_from_slice(&env_x[dim..dim + ENV_FEATURE_DIM]);
+
+                            pair_x_ji[..dim].copy_from_slice(&zj[..dim]);
+                            pair_x_ji[dim..2 * dim].copy_from_slice(&env_x[..dim]);
+                            pair_x_ji[2 * dim..2 * dim + ENV_FEATURE_DIM]
+                                .copy_from_slice(&env_x[dim..dim + ENV_FEATURE_DIM]);
+
+                            Self::compute_rff(
+                                &self.omega_pair,
+                                &self.bias_pair,
+                                &pair_x_ij[..self.pair_input_dim],
+                                &mut phi_ij,
+                            );
+                            Self::compute_rff(
+                                &self.omega_pair,
+                                &self.bias_pair,
+                                &pair_x_ji[..self.pair_input_dim],
+                                &mut phi_ji,
+                            );
+
+                            let mut phi_sym = [0.0_f64; NUM_RFF];
+                            let mut phi_anti = [0.0_f64; NUM_RFF];
+                            for m in 0..NUM_RFF {
+                                phi_sym[m] = 0.5 * (phi_ij[m] + phi_ji[m]);
+                                phi_anti[m] = phi_ij[m] - phi_ji[m];
+                            }
+
+                            let mean_sym = Self::dot_rff(&self.theta_pair_sym, &phi_sym);
+                            let mean_pred = Self::dot_rff(&self.theta_pair_pred, &phi_anti);
+                            let pair_salt = sid.raw ^ sid_j.raw.rotate_left(16);
+                            let sym_action = mean_sym
+                                + self.config.exploration_std
+                                    * deterministic_normal(
+                                        self.config.seed ^ 0x51A7,
+                                        tick,
+                                        x,
+                                        y,
+                                        pair_salt,
+                                    );
+                            let pred_action = mean_pred
+                                + self.config.exploration_std
+                                    * deterministic_normal(
+                                        self.config.seed ^ 0x9E37,
+                                        tick,
+                                        x,
+                                        y,
+                                        pair_salt,
+                                    );
+                            pair_action_sum += pred_action.tanh();
+                            pair_action_n += 1;
+
+                            if let Some(adv) = adv_opt
+                                && let Some(prev_pair) =
+                                    self.prev_pair_obs.get(&(x, y, *sid, *sid_j)).copied()
+                            {
+                                let cur_mean_sym =
+                                    Self::dot_rff(&self.theta_pair_sym, &prev_pair.phi_sym);
+                                let cur_mean_pred =
+                                    Self::dot_rff(&self.theta_pair_pred, &prev_pair.phi_anti);
+                                let score_sym = prev_pair.sym_action - cur_mean_sym;
+                                let score_pred = prev_pair.pred_action - cur_mean_pred;
+                                for m in 0..NUM_RFF {
+                                    self.theta_pair_sym[m] = (self.theta_pair_sym[m]
+                                        + 0.5 * lr_a * adv * score_sym * prev_pair.phi_sym[m])
+                                        .clamp(-4.0, 4.0);
+                                    self.theta_pair_pred[m] = (self.theta_pair_pred[m]
+                                        + 0.5 * lr_a * adv * score_pred * prev_pair.phi_anti[m])
+                                        .clamp(-4.0, 4.0);
+                                }
+                            }
+
+                            self.prev_pair_obs.insert(
+                                (x, y, *sid, *sid_j),
+                                PrevPairObs {
+                                    phi_sym,
+                                    phi_anti,
+                                    sym_action,
+                                    pred_action,
+                                },
+                            );
+                        }
                     }
 
+                    let pair_action = if pair_action_n > 0 {
+                        pair_action_sum / (pair_action_n as f64)
+                    } else {
+                        0.0
+                    };
                     self.prev_obs.insert(
                         (x, y, *sid),
                         PrevCellObs {

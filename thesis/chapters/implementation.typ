@@ -42,25 +42,16 @@ The workspace consists of two library crates and two runnable binaries:
   `pbma-core::snapshot` CBOR traces (`TRACE_FORMAT_VERSION = 3`) with zero
   simulation logic in the interface.
 
-An earlier standalone prototype crate (`crates/pbma-laya`) is explicitly
-excluded from the workspace `Cargo.toml` (`exclude = ["crates/pbma-laya"]`)
-because its fixed, non-evolutionary world model sits outside the thesis
-framework.
-
 Dependencies point strictly inward (`pbma-sim -> pbma-core`, binaries on both).
 Workspace-wide lints deny missing documentation (`missing_docs`) and `unsafe`
 code (`unsafe_code`), and all library paths return typed `Result` errors via
-`thiserror` without panicking. Across design revisions, architectural decisions
-ADR-7 through ADR-14 govern this separation: closed abiotic cycles and
-normalized pressure-gradient wind live in `pbma-core` (ADR-7, ADR-8); `16x16`
-chunks, proportional substrate sharing, and `SpeciesInteraction` plus
-`SpsaPerturbation` selection govern fitness updates (ADR-9, ADR-10);
-`AllometricBaseParams` and the 13-axis universal `CoreTrait` space replace
-pathway-specific traits (ADR-11); distance-based phylogenetics and strided CBOR
-v3 traces capture long-horizon evolution (ADR-12, ADR-13); and `TickDriver`
-exposes port accessors for lightweight non-deep-learning predictive-information
-reinforcement learning without adding tensor dependencies to the kernel
-(ADR-14).
+`thiserror` without panicking. This hexagonal separation keeps closed abiotic
+cycles, `16x16` chunked grids, `AllometricBaseParams`, the 13-axis universal
+`CoreTrait` space, distance-based phylogenetics, and strided CBOR v3 telemetry
+inside `pbma-core`, while exposing mutable and immutable port accessors on
+`TickDriver` for mechanistic adapters and lightweight non-deep-learning RL
+controllers in `pbma-sim` without introducing tensor dependencies into the
+kernel.
 
 == Domain model and extensibility
 
@@ -99,7 +90,54 @@ quantities use named struct fields and typed enums:
 
 Downstream experiments can register extra gases (`GasRegistry::register`) and
 traits (`TraitSchema::register`) through `WorldBuilder` at setup time without
-modifying `pbma-core`.
+modifying `pbma-core`. @tbl:symbol-to-code maps the mathematical notation of the
+conceptual model to its corresponding Rust types and fields.
+
+#figure(
+  table(
+    columns: (auto, auto, 1fr),
+    align: (left, left, left),
+    table.header(
+      [*Model Symbol*], [*Rust Type / Symbol*], [*Role in Kernel or Adapter*]
+    ),
+    [$M$, $T$, $g$],
+    [`log_body_mass`, `temperature_k`, `PlanetParams::gravity`],
+    [Organism mass ($10^("lbm")$ kg), cell temperature, surface gravity],
+
+    [$B_0, E_a, T_0, gamma_"alloc"$],
+    [`AllometricBaseParams`],
+    [Eight MTE master parameters on `GlobalParams::allometry`],
+
+    [$z_k$, $sigma_k^2$],
+    [`TraitVector`, `Population::trait_variance`],
+    [13-axis `CoreTrait` + `CustomTraitId` mean and standing variance],
+
+    [$r = r_"env" + r_"int"$],
+    [`FitnessEval::net_per_capita_growth`, `evaluate_focal_rate`],
+    [Malthusian growth rate combining abiotic and biotic ports],
+
+    [$C_"maint"$],
+    [`TraitVector::proteome_cost`],
+    [Convex metabolic allocation penalty ($gamma_"alloc" = 1.75$)],
+
+    [$partial r \/ partial z_k$],
+    [`GradientEstimator::{CentralFiniteDiff, SpsaPerturbation}`],
+    [Lande--Fisher selection gradient in `step_cell_microevolution`],
+
+    [$D_H, W_2$],
+    [`DistanceMetric::{Hellinger, Wasserstein2}`],
+    [Diagonal Gaussian distribution distances in `PhylogeneticTree`],
+
+    [$alpha, beta, gamma, H'$],
+    [`EcologicalTickMetrics`],
+    [Whittaker diversity partition and Shannon entropy],
+
+    [$I_"pred", u_"homeo"$],
+    [`OnlineRlsPredictor`, `homeostatic_survival`],
+    [Predictive information reward and carrying-capacity floor],
+  ),
+  caption: [Mapping from mathematical model notation to Rust types and fields across `pbma-core` and `pbma-sim`.],
+) <tbl:symbol-to-code>
 
 == Planetary environment physics
 
@@ -139,18 +177,20 @@ Evolutionary mechanics are owned by `pbma-core` (`evolution` and `phylogeny`)
 so experiments share consistent population genetics and lineage tracking:
 
 - *Microevolution:* On ticks satisfying `tick % microevolution_stride == 0`,
-  `step_cell_microevolution` probes fitness gradients $partial W \/ partial z_k$
-  along every active core and custom trait axis using either deterministic
-  `GradientEstimator::CentralFiniteDiff` or two-evaluation Rademacher
-  `GradientEstimator::SpsaPerturbation`. When
+  `step_cell_microevolution` probes net growth-rate gradients
+  $partial r \/ partial z_k$ along every active core and custom trait axis using
+  either deterministic `GradientEstimator::CentralFiniteDiff` or two-evaluation
+  Rademacher `GradientEstimator::SpsaPerturbation`. When
   `include_species_interaction_gradient` is active, total fitness combines
   `EnvironmentInteraction::evaluate_fitness` with
   `SpeciesInteraction::evaluate_focal_rate` so biotic predation and defense
-  also drive selection. Local mean offsets update via Lande's selection
-  equation scaled by `dt_evo`, standing `trait_variance`, and the allometric
-  generation rate $10^(-0.25 dot "lbm")$, alongside genetic drift proportional to
-  $1 \/ sqrt(N)$, neutral locus drift, stabilizing/disruptive variance updates
-  with mutational replenishment, and rare structural jump mutations.
+  also drive selection. Because `BiochemicalEnvInteraction` already scales $r$
+  by `AllometricBaseParams::mass_specific_rate` ($prop M^(-1\/4)$), local mean
+  offsets update via Lande's selection equation scaled by `dt_evo` and standing
+  `trait_variance` (avoiding a double $M^(-1\/2)$ slowdown), alongside genetic
+  drift proportional to $1 \/ sqrt(N)$, neutral locus drift,
+  stabilizing/disruptive variance updates with mutational replenishment across
+  both `CoreTrait` and `CustomTraitId` axes, and rare structural jump mutations.
 - *Gene flow:* When `MigrationPolicy` moves biomass between cells,
   `Population::merge_gene_flow` combines resident and incoming demes via exact
   biomass-weighted Gaussian-mixture means and the law of total variance.
@@ -164,8 +204,8 @@ so experiments share consistent population genetics and lineage tracking:
   `cumulative_phenotypic_path`. Demes whose functional and neutral divergence
   exceeds `speciation_threshold` transfer cleanly to a daughter `SpeciesId`
   (`AllopatricDrift`), while demes whose standing variance exceeds
-  `disruptive_variance_threshold` split symmetrically (`DisruptiveSelection`),
-  recording `split_divergence` on the daughter lineage. Same-tick sibling
+  `disruptive_variance_threshold` on any core or custom trait split symmetrically
+  (`DisruptiveSelection`), recording `split_divergence` on the daughter lineage. Same-tick sibling
   divergences cluster within `0.45 * speciation_threshold`, and live species are
   capped at `max_live_species` (default `48`). Co-occurring microbial demes
   (`log_body_mass <= -4.0`) exchange metabolic and defense offsets via HGT when
@@ -181,11 +221,12 @@ so experiments share consistent population genetics and lineage tracking:
 
 == Tick pipeline and determinism
 
-`TickDriver::tick` orchestrates six phases in fixed order against a
-chunk-first `DoubleBuffer<Cell>` (`DEFAULT_CHUNK_SIZE = 16`, yielding `16x16`
-tiles for fine-grained core parallelism) and exposes `env_interaction_mut`,
-`species_interaction_mut`, and `migration_mut` (with immutable counterparts)
-for sequential between-tick policy adaptation:
+`TickDriver::tick` orchestrates six phases in fixed order
+(@fig:architecture-pipeline) against a chunk-first `DoubleBuffer<Cell>`
+(`DEFAULT_CHUNK_SIZE = 16`, yielding `16x16` tiles for fine-grained core
+parallelism) and exposes `env_interaction_mut`, `species_interaction_mut`, and
+`migration_mut` (with immutable counterparts) for sequential between-tick policy
+adaptation:
 
 1. Core `step_environment` (`front` $arrow.r$ `back`).
 2. `EnvironmentInteraction::evaluate_fitness` and core microevolution (`front`

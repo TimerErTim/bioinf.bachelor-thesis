@@ -374,7 +374,7 @@ fn methanogen_to_cyanobacteria_goe_emergence() {
     .with_physics_config(PlanetPhysicsConfig::earth_like())
     .with_evolution_config(EvolutionConfig {
         seed: 42,
-        microevolution_stride: 4,
+        microevolution_stride: 1,
         dt_evo: 5.0,
         selection_rate: 0.32,
         mutation_variance_rate: 0.020,
@@ -577,5 +577,74 @@ fn unscripted_biomechanical_dispersal_overcomes_steep_terrain_via_wind_and_lift(
     assert!(
         glider_crossed > heavy_crossed * 2.5,
         "high-integument glider ({glider_crossed}) must cross steep rugged barrier faster under tailwind than armored walker ({heavy_crossed})"
+    );
+}
+
+#[test]
+fn biochemical_env_single_allometric_scaling_ratio() {
+    let run_shift = |log_mass: f64| -> f64 {
+        let traits = TraitVector::default()
+            .with(CoreTrait::OptimalTemperatureK.into(), 282.0)
+            .with(CoreTrait::TemperatureToleranceK.into(), 10.0)
+            .with(CoreTrait::PhototrophyEffort.into(), 0.70)
+            .with(CoreTrait::AerobicRedox.into(), 0.90)
+            .with(CoreTrait::DefenseInvestment.into(), 0.55)
+            .with(CoreTrait::LogBodyMass.into(), log_mass);
+
+        let mut world = WorldBuilder::new(1, 1)
+            .topology(Topology::Clamped)
+            .day_length(0)
+            .temperature_and_light(295.0, 0.9)
+            .gas(GasKey::N2, 78.0)
+            .gas(GasKey::CO2, 20.0)
+            .gas(GasKey::H2O, 10.0)
+            .gas(GasKey::O2, 10.0)
+            .seed_species_at(Species::new("sp", traits), 0, 0, 15.0)
+            .build()
+            .unwrap();
+
+        let physics = PlanetPhysicsConfig {
+            enabled: false,
+            ..PlanetPhysicsConfig::earth_like()
+        };
+        let evo = EvolutionConfig {
+            selection_rate: 0.25,
+            mutation_variance_rate: 0.0,
+            variance_erosion_rate: 0.0,
+            drift_strength: 0.0,
+            neutral_mutation_rate: 0.0,
+            trait_jump_probability: 0.0,
+            centroid_recenter_rate: 0.0,
+            speciation_threshold: 100.0,
+            disruptive_variance_threshold: 100.0,
+            include_species_interaction_gradient: false,
+            gradient_estimator: pbma_core::GradientEstimator::CentralFiniteDiff,
+            ..EvolutionConfig::standard()
+        };
+
+        let mut driver = TickDriver::new(
+            Box::new(BiochemicalEnvInteraction::standard()),
+            Box::new(EcologicalSpeciesInteraction::standard()),
+            Box::new(BiomechanicsMigration::standard()),
+            Box::new(VecRecorder::default()),
+        )
+        .with_physics_config(physics)
+        .with_evolution_config(evo);
+
+        driver.tick(&mut world, 0);
+        let (_, pop) = &world.cell(0, 0).unwrap().populations[0];
+        pop.trait_mean_offset
+            .core
+            .get(CoreTrait::OptimalTemperatureK)
+    };
+
+    // Under single M^-1/4 scaling via `mass_specific_rate`, log_mass = -12 vs -8
+    // gives ~10x shift ratio (vs ~100x under unintended double M^-1/4).
+    let shift_micro = run_shift(-12.0);
+    let shift_larger = run_shift(-8.0);
+    let ratio = shift_micro / shift_larger;
+    assert!(
+        shift_micro > 0.0 && shift_larger > 0.0 && (7.0..=15.0).contains(&ratio),
+        "BiochemicalEnvInteraction single M^-1/4 ratio expected ~10x, got {ratio} (micro={shift_micro}, larger={shift_larger})"
     );
 }

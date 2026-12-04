@@ -22,8 +22,8 @@ The initial `pbma` prototype modeled population growth as an 8-parameter closed-
 
 Open-ended evolution cannot hardcode high-level outcomes such as `SpeciesType::Cyanobacteria` or `can_fly: bool`. Instead, the framework provides **low-level physical, chemical, and mechanical affordances** so macroscopic evolutionary transitions arise as combinations of continuous traits exploiting spatial and energetic gradients:
 
-- **Methanogens $\to$ Cyanobacteria (Great Oxidation Event):** Oxygenic phototrophy is not a discrete label. It is a continuous enzymatic pathway investment that splits abundant `H2O` using solar photons at high metabolic maintenance cost and intracellular oxidative stress (ROS). Only after lineages tap sunlight via cheaper anoxygenic pathways and build antioxidant repair (`oxidative_defense`) does water-splitting become viable, flooding the atmosphere with `O2`, forming UV-shielding `O3`, oxidizing `CH4`, and creating niches for aerobic heterotrophs.
-- **"Dinosaurs $\to$ Birds" (Exaptation & Unscripted Locomotion):** Dermal appendages (`integument_area`) initially reduce thermal heat loss in cooler climates (exaptation). Once ambient `O2` permits higher `locomotor_power` and predation/terrain pressure selects smaller, lightly armored bodies, increasing `integument_area * air_density / (body_mass * gravity)` smoothly crosses physical glide/lift thresholds — bypassing rugged terrain penalties and coupling dispersal to `WindVector` without any `can_fly` trait.
+- **Methanogens $\to$ Cyanobacteria (Great Oxidation Event):** Oxygenic phototrophy is not a discrete label. It is a continuous enzymatic pathway investment (`PhototrophyEffort` + `AerobicRedox`) that splits abundant `H2O` using solar photons at high metabolic maintenance cost and intracellular oxidative stress (ROS). Only after lineages tap sunlight via cheaper anoxygenic pathways and build antioxidant repair (`DefenseInvestment`) does water-splitting become viable, flooding the atmosphere with `O2`, forming UV-shielding `O3`, oxidizing `CH4`, and creating niches for aerobic heterotrophs.
+- **"Dinosaurs $\to$ Birds" (Exaptation & Unscripted Locomotion):** Dermal appendages (`SurfaceExchange`) initially reduce thermal heat loss in cooler climates (exaptation). Once ambient `O2` permits higher `LocomotorPower` and predation/terrain pressure selects smaller, lightly armored bodies (`LogBodyMass`, `DefenseInvestment`), increasing `(surface_exchange * 2 * air_density) / (body_mass * gravity)` smoothly crosses physical glide/lift thresholds — bypassing rugged terrain penalties and coupling dispersal to `WindVector` without any `can_fly` trait.
 
 ---
 
@@ -31,11 +31,11 @@ Open-ended evolution cannot hardcode high-level outcomes such as `SpeciesType::C
 
 To prevent a Darwinian Demon that performs every function at zero cost, the interaction physics enforce five universal constraints:
 
-1. **Convex Proteome / Energy Budget ($\gamma > 1$):** Every active pathway and defense trait contributes superlinearly ($\sum \alpha_k w_k^\gamma$, $\gamma \approx 1.75$) to basal metabolic maintenance. Carrying redundant pathways leaves a generalist outcompeted by lean niche specialists.
-2. **Area-Conserving Thermal Curve (Huey–Slatkin / Levins):** Wider `temperature_tolerance_k` reduces peak metabolic efficiency proportionally so specialists dominate stable habitats while generalists tolerate variable regions.
-3. **Stoichiometric Substrate & Mass Conservation:** Growth cannot exceed locally available gases (`CO2`, `H2`, `O2`, `H2O`), light, or `organic_matter`. Dead biomass returns to `organic_matter` for recycling.
-4. **Redox Activation & ROS Penalty:** Water-splitting phototrophy incurs intracellular oxidative damage until `oxidative_defense` is sufficiently expressed, preventing single-tick jumps across adaptive valleys.
-5. **Allometric Body-Mass Scaling:** Increasing `body_mass` slows intrinsic reproduction ($r \propto M^{-0.25}$) and increases resource demand, while conferring predation resistance and thermal inertia.
+1. **Convex Proteome / Energy Budget ($\gamma_{\mathrm{alloc}} > 1$):** Every active pathway and defense trait contributes superlinearly ($C_{\mathrm{maint}} = 0.35 \sum_k w_k^{\gamma_{\mathrm{alloc}}} + 0.65 (\sum_k w_k)^{\gamma_{\mathrm{alloc}}}$, $\gamma_{\mathrm{alloc}} = 1.75$) to basal metabolic maintenance. The cross-pathway total-sum term penalizes multi-function generalists relative to lean niche specialists.
+2. **Area-Conserving Thermal Curve (Huey–Slatkin / Levins):** Wider `TemperatureToleranceK` reduces peak metabolic efficiency proportionally (`peak = (10 / tol)^0.55`) so specialists dominate stable habitats while generalists tolerate variable regions.
+3. **Stoichiometric Substrate & Mass Conservation:** Growth cannot exceed locally available gases (`CO2`, `H2`, `O2`, `H2O`), light, or `organic_matter`. Dead biomass (`net_rate < 0`) returns to `organic_matter` for recycling.
+4. **Redox Activation & ROS Penalty:** Water-splitting phototrophy incurs intracellular oxidative damage until `DefenseInvestment` is sufficiently expressed, preventing single-tick jumps across adaptive valleys.
+5. **Allometric Body-Mass Scaling:** Increasing `LogBodyMass` slows intrinsic turnover ($r \propto M^{-1/4}$) and increases resource demand, while conferring predation resistance and thermal inertia. Net growth rate $r$ carries the single $M^{-1/4}$ scaling factor; microevolution integrates $\Delta \mu_k \propto \sigma_k^2 (\partial r / \partial z_k)\,\Delta t_{\mathrm{evo}}$ without a second $M^{-1/4}$ multiplier.
 
 ---
 
@@ -56,7 +56,7 @@ All purely abiotic environmental physics are built directly into `pbma-core` (co
 Evolutionary mechanics live in `pbma-core` so individual concrete experiments do not reimplement genetics or tree maintenance:
 - **`Population` as a Distribution:** Each cell entry tracks `amount: PositiveF64`, local `trait_mean_offset: TraitVector`, local standing `trait_variance: TraitVector`, and `neutral_drift: NeutralDrift`.
 - **Exact Gaussian-Mixture Gene Flow:** When migration moves biomass of a species into a neighboring cell, incoming and resident distributions combine via exact biomass-weighted mean and law-of-total-variance mixing (`mean`, `var + delta_mean^2`).
-- **Lande/Fisher Selection & Drift:** Per-tick deterministic microevolution evaluates finite-difference fitness gradients $\partial W / \partial z_k$ using the pluggable `EnvironmentInteraction` port (scaled by `trait_variance` and allometric generation rate $M^{-0.25}$), applies genetic drift $\propto 1/\sqrt{N}$, updates standing variance under stabilizing/directional selection plus mutational replenishment, and allows rare structural trait jumps.
+- **Lande/Fisher Selection & Drift:** Per-tick deterministic microevolution evaluates finite-difference or SPSA fitness gradients $\partial r / \partial z_k$ using the pluggable `EnvironmentInteraction` and `SpeciesInteraction` ports (already scaled by MTE $M^{-1/4}$ via `net_per_capita_growth`), scales by `trait_variance` and `dt_evo`, applies genetic drift $\propto 1/\sqrt{N}$, updates standing variance under stabilizing/directional selection plus mutational replenishment, and allows rare structural trait jumps.
 - **Phylogenetic Tree & Compatibility Thresholds:** `World` maintains a `PhylogeneticTree` storing all historical and live `LineageNode` records (`id`, `name`, `parent`, `children`, `spawn_tick`, `extinct_tick`, `centroid_traits`, `centroid_neutral`, `SpeciationCause`). When local divergence (functional traits + neutral loci) exceeds `speciation_threshold`, or disruptive variance exceeds `disruptive_variance_threshold`, the core forks a new `SpeciesId`, transfers the diverged deme, and resets its local offset around the new centroid. Patristic and genetic distances expose explicit `CompatibilityRegime` levels (`SameSpecies`, `HorizontalGeneTransfer`, `Hybridizable`, `Isolated`).
 
 ### 4.3 Pluggable Experiment Ports
@@ -80,7 +80,7 @@ The full decision rationale and mutually exclusive trade-offs extending this des
 
 ## 7. Deferred GUI Requirements (Stored for Later)
 
-`runnables/pbma-gui` is only synced to compile against the new trace schema (`TRACE_FORMAT_VERSION = 2`) for now. When GUI feature work resumes, its **highest priority** is:
-1. **Live / Interactive Phylogenetic Tree View** (rendering parent-child speciation splits, extinction endpoints, patristic branch lengths, and compatibility clusters directly from `TraceHeader` / `TickSnapshot` lineage tables).
-2. **2D Trait-Space & Niche Plots** (e.g., `oxygenic_phototrophy` vs `oxidative_defense`, `body_mass` vs `integument_area`).
+`runnables/pbma-gui` is synced to compile against the strided v3 trace schema (`TRACE_FORMAT_VERSION = 3`). When GUI feature work resumes, its **highest priority** is:
+1. **Live / Interactive Phylogenetic Tree View** (rendering parent-child speciation splits, extinction endpoints, patristic and Hellinger/NJ branch lengths, and compatibility clusters directly from `TraceFrame::Phylogeny` / lineage tables).
+2. **2D Trait-Space & Niche Plots** (e.g., `PhototrophyEffort` vs. `DefenseInvestment`, `LogBodyMass` vs. `SurfaceExchange`).
 3. **Atmosphere & Metabolism Grid Layers** (`O2`, `CH4`, `O3`, `UvShieldingLevel`, wind vectors, terrain cover/unevenness).

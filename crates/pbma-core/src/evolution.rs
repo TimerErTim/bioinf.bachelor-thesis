@@ -221,6 +221,26 @@ fn eval_total_fitness(
     eval_out.net_per_capita_growth + sp_rate
 }
 
+#[inline]
+fn update_trait_variance(
+    var: f64,
+    curv: f64,
+    scale: f64,
+    dt_evo: f64,
+    config: &EvolutionConfig,
+) -> f64 {
+    let curv_scaled = (curv * scale * scale).clamp(-2.0, 2.0);
+    let var_change = if curv_scaled > 0.0 {
+        var * (0.04 * curv_scaled * dt_evo)
+    } else {
+        -var * (config.variance_erosion_rate * (-curv_scaled).min(1.0) * dt_evo)
+    };
+    let mut_input = config.mutation_variance_rate * scale * scale * dt_evo;
+    let min_var = 1e-6 * scale * scale;
+    let max_var = 0.55 * scale * scale;
+    (var + var_change + mut_input).clamp(min_var, max_var)
+}
+
 /// Evaluates one cell-species deme's Lande/Fisher selection gradient, genetic &
 /// neutral drift, standing variance dynamics, and rare structural jumps.
 ///
@@ -245,7 +265,9 @@ pub(crate) fn step_cell_microevolution(
         return;
     }
 
-    let gen_rate = effective_traits.allometric_generation_rate() * config.dt_evo.max(0.0);
+    // Net growth rate `r` already incorporates MTE mass-specific scaling (`M^-1/4`),
+    // so microevolution uses `dt_evo` directly to avoid an unintended `M^-1/2` slowdown.
+    let dt_evo = config.dt_evo.max(0.0);
     let drift_inv_sqrt_n = config.drift_strength / n.max(1.0).sqrt();
     let mut rng = CellRng::seeded(config.seed, cell.tick, cell.x, cell.y, species.raw);
     let custom_len = cell.trait_schema.custom_len();
@@ -312,7 +334,7 @@ pub(crate) fn step_cell_microevolution(
                     (0.0, 0.0)
                 };
 
-                let delta_sel = (config.selection_rate * var * grad * gen_rate)
+                let delta_sel = (config.selection_rate * var * grad * dt_evo)
                     .clamp(-0.25 * scale, 0.25 * scale);
                 let delta_drift = drift_inv_sqrt_n * var.sqrt() * rng.next_centered();
 
@@ -323,19 +345,10 @@ pub(crate) fn step_cell_microevolution(
                     .core
                     .set(t, next_eff - centroid.core.get(t));
 
-                let curv_scaled = (curv * scale * scale).clamp(-2.0, 2.0);
-                let var_change = if curv_scaled > 0.0 {
-                    var * (0.04 * curv_scaled * gen_rate)
-                } else {
-                    -var * (config.variance_erosion_rate * (-curv_scaled).min(1.0) * gen_rate)
-                };
-                let mut_input = config.mutation_variance_rate * scale * scale * gen_rate;
-                let min_var = 1e-6 * scale * scale;
-                let max_var = 0.55 * scale * scale;
                 out_pop
                     .trait_variance
                     .core
-                    .set(t, (var + var_change + mut_input).clamp(min_var, max_var));
+                    .set(t, update_trait_variance(var, curv, scale, dt_evo, config));
             }
 
             // 1b. Custom traits via exact central finite differences (zero alloc).
@@ -362,7 +375,7 @@ pub(crate) fn step_cell_microevolution(
                         .unwrap_or(def.default_value);
                     let eps = 0.01 * scale;
 
-                    let grad = if var > 1e-12 {
+                    let (grad, curv) = if var > 1e-12 {
                         let plus_val = (base_val + eps).clamp(def.min_value, def.max_value);
                         let minus_val = (base_val - eps).clamp(def.min_value, def.max_value);
                         let span = plus_val - minus_val;
@@ -392,15 +405,24 @@ pub(crate) fn step_cell_microevolution(
                                 &mut scratch.eval_minus,
                             );
                             scratch.perturbed.set(key, base_val);
-                            (w_p - w_m) / span
+                            let g = (w_p - w_m) / span;
+                            let symmetric =
+                                ((plus_val - base_val) - (base_val - minus_val)).abs() <= 1e-12;
+                            let c = if symmetric {
+                                let half_eps = 0.5 * span;
+                                (w_p + w_m - 2.0 * baseline_fitness) / (half_eps * half_eps)
+                            } else {
+                                0.0
+                            };
+                            (g, c)
                         } else {
-                            0.0
+                            (0.0, 0.0)
                         }
                     } else {
-                        0.0
+                        (0.0, 0.0)
                     };
 
-                    let delta_sel = (config.selection_rate * var * grad * gen_rate)
+                    let delta_sel = (config.selection_rate * var * grad * dt_evo)
                         .clamp(-0.25 * scale, 0.25 * scale);
                     let delta_drift = drift_inv_sqrt_n * var.sqrt() * rng.next_centered();
                     let centroid_val = centroid.custom.get(i).copied().unwrap_or(def.default_value);
@@ -408,10 +430,8 @@ pub(crate) fn step_cell_microevolution(
                         (base_val + delta_sel + delta_drift).clamp(def.min_value, def.max_value);
                     out_pop.trait_mean_offset.custom[i] = next_eff - centroid_val;
 
-                    let mut_input = config.mutation_variance_rate * scale * scale * gen_rate;
-                    let eroded = var * (1.0 - config.variance_erosion_rate * gen_rate);
                     out_pop.trait_variance.custom[i] =
-                        (eroded + mut_input).clamp(1e-6 * scale * scale, 0.55 * scale * scale);
+                        update_trait_variance(var, curv, scale, dt_evo, config);
                 }
             }
         }
@@ -514,6 +534,10 @@ pub(crate) fn step_cell_microevolution(
             let curv_num = w_p + w_m - 2.0 * baseline_fitness;
             let dim_denom = active_dims.max(1) as f64;
 
+            // Note: 2-point SPSA yields a single scalar second-difference `curv_num` across
+            // all `active_dims`, estimating the scale-normalized mean curvature (Tr(H)/D)
+            // rather than per-axis diagonal Hessian entries. Use `CentralFiniteDiff` when
+            // exact per-axis disruptive curvature is required.
             for (idx, t) in CoreTrait::ALL.into_iter().enumerate() {
                 let def = cell.trait_schema.get_core(t);
                 let scale = def.distance_scale.max(1e-6);
@@ -527,7 +551,7 @@ pub(crate) fn step_cell_microevolution(
                     (0.0, 0.0)
                 };
 
-                let delta_sel = (config.selection_rate * var * grad * gen_rate)
+                let delta_sel = (config.selection_rate * var * grad * dt_evo)
                     .clamp(-0.25 * scale, 0.25 * scale);
                 let delta_drift = drift_inv_sqrt_n * var.sqrt() * rng.next_centered();
                 let next_eff =
@@ -537,18 +561,10 @@ pub(crate) fn step_cell_microevolution(
                     .core
                     .set(t, next_eff - centroid.core.get(t));
 
-                let curv_scaled = (curv * scale * scale).clamp(-2.0, 2.0);
-                let var_change = if curv_scaled > 0.0 {
-                    var * (0.04 * curv_scaled * gen_rate)
-                } else {
-                    -var * (config.variance_erosion_rate * (-curv_scaled).min(1.0) * gen_rate)
-                };
-                let mut_input = config.mutation_variance_rate * scale * scale * gen_rate;
-                out_pop.trait_variance.core.set(
-                    t,
-                    (var + var_change + mut_input)
-                        .clamp(1e-6 * scale * scale, 0.55 * scale * scale),
-                );
+                out_pop
+                    .trait_variance
+                    .core
+                    .set(t, update_trait_variance(var, curv, scale, dt_evo, config));
             }
 
             if custom_len > 0 {
@@ -573,12 +589,13 @@ pub(crate) fn step_cell_microevolution(
                         .copied()
                         .unwrap_or(def.default_value);
                     let span = scratch.spsa_custom_plus[i] - scratch.spsa_custom_minus[i];
-                    let grad = if var > 1e-12 && span.abs() > 1e-12 {
-                        dw / span
+                    let (grad, curv) = if var > 1e-12 && span.abs() > 1e-12 {
+                        let eps_mag = 0.01 * scale;
+                        (dw / span, curv_num / (eps_mag * eps_mag * dim_denom))
                     } else {
-                        0.0
+                        (0.0, 0.0)
                     };
-                    let delta_sel = (config.selection_rate * var * grad * gen_rate)
+                    let delta_sel = (config.selection_rate * var * grad * dt_evo)
                         .clamp(-0.25 * scale, 0.25 * scale);
                     let delta_drift = drift_inv_sqrt_n * var.sqrt() * rng.next_centered();
                     let centroid_val = centroid.custom.get(i).copied().unwrap_or(def.default_value);
@@ -586,17 +603,15 @@ pub(crate) fn step_cell_microevolution(
                         (base_val + delta_sel + delta_drift).clamp(def.min_value, def.max_value);
                     out_pop.trait_mean_offset.custom[i] = next_eff - centroid_val;
 
-                    let mut_input = config.mutation_variance_rate * scale * scale * gen_rate;
-                    let eroded = var * (1.0 - config.variance_erosion_rate * gen_rate);
                     out_pop.trait_variance.custom[i] =
-                        (eroded + mut_input).clamp(1e-6 * scale * scale, 0.55 * scale * scale);
+                        update_trait_variance(var, curv, scale, dt_evo, config);
                 }
             }
         }
     }
 
     // 3. Neutral genetic drift across the 4 neutral loci.
-    let neutral_step = (config.neutral_mutation_rate + drift_inv_sqrt_n) * gen_rate;
+    let neutral_step = (config.neutral_mutation_rate + drift_inv_sqrt_n) * dt_evo;
     out_pop.neutral_drift = NeutralDrift {
         locus_a: front_pop.neutral_drift.locus_a + neutral_step * rng.next_centered(),
         locus_b: front_pop.neutral_drift.locus_b + neutral_step * rng.next_centered(),
@@ -606,7 +621,7 @@ pub(crate) fn step_cell_microevolution(
 
     // 4. Rare structural innovation jump mutation using CoreTrait::is_structural_pathway.
     if config.trait_jump_probability > 0.0
-        && rng.next_f64() < (config.trait_jump_probability * gen_rate).clamp(0.0, 0.5)
+        && rng.next_f64() < (config.trait_jump_probability * dt_evo).clamp(0.0, 0.5)
     {
         let jumpable_count = CoreTrait::ALL
             .iter()
@@ -735,13 +750,25 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
                     let total_dist = pheno_dist + 0.5 * neutral_dist;
 
                     let mut max_var_ratio = 0.0_f64;
-                    let mut disruptive_trait = CoreTrait::OptimalTemperatureK;
+                    let mut disruptive_trait = TraitKey::Core(CoreTrait::OptimalTemperatureK);
                     for t in CoreTrait::ALL {
                         let s = world.trait_schema.get_core(t).distance_scale.max(1e-6);
                         let ratio = pop_ref.trait_variance.core.get(t) / (s * s);
                         if ratio > max_var_ratio {
                             max_var_ratio = ratio;
-                            disruptive_trait = t;
+                            disruptive_trait = TraitKey::Core(t);
+                        }
+                    }
+                    for i in 0..custom_len {
+                        let key = TraitKey::Custom(CustomTraitId(i as u16));
+                        if let Ok(def) = world.trait_schema.get(key) {
+                            let s = def.distance_scale.max(1e-6);
+                            let v = pop_ref.trait_variance.custom.get(i).copied().unwrap_or(0.0);
+                            let ratio = v / (s * s);
+                            if ratio > max_var_ratio {
+                                max_var_ratio = ratio;
+                                disruptive_trait = key;
+                            }
                         }
                     }
 
@@ -766,23 +793,24 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
                 // Build daughter centroid and split variance symmetrically on disruptive split.
                 let mut daughter_centroid = effective_scratch.clone();
                 let mut daughter_var = pop_snapshot.trait_variance.clone();
-                let disj_scale = world.trait_schema.get_core(disruptive_trait).distance_scale;
+                let disj_scale = world
+                    .trait_schema
+                    .get(disruptive_trait)
+                    .map_or(1.0, |d| d.distance_scale.max(1e-6));
                 let max_post_split_var =
                     0.5 * config.disruptive_variance_threshold * disj_scale * disj_scale;
-                if cause == SpeciationCause::DisruptiveSelection {
-                    let def = world.trait_schema.get_core(disruptive_trait);
-                    let sd = pop_snapshot
-                        .trait_variance
-                        .core
-                        .get(disruptive_trait)
-                        .sqrt();
-                    let shifted = (daughter_centroid.core.get(disruptive_trait) + 0.65 * sd)
+                if cause == SpeciationCause::DisruptiveSelection
+                    && let Ok(def) = world.trait_schema.get(disruptive_trait)
+                {
+                    let cur_var = pop_snapshot.trait_variance.get(disruptive_trait).max(0.0);
+                    let sd = cur_var.sqrt();
+                    let shifted = (daughter_centroid.get(disruptive_trait) + 0.65 * sd)
                         .clamp(def.min_value, def.max_value);
-                    daughter_centroid.core.set(disruptive_trait, shifted);
-                    let reduced = (pop_snapshot.trait_variance.core.get(disruptive_trait) * 0.45)
+                    daughter_centroid.set(disruptive_trait, shifted);
+                    let reduced = (cur_var * 0.45)
                         .min(max_post_split_var)
                         .max(1e-6 * disj_scale * disj_scale);
-                    daughter_var.core.set(disruptive_trait, reduced);
+                    daughter_var.set(disruptive_trait, reduced);
                 }
 
                 // Deduplicate parallel sibling speciation across cells in the same tick.
@@ -885,23 +913,18 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
                                 cell.populations.iter_mut().find(|(id, _)| *id == parent_id)
                             {
                                 parent_pop.amount = parent_rem;
-                                let sd =
-                                    parent_pop.trait_variance.core.get(disruptive_trait).sqrt();
+                                let cur_var =
+                                    parent_pop.trait_variance.get(disruptive_trait).max(0.0);
+                                let sd = cur_var.sqrt();
                                 let shifted_off =
-                                    parent_pop.trait_mean_offset.core.get(disruptive_trait)
-                                        - 0.35 * sd;
+                                    parent_pop.trait_mean_offset.get(disruptive_trait) - 0.35 * sd;
                                 parent_pop
                                     .trait_mean_offset
-                                    .core
                                     .set(disruptive_trait, shifted_off);
-                                let reduced =
-                                    (parent_pop.trait_variance.core.get(disruptive_trait) * 0.45)
-                                        .min(max_post_split_var)
-                                        .max(1e-6 * disj_scale * disj_scale);
-                                parent_pop
-                                    .trait_variance
-                                    .core
-                                    .set(disruptive_trait, reduced);
+                                let reduced = (cur_var * 0.45)
+                                    .min(max_post_split_var)
+                                    .max(1e-6 * disj_scale * disj_scale);
+                                parent_pop.trait_variance.set(disruptive_trait, reduced);
                             }
                             split_amt
                         }

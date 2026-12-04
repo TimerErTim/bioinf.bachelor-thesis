@@ -212,6 +212,7 @@ pub fn hyperoptimal_vs_harsh_worlds(
     let hyper_evo = EvolutionConfig {
         seed,
         trait_jump_probability: 0.001,
+        max_live_species: 128,
         ..EvolutionConfig::standard()
     };
 
@@ -279,6 +280,7 @@ pub fn hyperoptimal_vs_harsh_worlds(
     let harsh_physics = PlanetPhysicsConfig::earth_like();
     let harsh_evo = EvolutionConfig {
         seed,
+        max_live_species: 128,
         ..EvolutionConfig::standard()
     };
 
@@ -660,7 +662,7 @@ pub fn deep_time_biosphere_world(
         mutation_variance_rate: 0.020,
         selection_rate: 0.32,
         speciation_threshold: 0.85,
-        max_live_species: 28,
+        max_live_species: 128,
         gradient_estimator: pbma_core::GradientEstimator::SpsaPerturbation,
         ..EvolutionConfig::standard()
     };

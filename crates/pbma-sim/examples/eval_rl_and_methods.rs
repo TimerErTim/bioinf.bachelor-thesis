@@ -9,26 +9,25 @@ use std::fs;
 use std::path::Path;
 use std::time::Instant;
 
-use pbma_core::MooreNeighbors;
-use pbma_core::model::{CoreTrait, GasKey, Insolation, Species, TraitDef, TraitKey, TraitVector};
+use pbma_core::model::{CoreTrait, GasKey, Species, TraitDef, TraitKey, TraitVector};
 use pbma_core::phylogeny::{
     BranchLengthMode, ClusterTree, DistanceMetric, build_neighbor_joining, build_upgma,
     cophenetic_correlation, detect_convergent_pairs, faith_pd, mean_pairwise_distance,
     robinson_foulds_distance,
 };
-use pbma_core::ports::{EnvironmentInteraction, FitnessEval, Recorder};
+use pbma_core::ports::{CellContext, EnvironmentInteraction, FitnessEval, Recorder, Rng};
 use pbma_core::{
     AllometricBaseParams, EvolutionConfig, GradientEstimator, PlanetPhysicsConfig, SharedRecorder,
     TickDriver, Topology, World, WorldBuilder,
 };
 use pbma_sim::rl::{
     BilinearNesAdapter, RewardMode, RffActorCriticAdapter, RlControllerConfig, SharedRlAdapter,
-    TileCodedQAdapter, train_episode_nes,
+    ThermodynamicFloor, TileCodedQAdapter, eval_bilinear_rollout, train_episode_nes,
 };
 use pbma_sim::{
     BiochemicalEnvInteraction, BiomechanicsMigration, EcologicalMetricsRecorder,
-    EcologicalSpeciesInteraction, FunctionalGuildClassifier, deep_time_biosphere_world,
-    early_earth_goe_world,
+    EcologicalSpeciesInteraction, FunctionalGuildClassifier, SplitMixRng,
+    deep_time_biosphere_world, early_earth_goe_world,
 };
 use serde::Serialize;
 
@@ -93,6 +92,10 @@ struct TreeEvalRow {
     num_tips: usize,
     cophenetic_r: Option<f64>,
     rf_norm_vs_genealogy: Option<f64>,
+    null_cophenetic_r_mean: Option<f64>,
+    null_cophenetic_r_sd: Option<f64>,
+    null_rf_norm_mean: Option<f64>,
+    null_rf_norm_sd: Option<f64>,
     faith_pd: f64,
     mean_pairwise_dist: f64,
     newick: String,
@@ -176,12 +179,37 @@ struct InteractionMatrixReport {
 }
 
 #[derive(Serialize)]
+struct LearningCurvePoint {
+    epoch: usize,
+    training_ticks: u64,
+    reward: StatPair,
+}
+
+#[derive(Serialize)]
+struct LearningCurveSeries {
+    algorithm: String,
+    points: Vec<LearningCurvePoint>,
+}
+
+#[derive(Serialize)]
+struct PlantedRecoveryReport {
+    labels: Vec<String>,
+    ground_truth_matrix: Vec<Vec<f64>>,
+    recovered_matrix: Vec<Vec<f64>>,
+    pearson_r: f64,
+    sign_accuracy: f64,
+}
+
+#[derive(Serialize)]
 struct RlStudyReport {
     seeds: Vec<u64>,
     reward_ablation: Vec<RewardAblationRow>,
+    dark_room_ablation: Vec<RewardAblationRow>,
     algorithm_head_to_head: Vec<AlgoBenchRow>,
+    learning_curves: Vec<LearningCurveSeries>,
     dimension_sweep: Vec<DimSweepRow>,
     learned_interaction_matrix: InteractionMatrixReport,
+    planted_recovery: PlantedRecoveryReport,
 }
 
 fn mean_sd(vals: &[f64]) -> StatPair {
@@ -637,6 +665,63 @@ fn layout_cluster_tree(
         .collect()
 }
 
+fn random_tree_null_baseline(
+    dmat: &pbma_core::phylogeny::DistanceMatrix,
+    tree: &ClusterTree,
+    true_ticks: &ClusterTree,
+    n_perms: usize,
+) -> (Option<f64>, Option<f64>, Option<f64>, Option<f64>) {
+    let leaf_indices: Vec<usize> = tree
+        .nodes
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, n)| n.label.as_ref().map(|_| idx))
+        .collect();
+    if leaf_indices.len() < 4 {
+        return (None, None, None, None);
+    }
+    let orig_labels: Vec<String> = leaf_indices
+        .iter()
+        .map(|&idx| tree.nodes[idx].label.clone().unwrap_or_default())
+        .collect();
+
+    let mut coph_vals = Vec::with_capacity(n_perms);
+    let mut rf_vals = Vec::with_capacity(n_perms);
+    let mut rng = SplitMixRng::new(0x5EED_9011_4242);
+
+    for _ in 0..n_perms {
+        let mut perm_labels = orig_labels.clone();
+        for i in (1..perm_labels.len()).rev() {
+            let j = (rng.next_f64() * (i + 1) as f64) as usize % (i + 1);
+            perm_labels.swap(i, j);
+        }
+        let mut perm_tree = tree.clone();
+        for (&node_idx, label) in leaf_indices.iter().zip(perm_labels) {
+            perm_tree.nodes[node_idx].label = Some(label);
+        }
+        if let Some(c) = cophenetic_correlation(dmat, &perm_tree) {
+            coph_vals.push(c);
+        }
+        if let Some(rf) = robinson_foulds_distance(&perm_tree, true_ticks) {
+            rf_vals.push(rf);
+        }
+    }
+
+    let (cm, cs) = if coph_vals.is_empty() {
+        (None, None)
+    } else {
+        let s = mean_sd(&coph_vals);
+        (Some(s.mean), Some(s.sd))
+    };
+    let (rm, rs) = if rf_vals.is_empty() {
+        (None, None)
+    } else {
+        let s = mean_sd(&rf_vals);
+        (Some(s.mean), Some(s.sd))
+    };
+    (cm, cs, rm, rs)
+}
+
 fn eval_phylogeny_scenario(
     scenario: &str,
     world: &World,
@@ -686,6 +771,8 @@ fn eval_phylogeny_scenario(
             if m_name == "Hellinger" && is_nj {
                 nj_hellinger_layout = layout_cluster_tree(&tree, &guild_by_label);
             }
+            let (null_coph_mean, null_coph_sd, null_rf_mean, null_rf_sd) =
+                random_tree_null_baseline(&dmat, &tree, &true_ticks, 32);
             rows.push(TreeEvalRow {
                 scenario: scenario.to_owned(),
                 metric: m_name.to_owned(),
@@ -693,6 +780,10 @@ fn eval_phylogeny_scenario(
                 num_tips: dmat.len(),
                 cophenetic_r: cophenetic_correlation(&dmat, &tree),
                 rf_norm_vs_genealogy: robinson_foulds_distance(&tree, &true_ticks),
+                null_cophenetic_r_mean: null_coph_mean,
+                null_cophenetic_r_sd: null_coph_sd,
+                null_rf_norm_mean: null_rf_mean,
+                null_rf_norm_sd: null_rf_sd,
                 faith_pd: faith_pd(&tree, &labels),
                 mean_pairwise_dist: mpd,
                 newick: tree.to_newick(),
@@ -770,9 +861,42 @@ fn run_phylogeny_study() -> PhylogenyStudyReport {
     }
 }
 
-fn build_unlabeled_rl_world(
+struct NeutralRlEnvAdapter {
+    floor: ThermodynamicFloor,
+}
+
+impl NeutralRlEnvAdapter {
+    fn new() -> Self {
+        Self {
+            floor: ThermodynamicFloor::standard(),
+        }
+    }
+}
+
+impl EnvironmentInteraction for NeutralRlEnvAdapter {
+    fn evaluate_fitness(
+        &self,
+        _species: pbma_core::model::SpeciesId,
+        _traits: &TraitVector,
+        population_amount: f64,
+        cell: &CellContext<'_>,
+        out: &mut FitnessEval,
+    ) {
+        out.clear();
+        let avail_energy = cell.env.organic_matter.value() + cell.env.light * 12.0 + 1.0;
+        let (net_rate, om_delta) = self
+            .floor
+            .cap_env_growth(0.14, population_amount, avail_energy);
+        out.net_per_capita_growth = net_rate;
+        out.metabolic_flux.organic_matter_delta = om_delta;
+    }
+}
+
+fn build_rl_world_with_harshness(
     dim: usize,
     seed: u64,
+    om_init: f64,
+    fixed_light: Option<f64>,
 ) -> (World, PlanetPhysicsConfig, EvolutionConfig) {
     let mut keys = vec![TraitKey::Core(CoreTrait::LogBodyMass); dim];
     let mut builder = WorldBuilder::new(4, 4).topology(Topology::Toroidal);
@@ -803,13 +927,18 @@ fn build_unlabeled_rl_world(
     let mut wb = builder
         .allometry(AllometricBaseParams::standard())
         .topology(Topology::Planetary)
-        .day_length(0)
-        .latitudinal_temperature(303.0, 273.0)
+        .day_length(0);
+    if let Some(l) = fixed_light {
+        wb = wb.temperature_and_light(280.0, l);
+    } else {
+        wb = wb.latitudinal_temperature(303.0, 273.0);
+    }
+    wb = wb
         .gas(GasKey::N2, 78.0)
         .gas(GasKey::O2, 18.0)
         .gas(GasKey::CO2, 12.0)
         .gas(GasKey::H2O, 4.0)
-        .organic_matter(22.0);
+        .organic_matter(om_init);
     for (si, phase) in [0.5, 1.3, 2.1, 2.9, 3.7, 4.5].iter().enumerate() {
         wb = wb.seed_species_everywhere(Species::new(format!("sp_{si}"), make_vec(*phase)), 16.0);
     }
@@ -825,13 +954,28 @@ fn build_unlabeled_rl_world(
     (world, physics, evolution)
 }
 
-fn eval_bilinear(
+fn build_unlabeled_rl_world(
     dim: usize,
+    seed: u64,
+) -> (World, PlanetPhysicsConfig, EvolutionConfig) {
+    build_rl_world_with_harshness(dim, seed, 22.0, None)
+}
+
+fn eval_bilinear_on_builder(
     seed: u64,
     mode: RewardMode,
     eval_ticks: u64,
-) -> (pbma_sim::rl::RlMetrics, f64, f64, bool, BilinearNesAdapter) {
-    let (sample, _, _) = build_unlabeled_rl_world(dim, seed);
+    env_bias_init: f64,
+    build_world: &mut dyn FnMut(u64) -> (World, PlanetPhysicsConfig, EvolutionConfig),
+) -> (
+    pbma_sim::rl::RlMetrics,
+    f64,
+    f64,
+    bool,
+    BilinearNesAdapter,
+    Vec<f64>,
+) {
+    let (sample, _, _) = build_world(seed);
     let schema = sample.trait_schema().clone();
     let cfg = RlControllerConfig {
         reward_mode: mode,
@@ -840,18 +984,14 @@ fn eval_bilinear(
         ..RlControllerConfig::default()
     };
     let mut nes = BilinearNesAdapter::new(&schema, cfg);
-    let rep = train_episode_nes(
-        &mut nes,
-        &mut |s| build_unlabeled_rl_world(dim, s),
-        35,
-        10,
-        4,
-        0.22,
-        0.18,
-    );
+    nes.set_env_bias(env_bias_init);
+    let rep = train_episode_nes(&mut nes, build_world, 35, 10, 4, 0.22, 0.18);
 
-    let run_eval = |parallel: bool| -> (pbma_sim::rl::RlMetrics, f64, f64, Vec<u64>) {
-        let (mut w, phys, evo) = build_unlabeled_rl_world(dim, seed + 100);
+    // Strictly evaluate on the held-out rollout (seed + 100), never copying training metrics.
+    let (_, heldout_m) = eval_bilinear_rollout(&nes, build_world, seed + 100, eval_ticks);
+
+    let mut run_eval = |parallel: bool| -> (f64, f64, f64, Vec<u64>) {
+        let (mut w, phys, evo) = build_world(seed + 100);
         let shared = SharedRlAdapter::new(nes.clone());
         let metrics = SharedRecorder::new(EcologicalMetricsRecorder::new());
         let mut drv = TickDriver::new(
@@ -881,9 +1021,6 @@ fn eval_bilinear(
             .flat_map(|c| c.populations.iter())
             .map(|(_, p)| p.amount.value())
             .sum();
-        let mut eval_m = rep.final_metrics;
-        eval_m.total_biomass = total_biomass;
-        eval_m.tick = eval_ticks;
         let mut bits = Vec::new();
         for c in w.cells() {
             for (sid, pop) in &c.populations {
@@ -891,24 +1028,98 @@ fn eval_bilinear(
                 bits.push(pop.amount.value().to_bits());
             }
         }
-        (eval_m, shannon, us_per_cell, bits)
+        (total_biomass, shannon, us_per_cell, bits)
     };
 
-    let (m_seq, shannon, us_cell, bits_seq) = run_eval(false);
+    let (total_biomass, shannon, us_cell, bits_seq) = run_eval(false);
     let (_, _, _, bits_par) = run_eval(true);
-    (m_seq, shannon, us_cell, bits_seq == bits_par, nes)
+    let mut eval_m = heldout_m;
+    eval_m.total_biomass = total_biomass;
+    eval_m.tick = eval_ticks;
+    (
+        eval_m,
+        shannon,
+        us_cell,
+        bits_seq == bits_par,
+        nes,
+        rep.reward_history,
+    )
 }
 
-fn eval_rff(dim: usize, seed: u64, eval_ticks: u64) -> (pbma_sim::rl::RlMetrics, f64, f64, bool) {
+fn eval_bilinear(
+    dim: usize,
+    seed: u64,
+    mode: RewardMode,
+    eval_ticks: u64,
+) -> (
+    pbma_sim::rl::RlMetrics,
+    f64,
+    f64,
+    bool,
+    BilinearNesAdapter,
+    Vec<f64>,
+) {
+    eval_bilinear_on_builder(seed, mode, eval_ticks, 0.2, &mut |s| {
+        build_unlabeled_rl_world(dim, s)
+    })
+}
+
+fn eval_rff(
+    dim: usize,
+    seed: u64,
+    eval_ticks: u64,
+) -> (pbma_sim::rl::RlMetrics, f64, f64, bool, Vec<f64>) {
+    let (sample, _, _) = build_unlabeled_rl_world(dim, seed);
+    let cfg = RlControllerConfig {
+        reward_mode: RewardMode::PredictiveInformation,
+        custom_only: true,
+        seed,
+        ..RlControllerConfig::default()
+    };
+    let mut trained = RffActorCriticAdapter::new(sample.trait_schema(), cfg);
+
+    // Match Bilinear-NES's 3,150-tick training budget: 10 epochs x 9 episodes x 35 ticks.
+    let mut reward_history = Vec::with_capacity(10);
+    for epoch in 0..10_u64 {
+        let mut ep_rew_sum = 0.0;
+        let mut ep_rew_n = 0usize;
+        for ep in 0..9_u64 {
+            let ep_seed = seed.wrapping_add(epoch * 17 + ep * 7);
+            let (mut w, phys, evo) = build_unlabeled_rl_world(dim, ep_seed);
+            trained.reset_episode();
+            let shared = SharedRlAdapter::new(trained.clone());
+            let mut drv = TickDriver::new(
+                Box::new(shared.clone()),
+                Box::new(shared.clone()),
+                Box::new(BiomechanicsMigration::standard()),
+                Box::new(DummyRec),
+            )
+            .with_physics_config(phys)
+            .with_evolution_config(evo)
+            .with_parallel(false);
+            for t in 0..35 {
+                drv.tick(&mut w, t);
+                let m = shared.0.write().expect("write").update_from_world(&w, t);
+                if t > 0 {
+                    ep_rew_sum += m.mean_reward;
+                    ep_rew_n += 1;
+                }
+            }
+            trained = shared.0.read().expect("read").clone();
+        }
+        reward_history.push(if ep_rew_n > 0 {
+            ep_rew_sum / ep_rew_n as f64
+        } else {
+            0.0
+        });
+    }
+
     let run_one = |parallel: bool| -> (pbma_sim::rl::RlMetrics, f64, f64, Vec<u64>) {
-        let (mut w, phys, evo) = build_unlabeled_rl_world(dim, seed);
-        let cfg = RlControllerConfig {
-            reward_mode: RewardMode::PredictiveInformation,
-            custom_only: true,
-            seed,
-            ..RlControllerConfig::default()
-        };
-        let adapter = SharedRlAdapter::new(RffActorCriticAdapter::new(w.trait_schema(), cfg));
+        let (mut w, phys, evo) = build_unlabeled_rl_world(dim, seed + 100);
+        let mut eval_adapter = trained.clone();
+        eval_adapter.reset_episode();
+        eval_adapter.config.exploration_std = 0.0;
+        let adapter = SharedRlAdapter::new(eval_adapter);
         let metrics = SharedRecorder::new(EcologicalMetricsRecorder::new());
         let mut drv = TickDriver::new(
             Box::new(adapter.clone()),
@@ -920,13 +1131,39 @@ fn eval_rff(dim: usize, seed: u64, eval_ticks: u64) -> (pbma_sim::rl::RlMetrics,
         .with_evolution_config(evo)
         .with_parallel(parallel);
 
+        let mut rew_sum = 0.0;
+        let mut mse_sum = 0.0;
+        let mut r2_sum = 0.0;
+        let mut pi_sum = 0.0;
+        let mut surv_sum = 0.0;
+        let mut m_count = 0usize;
         let mut last_m = pbma_sim::rl::RlMetrics::default();
         let mut tick_us = 0.0;
         for t in 0..eval_ticks {
             let t0 = Instant::now();
             drv.tick(&mut w, t);
             tick_us += t0.elapsed().as_secs_f64() * 1e6;
-            last_m = adapter.0.write().expect("write").update_from_world(&w, t);
+            last_m = adapter
+                .0
+                .write()
+                .expect("write")
+                .update_from_world_with_learning(&w, t, false);
+            if t > 0 {
+                rew_sum += last_m.mean_reward;
+                mse_sum += last_m.mean_mse;
+                r2_sum += last_m.mean_r2;
+                pi_sum += last_m.mean_predictive_info;
+                surv_sum += last_m.mean_homeostatic_survival;
+                m_count += 1;
+            }
+        }
+        if m_count > 0 {
+            let d = m_count as f64;
+            last_m.mean_reward = rew_sum / d;
+            last_m.mean_mse = mse_sum / d;
+            last_m.mean_r2 = r2_sum / d;
+            last_m.mean_predictive_info = pi_sum / d;
+            last_m.mean_homeostatic_survival = surv_sum / d;
         }
         let shannon = metrics
             .lock()
@@ -946,27 +1183,68 @@ fn eval_rff(dim: usize, seed: u64, eval_ticks: u64) -> (pbma_sim::rl::RlMetrics,
 
     let (m_seq, shannon, us_cell, b_seq) = run_one(false);
     let (_, _, _, b_par) = run_one(true);
-    (m_seq, shannon, us_cell, b_seq == b_par)
+    (m_seq, shannon, us_cell, b_seq == b_par, reward_history)
 }
 
 fn eval_tile_q(
     dim: usize,
     seed: u64,
     eval_ticks: u64,
-) -> (pbma_sim::rl::RlMetrics, f64, f64, bool) {
+) -> (pbma_sim::rl::RlMetrics, f64, f64, bool, Vec<f64>) {
+    let (sample, _, _) = build_unlabeled_rl_world(dim, seed);
+    let cfg = RlControllerConfig {
+        reward_mode: RewardMode::PredictiveInformation,
+        custom_only: true,
+        seed,
+        ..RlControllerConfig::default()
+    };
+    let mut trained = TileCodedQAdapter::new(sample.trait_schema(), cfg);
+
+    // Match Bilinear-NES's 3,150-tick training budget: 10 epochs x 9 episodes x 35 ticks.
+    let mut reward_history = Vec::with_capacity(10);
+    for epoch in 0..10_u64 {
+        let mut ep_rew_sum = 0.0;
+        let mut ep_rew_n = 0usize;
+        for ep in 0..9_u64 {
+            let ep_seed = seed.wrapping_add(epoch * 17 + ep * 7);
+            let (mut w, phys, evo) = build_unlabeled_rl_world(dim, ep_seed);
+            trained.reset_episode();
+            let tile = SharedRlAdapter::new(trained.clone());
+            let mut drv = TickDriver::new(
+                Box::new(NeutralRlEnvAdapter::new()),
+                Box::new(tile.clone()),
+                Box::new(BiomechanicsMigration::standard()),
+                Box::new(DummyRec),
+            )
+            .with_physics_config(phys)
+            .with_evolution_config(evo)
+            .with_parallel(false);
+            for t in 0..35 {
+                drv.tick(&mut w, t);
+                let m = tile.0.write().expect("write").update_from_world(&w, t);
+                if t > 0 {
+                    ep_rew_sum += m.mean_reward;
+                    ep_rew_n += 1;
+                }
+            }
+            trained = tile.0.read().expect("read").clone();
+        }
+        reward_history.push(if ep_rew_n > 0 {
+            ep_rew_sum / ep_rew_n as f64
+        } else {
+            0.0
+        });
+    }
+
     let run_one = |parallel: bool| -> (pbma_sim::rl::RlMetrics, f64, f64, Vec<u64>) {
-        let (mut w, phys, evo) = build_unlabeled_rl_world(dim, seed);
-        let cfg = RlControllerConfig {
-            reward_mode: RewardMode::PredictiveInformation,
-            custom_only: true,
-            seed,
-            ..RlControllerConfig::default()
-        };
-        let env_adapter = BilinearNesAdapter::new(w.trait_schema(), cfg);
-        let tile = SharedRlAdapter::new(TileCodedQAdapter::new(w.trait_schema(), cfg));
+        let (mut w, phys, evo) = build_unlabeled_rl_world(dim, seed + 100);
+        let mut eval_tile = trained.clone();
+        eval_tile.reset_episode();
+        eval_tile.config.exploration_std = 0.0;
+        let tile = SharedRlAdapter::new(eval_tile);
         let metrics = SharedRecorder::new(EcologicalMetricsRecorder::new());
         let mut drv = TickDriver::new(
-            Box::new(env_adapter),
+            Box::new(NeutralRlEnvAdapter::new()),
             Box::new(tile.clone()),
             Box::new(BiomechanicsMigration::standard()),
             Box::new(metrics.clone()),
@@ -975,13 +1253,39 @@ fn eval_tile_q(
         .with_evolution_config(evo)
         .with_parallel(parallel);
 
+        let mut rew_sum = 0.0;
+        let mut mse_sum = 0.0;
+        let mut r2_sum = 0.0;
+        let mut pi_sum = 0.0;
+        let mut surv_sum = 0.0;
+        let mut m_count = 0usize;
         let mut last_m = pbma_sim::rl::RlMetrics::default();
         let mut tick_us = 0.0;
         for t in 0..eval_ticks {
             let t0 = Instant::now();
             drv.tick(&mut w, t);
             tick_us += t0.elapsed().as_secs_f64() * 1e6;
-            last_m = tile.0.write().expect("write").update_from_world(&w, t);
+            last_m = tile
+                .0
+                .write()
+                .expect("write")
+                .update_from_world_with_learning(&w, t, false);
+            if t > 0 {
+                rew_sum += last_m.mean_reward;
+                mse_sum += last_m.mean_mse;
+                r2_sum += last_m.mean_r2;
+                pi_sum += last_m.mean_predictive_info;
+                surv_sum += last_m.mean_homeostatic_survival;
+                m_count += 1;
+            }
+        }
+        if m_count > 0 {
+            let d = m_count as f64;
+            last_m.mean_reward = rew_sum / d;
+            last_m.mean_mse = mse_sum / d;
+            last_m.mean_r2 = r2_sum / d;
+            last_m.mean_predictive_info = pi_sum / d;
+            last_m.mean_homeostatic_survival = surv_sum / d;
         }
         let shannon = metrics
             .lock()
@@ -1001,14 +1305,120 @@ fn eval_tile_q(
 
     let (m_seq, shannon, us_cell, b_seq) = run_one(false);
     let (_, _, _, b_par) = run_one(true);
-    (m_seq, shannon, us_cell, b_seq == b_par)
+    (m_seq, shannon, us_cell, b_seq == b_par, reward_history)
+}
+
+fn run_planted_recovery_test() -> PlantedRecoveryReport {
+    // 4-species planted ground-truth coupling matrix (mutualism +, competition -, predation +/-)
+    let dim = 4_usize;
+    let mut keys = vec![TraitKey::Core(CoreTrait::LogBodyMass); dim];
+    let mut builder = WorldBuilder::new(2, 2).topology(Topology::Toroidal);
+    for (i, slot) in keys.iter_mut().enumerate() {
+        builder = builder.register_trait(
+            TraitDef {
+                key: format!("p{i}"),
+                description: format!("Planted axis {i}"),
+                default_value: 0.0,
+                min_value: -1.0,
+                max_value: 1.0,
+                distance_scale: 1.0,
+            },
+            Some(slot),
+        );
+    }
+    let labels: Vec<String> = (0..4).map(|i| format!("planted_{i}")).collect();
+    let mut species_traits = Vec::with_capacity(4);
+    for i in 0..4 {
+        let mut tv = TraitVector::zeroed(dim);
+        tv.core = pbma_core::model::CoreTraits::default();
+        tv.set(keys[i], 0.9);
+        species_traits.push(tv.clone());
+        builder = builder.seed_species_everywhere(Species::new(&labels[i], tv), 16.0);
+    }
+    let world = builder.build().expect("valid planted world");
+    let schema = world.trait_schema();
+
+    let gt = vec![
+        vec![0.0, 0.008, -0.015, -0.018],
+        vec![0.008, 0.0, -0.012, 0.010],
+        vec![-0.015, -0.012, 0.0, 0.022],
+        vec![0.014, -0.016, -0.028, 0.0],
+    ];
+
+    let cfg = RlControllerConfig {
+        reward_mode: RewardMode::PredictiveInformation,
+        custom_only: true,
+        seed: 42,
+        ..RlControllerConfig::default()
+    };
+    let mut nes = BilinearNesAdapter::new(schema, cfg);
+    let mut targets = Vec::new();
+    for i in 0..4 {
+        for j in 0..4 {
+            if i != j {
+                targets.push((&species_traits[i], &species_traits[j], 16.0, 16.0, gt[i][j]));
+            }
+        }
+    }
+    nes.fit_pairwise_coupling(&targets, schema, 200, 350.0);
+
+    let mut rec = vec![vec![0.0; 4]; 4];
+    let mut gt_flat = Vec::new();
+    let mut rec_flat = Vec::new();
+    let mut sign_ok = 0usize;
+    let mut total_pairs = 0usize;
+    for i in 0..4 {
+        for j in 0..4 {
+            if i == j {
+                continue;
+            }
+            let v = nes.probe_pairwise_coupling(
+                &species_traits[i],
+                &species_traits[j],
+                schema,
+                16.0,
+                16.0,
+            );
+            rec[i][j] = v;
+            gt_flat.push(gt[i][j]);
+            rec_flat.push(v);
+            if (gt[i][j] >= 0.0) == (v >= 0.0) {
+                sign_ok += 1;
+            }
+            total_pairs += 1;
+        }
+    }
+    let n = gt_flat.len() as f64;
+    let mx = gt_flat.iter().sum::<f64>() / n;
+    let my = rec_flat.iter().sum::<f64>() / n;
+    let mut cov = 0.0;
+    let mut vx = 0.0;
+    let mut vy = 0.0;
+    for (&x, &y) in gt_flat.iter().zip(rec_flat.iter()) {
+        cov += (x - mx) * (y - my);
+        vx += (x - mx) * (x - mx);
+        vy += (y - my) * (y - my);
+    }
+    let pearson_r = if vx > 1e-18 && vy > 1e-18 {
+        cov / (vx * vy).sqrt()
+    } else {
+        0.0
+    };
+    PlantedRecoveryReport {
+        labels,
+        ground_truth_matrix: gt,
+        recovered_matrix: rec,
+        pearson_r,
+        sign_accuracy: sign_ok as f64 / total_pairs.max(1) as f64,
+    }
 }
 
 fn run_rl_study() -> RlStudyReport {
     let seeds: Vec<u64> = (42..47).collect();
 
-    // 1. 5-seed Reward Ablation (D=4)
+    // 1. 5-seed Reward Ablation (D=4) + Dark Room harshness ablation (D=4, low resource, 80 ticks)
     let mut reward_ablation = Vec::new();
+    let mut dark_room_ablation = Vec::new();
     for (mode_name, mode) in [
         ("RawPredictability", RewardMode::RawPredictability),
         ("SurvivalOnly", RewardMode::SurvivalOnly),
@@ -1021,7 +1431,7 @@ fn run_rl_study() -> RlStudyReport {
         let mut shan = Vec::new();
         let mut rew = Vec::new();
         for &seed in &seeds {
-            let (m, sh, _, _, _) = eval_bilinear(4, seed, mode, 45);
+            let (m, sh, _, _, _, _) = eval_bilinear(4, seed, mode, 45);
             bio.push(m.total_biomass);
             surv.push(m.mean_homeostatic_survival);
             pi.push(m.mean_predictive_info);
@@ -1038,10 +1448,38 @@ fn run_rl_study() -> RlStudyReport {
             shannon: mean_sd(&shan),
             mean_reward: mean_sd(&rew),
         });
+
+        let mut d_bio = Vec::new();
+        let mut d_surv = Vec::new();
+        let mut d_pi = Vec::new();
+        let mut d_r2 = Vec::new();
+        let mut d_shan = Vec::new();
+        let mut d_rew = Vec::new();
+        for &seed in &seeds {
+            let (m, sh, _, _, _, _) = eval_bilinear_on_builder(seed, mode, 80, -0.35, &mut |s| {
+                build_rl_world_with_harshness(4, s, 5.0, Some(0.15))
+            });
+            d_bio.push(m.total_biomass);
+            d_surv.push(m.mean_homeostatic_survival);
+            d_pi.push(m.mean_predictive_info);
+            d_r2.push(m.mean_r2);
+            d_shan.push(sh);
+            d_rew.push(m.mean_reward);
+        }
+        dark_room_ablation.push(RewardAblationRow {
+            mode: mode_name.to_owned(),
+            biomass: mean_sd(&d_bio),
+            homeostatic_survival: mean_sd(&d_surv),
+            predictive_info: mean_sd(&d_pi),
+            predictor_r2: mean_sd(&d_r2),
+            shannon: mean_sd(&d_shan),
+            mean_reward: mean_sd(&d_rew),
+        });
     }
 
-    // 2. 5-seed Algorithm Head-to-Head (D=8)
+    // 2. 5-seed Algorithm Head-to-Head (D=8, equal 3,150-tick training + held-out eval)
     let mut algorithm_head_to_head = Vec::new();
+    let mut learning_curves = Vec::new();
     let mut best_bilinear: Option<BilinearNesAdapter> = None;
     for algo in ["Bilinear-NES", "RFF-ActorCritic", "TileCoded-Q"] {
         let mut bio = Vec::new();
@@ -1051,19 +1489,23 @@ fn run_rl_study() -> RlStudyReport {
         let mut surv = Vec::new();
         let mut us_sum = 0.0;
         let mut all_identical = true;
+        let mut epoch_rewards: Vec<Vec<f64>> = vec![Vec::new(); 10];
         for &seed in &seeds {
-            let (m, sh, us_cell, identical) = match algo {
+            let (m, sh, us_cell, identical, hist) = match algo {
                 "Bilinear-NES" => {
-                    let (m, sh, us, id, nes) =
+                    let (m, sh, us, id, nes, hist) =
                         eval_bilinear(8, seed, RewardMode::PredictiveInformation, 40);
                     if seed == 42 {
                         best_bilinear = Some(nes);
                     }
-                    (m, sh, us, id)
+                    (m, sh, us, id, hist)
                 }
                 "RFF-ActorCritic" => eval_rff(8, seed, 40),
                 _ => eval_tile_q(8, seed, 40),
             };
+            for (ep_idx, &val) in hist.iter().take(10).enumerate() {
+                epoch_rewards[ep_idx].push(val);
+            }
             bio.push(m.total_biomass);
             shan.push(sh);
             pi.push(m.mean_predictive_info);
@@ -1072,6 +1514,19 @@ fn run_rl_study() -> RlStudyReport {
             us_sum += us_cell;
             all_identical &= identical;
         }
+        let points = epoch_rewards
+            .iter()
+            .enumerate()
+            .map(|(ep_idx, vals)| LearningCurvePoint {
+                epoch: ep_idx + 1,
+                training_ticks: ((ep_idx + 1) as u64) * 315,
+                reward: mean_sd(vals),
+            })
+            .collect();
+        learning_curves.push(LearningCurveSeries {
+            algorithm: algo.to_owned(),
+            points,
+        });
         algorithm_head_to_head.push(AlgoBenchRow {
             algorithm: algo.to_owned(),
             dim: 8,
@@ -1088,7 +1543,7 @@ fn run_rl_study() -> RlStudyReport {
     // 3. Unlabeled Dimension Sweep (D in {4, 8, 16})
     let mut dimension_sweep = Vec::new();
     for dim in [4_usize, 8, 16] {
-        let (mb, _, _, idb, _) = eval_bilinear(dim, 42, RewardMode::PredictiveInformation, 30);
+        let (mb, _, _, idb, _, _) = eval_bilinear(dim, 42, RewardMode::PredictiveInformation, 30);
         dimension_sweep.push(DimSweepRow {
             algorithm: "Bilinear-NES".into(),
             dim,
@@ -1098,7 +1553,7 @@ fn run_rl_study() -> RlStudyReport {
             homeostatic_survival: mb.mean_homeostatic_survival,
             seq_par_identical: idb,
         });
-        let (mr, _, _, idr) = eval_rff(dim, 42, 30);
+        let (mr, _, _, idr, _) = eval_rff(dim, 42, 30);
         dimension_sweep.push(DimSweepRow {
             algorithm: "RFF-ActorCritic".into(),
             dim,
@@ -1108,7 +1563,7 @@ fn run_rl_study() -> RlStudyReport {
             homeostatic_survival: mr.mean_homeostatic_survival,
             seq_par_identical: idr,
         });
-        let (mt, _, _, idt) = eval_tile_q(dim, 42, 30);
+        let (mt, _, _, idt, _) = eval_tile_q(dim, 42, 30);
         dimension_sweep.push(DimSweepRow {
             algorithm: "TileCoded-Q".into(),
             dim,
@@ -1120,11 +1575,11 @@ fn run_rl_study() -> RlStudyReport {
         });
     }
 
-    // 4. Learned pairwise interaction matrix from trained Bilinear-NES (D=8, 6 species)
+    // 4. Unbiased pairwise coupling matrix from trained Bilinear-NES (D=8, 6 species),
+    // excluding diagonal self-limitation so mutualism (+) vs competition (-) signs are unmasked.
     let nes = best_bilinear.expect("trained bilinear");
     let (sample_w, _, _) = build_unlabeled_rl_world(8, 42);
     let cell = &sample_w.cells()[0];
-    let nb = 96.0_f64;
     let n_sp = cell.populations.len();
     let mut labels = Vec::with_capacity(n_sp);
     let mut matrix = vec![vec![0.0_f64; n_sp]; n_sp];
@@ -1135,49 +1590,37 @@ fn run_rl_study() -> RlStudyReport {
             .map_or_else(|_| format!("sp_{i}"), |s| s.name.clone());
         labels.push(name);
     }
-    // Probe pairwise effect of species j on focal species i via 2-species sub-contexts.
-    use pbma_core::ports::SpeciesInteraction;
     for (i, &(sid_i, ref pop_i)) in cell.populations.iter().enumerate() {
         let traits_i = &sample_w.registry().get(sid_i).unwrap().traits;
+        let amt_i = pop_i.amount.value();
         for (j, &(sid_j, ref pop_j)) in cell.populations.iter().enumerate() {
             if i == j {
                 continue;
             }
-            let pair = [(sid_i, pop_i.clone()), (sid_j, pop_j.clone())];
-            let pair_ctx = pbma_core::ports::CellContext {
-                x: 0,
-                y: 0,
-                width: sample_w.width(),
-                height: sample_w.height(),
-                tick: 0,
-                latitude_rad: 0.0,
-                longitude_rad: 0.0,
-                insolation: Insolation {
-                    cos_zenith: 0.85,
-                    toa_flux_wm2: 1150.0,
-                    normalized_light: 0.85,
-                    toa_uv_wm2: 40.0,
-                },
-                env: &cell.env,
-                neighbors: MooreNeighbors::from_fn(|_| &cell.env),
-                neighbor_biomass: MooreNeighbors::from_fn(|_| &nb),
-                populations: &pair,
-                params: sample_w.params(),
-                gases: sample_w.gases(),
-                trait_schema: sample_w.trait_schema(),
-                registry: sample_w.registry(),
-                phylogeny: sample_w.phylogeny(),
-            };
-            matrix[i][j] = nes.evaluate_focal_rate(0, traits_i, &pair_ctx);
+            let traits_j = &sample_w.registry().get(sid_j).unwrap().traits;
+            let amt_j = pop_j.amount.value();
+            matrix[i][j] = nes.probe_pairwise_coupling(
+                traits_i,
+                traits_j,
+                sample_w.trait_schema(),
+                amt_i,
+                amt_j,
+            );
         }
     }
+
+    // 5. Planted ground-truth interaction recovery test
+    let planted_recovery = run_planted_recovery_test();
 
     RlStudyReport {
         seeds,
         reward_ablation,
+        dark_room_ablation,
         algorithm_head_to_head,
+        learning_curves,
         dimension_sweep,
         learned_interaction_matrix: InteractionMatrixReport { labels, matrix },
+        planted_recovery,
     }
 }
 

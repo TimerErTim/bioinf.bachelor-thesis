@@ -352,3 +352,150 @@ fn deep_time_biosphere_5000_ticks_evolves_across_guilds_without_runaway() {
         "must evolve endothermic fliers"
     );
 }
+
+#[test]
+fn bilinear_probe_pairwise_coupling_isolates_sign_without_self_crowding() {
+    let dim = 4_usize;
+    let mut keys = vec![TraitKey::Core(pbma_core::model::CoreTrait::LogBodyMass); dim];
+    let mut builder = WorldBuilder::new(2, 2).topology(Topology::Toroidal);
+    for (i, slot) in keys.iter_mut().enumerate() {
+        builder = builder.register_trait(
+            TraitDef {
+                key: format!("b{i}"),
+                description: format!("Axis {i}"),
+                default_value: 0.0,
+                min_value: -1.0,
+                max_value: 1.0,
+                distance_scale: 1.0,
+            },
+            Some(slot),
+        );
+    }
+    let make_axis_vec = |axis: usize| -> TraitVector {
+        let mut tv = TraitVector::zeroed(dim);
+        tv.set(keys[axis], 0.9);
+        tv
+    };
+    let s0 = make_axis_vec(0);
+    let s1 = make_axis_vec(1);
+    let s2 = make_axis_vec(2);
+    let world = builder
+        .seed_species_everywhere(Species::new("s0", s0.clone()), 200.0)
+        .build()
+        .unwrap();
+    let schema = world.trait_schema().clone();
+
+    let cfg = RlControllerConfig {
+        custom_only: true,
+        seed: 9,
+        ..RlControllerConfig::default()
+    };
+    let mut nes = BilinearNesAdapter::new(&schema, cfg);
+    // Fit mutualism between (s0, s1) and competition between (s0, s2) at large focal
+    // biomass amt_i = 200.0 (where diagonal self-crowding -0.06 would otherwise flip sign).
+    let targets = [
+        (&s0, &s1, 200.0, 200.0, 0.005),
+        (&s1, &s0, 200.0, 200.0, 0.005),
+        (&s0, &s2, 200.0, 200.0, -0.015),
+        (&s2, &s0, 200.0, 200.0, -0.015),
+    ];
+    nes.fit_pairwise_coupling(&targets, &schema, 300, 400.0);
+
+    let mut_coupling = nes.probe_pairwise_coupling(&s0, &s1, &schema, 200.0, 200.0);
+    let comp_coupling = nes.probe_pairwise_coupling(&s0, &s2, &schema, 200.0, 200.0);
+    assert!(
+        mut_coupling > 0.002,
+        "probe_pairwise_coupling must recover positive mutualism without self-crowding offset, got {mut_coupling}"
+    );
+    assert!(
+        comp_coupling < -0.004,
+        "probe_pairwise_coupling must recover negative competition, got {comp_coupling}"
+    );
+}
+
+#[test]
+fn rff_ac_and_tile_q_multi_episode_learning_stays_finite_and_bounded() {
+    use pbma_core::ports::{CellContext, EnvironmentInteraction, FitnessEval};
+    use pbma_sim::rl::ThermodynamicFloor;
+
+    struct NeutralEnv(ThermodynamicFloor);
+    impl EnvironmentInteraction for NeutralEnv {
+        fn evaluate_fitness(
+            &self,
+            _species: pbma_core::model::SpeciesId,
+            _traits: &TraitVector,
+            population_amount: f64,
+            cell: &CellContext<'_>,
+            out: &mut FitnessEval,
+        ) {
+            out.clear();
+            let avail = cell.env.organic_matter.value() + cell.env.light * 12.0 + 1.0;
+            let (rate, om_delta) = self.0.cap_env_growth(0.14, population_amount, avail);
+            out.net_per_capita_growth = rate;
+            out.metabolic_flux.organic_matter_delta = om_delta;
+        }
+    }
+
+    let (sample, _, _) = build_unlabeled_world(6, 1);
+    let schema = sample.trait_schema().clone();
+    let cfg = RlControllerConfig {
+        reward_mode: RewardMode::PredictiveInformation,
+        custom_only: true,
+        seed: 17,
+        ..RlControllerConfig::default()
+    };
+
+    // 1. Multi-episode RFF-AC learning without NaNs/panics and seq/par bit-identity.
+    let mut rff = RffActorCriticAdapter::new(&schema, cfg);
+    for ep in 0..4_u64 {
+        let (mut w, phys, evo) = build_unlabeled_world(6, 10 + ep);
+        rff.reset_episode();
+        let shared = SharedRlAdapter::new(rff.clone());
+        let mut drv = TickDriver::new(
+            Box::new(shared.clone()),
+            Box::new(shared.clone()),
+            Box::new(BiomechanicsMigration::standard()),
+            Box::new(VecRecorder::default()),
+        )
+        .with_physics_config(phys)
+        .with_evolution_config(evo)
+        .with_parallel(false);
+        for t in 0..20 {
+            drv.tick(&mut w, t);
+            let m = shared.0.write().unwrap().update_from_world(&w, t);
+            assert!(m.mean_reward.is_finite());
+            assert!(m.mean_mse.is_finite());
+            assert!(m.mean_r2.is_finite());
+            assert!(m.mean_predictive_info.is_finite());
+            assert!(m.total_biomass.is_finite() && m.total_biomass > 0.0);
+        }
+        rff = shared.0.read().unwrap().clone();
+    }
+
+    // 2. Multi-episode Tile-Q learning with neutral EnvironmentInteraction port.
+    let mut tile = TileCodedQAdapter::new(&schema, cfg);
+    for ep in 0..4_u64 {
+        let (mut w, phys, evo) = build_unlabeled_world(6, 30 + ep);
+        tile.reset_episode();
+        let shared = SharedRlAdapter::new(tile.clone());
+        let mut drv = TickDriver::new(
+            Box::new(NeutralEnv(ThermodynamicFloor::standard())),
+            Box::new(shared.clone()),
+            Box::new(BiomechanicsMigration::standard()),
+            Box::new(VecRecorder::default()),
+        )
+        .with_physics_config(phys)
+        .with_evolution_config(evo)
+        .with_parallel(false);
+        for t in 0..20 {
+            drv.tick(&mut w, t);
+            let m = shared.0.write().unwrap().update_from_world(&w, t);
+            assert!(m.mean_reward.is_finite());
+            assert!(m.mean_mse.is_finite());
+            assert!(m.mean_r2.is_finite());
+            assert!(m.mean_predictive_info.is_finite());
+            assert!(m.total_biomass.is_finite() && m.total_biomass > 0.0);
+        }
+        tile = shared.0.read().unwrap().clone();
+    }
+}

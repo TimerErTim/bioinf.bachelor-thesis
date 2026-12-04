@@ -100,6 +100,7 @@ Ports in `pbma-core::ports`:
 
 - `SpeciesRegistry` wraps `SlotMap<DefaultKey, Species>` with generational `SpeciesId` keys so stale keys are detected immediately upon extinction.
 - `PhylogeneticTree` retains both live and extinct `LineageNode` records (birth-time centroids, live biomass-weighted `current_traits` and `current_variance`, `cumulative_phenotypic_path`, `split_divergence`) in deterministic insertion order, supporting $O(\mathrm{depth})$ `common_ancestor`, `patristic_distance`, `trait_distance`, sublinearly bounded `compatibility` (`CompatibilityRegime`), bifurcating `to_newick(current_tick, mode)`, distribution metrics (`Hellinger`, `Wasserstein2`, `VarianceScaledEuclidean`), `build_neighbor_joining`, `build_upgma`, `cophenetic_correlation`, `robinson_foulds_distance`, `faith_pd`, `mean_pairwise_distance`, and `detect_convergent_pairs`.
+- `evolution::step_cell_microevolution` integrates Lande selection using `dt_evo` directly (since `net_per_capita_growth` $r$ already incorporates MTE $M^{-1/4}$ scaling via `AllometricBaseParams::mass_specific_rate`), and `step_macroevolution` supports both `CoreTrait` and `CustomTraitId` axes in variance curvature and `DisruptiveSelection`.
 
 ### Determinism & zero-allocation hot loop
 

@@ -147,6 +147,102 @@ impl BilinearNesAdapter {
     }
 
     #[inline]
+    fn pair_net_delta(&self, zi: &[f64], zj: &[f64], amt_i: f64, amt_j: f64) -> f64 {
+        let mut net_delta = 0.0;
+        let (sym, skew) = self.bilinear_pair(zi, zj);
+        let sym_rate = 0.045 * sym.tanh();
+        let factor = (amt_i * amt_j) / (amt_i + amt_j + 20.0);
+        if sym_rate < 0.0 {
+            net_delta -= (-sym_rate) * factor;
+        } else {
+            net_delta += (sym_rate * 0.4 * factor).min(0.05 * amt_i);
+        }
+
+        if skew > 0.01 {
+            let raw_cap = 0.08 * skew.tanh() * amt_i * (amt_j / (amt_j + 15.0));
+            let (gain, _, _) = self.floor.cap_trophic_transfer(amt_i, amt_j, raw_cap);
+            net_delta += gain;
+        } else if skew < -0.01 {
+            let raw_cap = 0.08 * (-skew).tanh() * amt_j * (amt_i / (amt_i + 15.0));
+            let (_, loss, _) = self.floor.cap_trophic_transfer(amt_j, amt_i, raw_cap);
+            net_delta -= loss;
+        }
+        net_delta
+    }
+
+    /// Sets the baseline environmental growth bias `env_bias`.
+    pub fn set_env_bias(&mut self, bias: f64) {
+        self.env_bias = bias;
+    }
+
+    /// Fits `w_sym` and `a_skew` by finite-difference gradient descent on target
+    /// pairwise coupling residuals `(focal, peer, amt_i, amt_j, target_rate)`.
+    pub fn fit_pairwise_coupling(
+        &mut self,
+        targets: &[(&TraitVector, &TraitVector, f64, f64, f64)],
+        schema: &TraitSchema,
+        steps: usize,
+        lr: f64,
+    ) {
+        let eps = 1e-4;
+        let eval_loss = |adapter: &Self| -> f64 {
+            targets
+                .iter()
+                .map(|&(fi, pj, ai, aj, target)| {
+                    let diff = adapter.probe_pairwise_coupling(fi, pj, schema, ai, aj) - target;
+                    diff * diff
+                })
+                .sum()
+        };
+        for _ in 0..steps {
+            for idx in 0..self.w_sym.len() {
+                let orig = self.w_sym[idx];
+                self.w_sym[idx] = orig + eps;
+                let lp = eval_loss(self);
+                self.w_sym[idx] = orig - eps;
+                let lm = eval_loss(self);
+                let grad = (lp - lm) / (2.0 * eps);
+                self.w_sym[idx] = (orig - lr * grad).clamp(-3.0, 3.0);
+            }
+            for idx in 0..self.a_skew.len() {
+                let orig = self.a_skew[idx];
+                self.a_skew[idx] = orig + eps;
+                let lp = eval_loss(self);
+                self.a_skew[idx] = orig - eps;
+                let lm = eval_loss(self);
+                let grad = (lp - lm) / (2.0 * eps);
+                self.a_skew[idx] = (orig - lr * grad).clamp(-3.0, 3.0);
+            }
+        }
+        self.symmetrize_in_place();
+    }
+
+    /// Probes the net per-capita pairwise coupling rate exerted by `peer_traits`
+    /// on `focal_traits`, excluding diagonal self-limitation.
+    #[must_use]
+    pub fn probe_pairwise_coupling(
+        &self,
+        focal_traits: &TraitVector,
+        peer_traits: &TraitVector,
+        schema: &TraitSchema,
+        amt_i: f64,
+        amt_j: f64,
+    ) -> f64 {
+        if amt_i <= 0.0 || amt_j <= 0.0 {
+            return 0.0;
+        }
+        let dim = self.trait_dim;
+        let mut zi = [0.0_f64; MAX_TRAIT_DIM];
+        let mut zj = [0.0_f64; MAX_TRAIT_DIM];
+        self.encoder
+            .encode_effective_traits(focal_traits, schema, &mut zi[..dim]);
+        self.encoder
+            .encode_effective_traits(peer_traits, schema, &mut zj[..dim]);
+        let net_delta = self.pair_net_delta(&zi[..dim], &zj[..dim], amt_i, amt_j);
+        (net_delta / amt_i).clamp(-0.90, 2.0)
+    }
+
+    #[inline]
     fn env_score(&self, z: &[f64], e: &[f64; ENV_FEATURE_DIM]) -> f64 {
         let d = self.trait_dim.min(z.len());
         let mut sum = self.env_bias;
@@ -320,24 +416,7 @@ impl SpeciesInteraction for BilinearNesAdapter {
                 &mut zj[..dim],
             );
 
-            let (sym, skew) = self.bilinear_pair(&zi[..dim], &zj[..dim]);
-            let sym_rate = 0.045 * sym.tanh();
-            let factor = (amt_i * amt_j) / (amt_i + amt_j + 20.0);
-            if sym_rate < 0.0 {
-                net_delta -= (-sym_rate) * factor;
-            } else {
-                net_delta += (sym_rate * 0.4 * factor).min(0.05 * amt_i);
-            }
-
-            if skew > 0.01 {
-                let raw_cap = 0.08 * skew.tanh() * amt_i * (amt_j / (amt_j + 15.0));
-                let (gain, _, _) = self.floor.cap_trophic_transfer(amt_i, amt_j, raw_cap);
-                net_delta += gain;
-            } else if skew < -0.01 {
-                let raw_cap = 0.08 * (-skew).tanh() * amt_j * (amt_i / (amt_i + 15.0));
-                let (_, loss, _) = self.floor.cap_trophic_transfer(amt_j, amt_i, raw_cap);
-                net_delta -= loss;
-            }
+            net_delta += self.pair_net_delta(&zi[..dim], &zj[..dim], amt_i, amt_j);
         }
         (net_delta / amt_i).clamp(-0.90, 2.0)
     }
@@ -356,7 +435,9 @@ pub struct NesTrainingReport {
     pub final_metrics: RlMetrics,
 }
 
-fn eval_bilinear_rollout(
+/// Evaluates a [`BilinearNesAdapter`] on a single rollout and returns
+/// `(mean_reward, RlMetrics)` computed from that rollout.
+pub fn eval_bilinear_rollout(
     adapter: &BilinearNesAdapter,
     build_world: &mut dyn FnMut(u64) -> (World, PlanetPhysicsConfig, EvolutionConfig),
     rollout_seed: u64,
