@@ -1088,146 +1088,173 @@ fn run_multiseed_suite() -> MultiSeedSummary {
     let mut ad100_spec = Vec::new();
     let mut ad100_demon = Vec::new();
 
-    for &seed in &seeds {
-        // 1. Hyperoptimal vs Harsh
-        let ((mut hw, hp, mut he), (mut rw, rp, mut re)) =
-            hyperoptimal_vs_harsh_worlds(12, 8, seed).expect("valid multiseed contrast");
-        he.max_live_species = 128;
-        re.max_live_species = 128;
-        for (w, p, e, a_out, b_out, g_out, s_out, p_out) in [
-            (
-                &mut hw,
-                hp,
-                he,
-                &mut h_alpha,
-                &mut h_beta,
-                &mut h_gamma,
-                &mut h_shannon,
-                &mut h_pop,
-            ),
-            (
-                &mut rw,
-                rp,
-                re,
-                &mut r_alpha,
-                &mut r_beta,
-                &mut r_gamma,
-                &mut r_shannon,
-                &mut r_pop,
-            ),
-        ] {
-            let m = SharedRecorder::new(EcologicalMetricsRecorder::new());
-            let mut drv = TickDriver::new(
-                Box::new(BiochemicalEnvInteraction::standard()),
-                Box::new(EcologicalSpeciesInteraction::standard()),
-                Box::new(BiomechanicsMigration::standard()),
-                Box::new(m.clone()),
-            )
-            .with_physics_config(p)
-            .with_evolution_config(e);
-            for t in 0..150 {
-                drv.tick(w, t);
-            }
-            let guard = m.lock().expect("lock");
-            let last = guard.rows().last().expect("row");
-            a_out.push(last.alpha_diversity_occupied);
-            b_out.push(last.beta_diversity);
-            g_out.push(last.gamma_diversity as f64);
-            s_out.push(last.shannon_diversity);
-            p_out.push(last.total_population);
-        }
+    let outcomes: Vec<_> = std::thread::scope(|s| {
+        let handles: Vec<_> = seeds
+            .iter()
+            .map(|&seed| {
+                s.spawn(move || {
+                    // 1. Hyperoptimal vs Harsh
+                    let ((mut hw, hp, mut he), (mut rw, rp, mut re)) =
+                        hyperoptimal_vs_harsh_worlds(12, 8, seed)
+                            .expect("valid multiseed contrast");
+                    he.max_live_species = 128;
+                    re.max_live_species = 128;
+                    let mut h_metrics = (0.0, 0.0, 0.0, 0.0, 0.0);
+                    let mut r_metrics = (0.0, 0.0, 0.0, 0.0, 0.0);
+                    for (w, p, e, dst) in [
+                        (&mut hw, hp, he, &mut h_metrics),
+                        (&mut rw, rp, re, &mut r_metrics),
+                    ] {
+                        let m = SharedRecorder::new(EcologicalMetricsRecorder::new());
+                        let mut drv = TickDriver::new(
+                            Box::new(BiochemicalEnvInteraction::standard()),
+                            Box::new(EcologicalSpeciesInteraction::standard()),
+                            Box::new(BiomechanicsMigration::standard()),
+                            Box::new(m.clone()),
+                        )
+                        .with_physics_config(p)
+                        .with_evolution_config(e)
+                        .with_parallel(false);
+                        for t in 0..150 {
+                            drv.tick(w, t);
+                        }
+                        let guard = m.lock().expect("lock");
+                        let last = guard.rows().last().expect("row");
+                        *dst = (
+                            last.alpha_diversity_occupied,
+                            last.beta_diversity,
+                            last.gamma_diversity as f64,
+                            last.shannon_diversity,
+                            last.total_population,
+                        );
+                    }
 
-        // 2. GOE (12x8, 220 ticks)
-        let (mut gw, gp, ge) = early_earth_goe_world(12, 8, seed).expect("valid goe");
-        let gm = SharedRecorder::new(EcologicalMetricsRecorder::new());
-        let mut gdrv = TickDriver::new(
-            Box::new(BiochemicalEnvInteraction::standard()),
-            Box::new(EcologicalSpeciesInteraction::standard()),
-            Box::new(BiomechanicsMigration::standard()),
-            Box::new(gm.clone()),
-        )
-        .with_physics_config(gp)
-        .with_evolution_config(ge);
-        for t in 0..220 {
-            gdrv.tick(&mut gw, t);
-        }
-        let g_guard = gm.lock().expect("lock");
-        let glast = g_guard.rows().last().expect("row");
-        let o2 = gas_total(&glast.gas_totals, "O2");
-        let o3 = gas_total(&glast.gas_totals, "O3");
-        let mut max_oph = 0.0_f64;
-        for cell in gw.cells() {
-            for (sid, pop) in &cell.populations {
-                if pop.amount.value() > 0.0
-                    && let Ok(sp) = gw.registry().get(*sid)
-                {
-                    let eff = sp
-                        .traits
-                        .effective_core(&pop.trait_mean_offset, gw.trait_schema());
-                    max_oph = max_oph.max(
-                        eff.phototrophy_effort.clamp(0.0, 1.0) * eff.aerobic_redox.clamp(0.0, 1.0),
-                    );
-                }
-            }
-        }
+                    // 2. GOE (12x8, 220 ticks)
+                    let (mut gw, gp, ge) = early_earth_goe_world(12, 8, seed).expect("valid goe");
+                    let gm = SharedRecorder::new(EcologicalMetricsRecorder::new());
+                    let mut gdrv = TickDriver::new(
+                        Box::new(BiochemicalEnvInteraction::standard()),
+                        Box::new(EcologicalSpeciesInteraction::standard()),
+                        Box::new(BiomechanicsMigration::standard()),
+                        Box::new(gm.clone()),
+                    )
+                    .with_physics_config(gp)
+                    .with_evolution_config(ge)
+                    .with_parallel(false);
+                    for t in 0..220 {
+                        gdrv.tick(&mut gw, t);
+                    }
+                    let g_guard = gm.lock().expect("lock");
+                    let glast = g_guard.rows().last().expect("row");
+                    let o2 = gas_total(&glast.gas_totals, "O2");
+                    let o3 = gas_total(&glast.gas_totals, "O3");
+                    let mut max_oph = 0.0_f64;
+                    for cell in gw.cells() {
+                        for (sid, pop) in &cell.populations {
+                            if pop.amount.value() > 0.0
+                                && let Ok(sp) = gw.registry().get(*sid)
+                            {
+                                let eff = sp
+                                    .traits
+                                    .effective_core(&pop.trait_mean_offset, gw.trait_schema());
+                                max_oph = max_oph.max(
+                                    eff.phototrophy_effort.clamp(0.0, 1.0)
+                                        * eff.aerobic_redox.clamp(0.0, 1.0),
+                                );
+                            }
+                        }
+                    }
+
+                    // 3. Exaptation (12x8, 200 ticks)
+                    let (mut ew, ep, ee) =
+                        prehistoric_exaptation_world(12, 8, seed).expect("valid exap");
+                    let em = SharedRecorder::new(EcologicalMetricsRecorder::new());
+                    let mut edrv = TickDriver::new(
+                        Box::new(BiochemicalEnvInteraction::standard()),
+                        Box::new(EcologicalSpeciesInteraction::standard()),
+                        Box::new(BiomechanicsMigration::standard()),
+                        Box::new(em.clone()),
+                    )
+                    .with_physics_config(ep)
+                    .with_evolution_config(ee)
+                    .with_parallel(false);
+                    for t in 0..200 {
+                        edrv.tick(&mut ew, t);
+                    }
+                    let grav = ew.params().gravity();
+                    let mut het_w = 0.0;
+                    let mut high_w = 0.0;
+                    let mut s_int = 0.0;
+                    let mut max_gl = 0.0_f64;
+                    for cell in ew.cells() {
+                        let rho = cell.env.pressure.air_density_kg_m3;
+                        let is_high = cell.env.terrain.surface_cover.highland
+                            + cell.env.terrain.surface_cover.alpine
+                            > 0.3;
+                        for (sid, pop) in &cell.populations {
+                            let amt = pop.amount.value();
+                            if amt > 0.0
+                                && let Ok(sp) = ew.registry().get(*sid)
+                            {
+                                let eff = sp
+                                    .traits
+                                    .effective_core(&pop.trait_mean_offset, ew.trait_schema());
+                                if eff.heterotrophy_effort * eff.aerobic_redox
+                                    >= eff.phototrophy_effort * eff.aerobic_redox
+                                {
+                                    het_w += amt;
+                                    if is_high {
+                                        high_w += amt;
+                                    }
+                                    s_int += amt * eff.surface_exchange;
+                                    max_gl = max_gl.max(eff.glide_factor(rho, grav));
+                                }
+                            }
+                        }
+                    }
+                    let norm = het_w.max(1e-9);
+                    (
+                        h_metrics,
+                        r_metrics,
+                        (o2, o3, max_oph, glast.total_lineages as f64),
+                        (
+                            s_int / norm,
+                            max_gl,
+                            high_w / norm,
+                            ew.phylogeny().len() as f64,
+                        ),
+                    )
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| h.join().expect("seed thread panicked"))
+            .collect()
+    });
+
+    for (h_m, r_m, (o2, o3, max_oph, g_l), (e_srf, max_gl, high_s, e_l)) in outcomes {
+        h_alpha.push(h_m.0);
+        h_beta.push(h_m.1);
+        h_gamma.push(h_m.2);
+        h_shannon.push(h_m.3);
+        h_pop.push(h_m.4);
+        r_alpha.push(r_m.0);
+        r_beta.push(r_m.1);
+        r_gamma.push(r_m.2);
+        r_shannon.push(r_m.3);
+        r_pop.push(r_m.4);
         g_o2.push(o2);
         g_o3.push(o3);
         g_oph.push(max_oph);
-        g_lin.push(glast.total_lineages as f64);
+        g_lin.push(g_l);
         if o2 > 1.0 && max_oph > 0.1 {
             g_emerged += 1;
         }
-
-        // 3. Exaptation (12x8, 200 ticks)
-        let (mut ew, ep, ee) = prehistoric_exaptation_world(12, 8, seed).expect("valid exap");
-        let em = SharedRecorder::new(EcologicalMetricsRecorder::new());
-        let mut edrv = TickDriver::new(
-            Box::new(BiochemicalEnvInteraction::standard()),
-            Box::new(EcologicalSpeciesInteraction::standard()),
-            Box::new(BiomechanicsMigration::standard()),
-            Box::new(em.clone()),
-        )
-        .with_physics_config(ep)
-        .with_evolution_config(ee);
-        for t in 0..200 {
-            edrv.tick(&mut ew, t);
-        }
-        let grav = ew.params().gravity();
-        let mut het_w = 0.0;
-        let mut high_w = 0.0;
-        let mut s_int = 0.0;
-        let mut max_gl = 0.0_f64;
-        for cell in ew.cells() {
-            let rho = cell.env.pressure.air_density_kg_m3;
-            let is_high = cell.env.terrain.surface_cover.highland
-                + cell.env.terrain.surface_cover.alpine
-                > 0.3;
-            for (sid, pop) in &cell.populations {
-                let amt = pop.amount.value();
-                if amt > 0.0
-                    && let Ok(sp) = ew.registry().get(*sid)
-                {
-                    let eff = sp
-                        .traits
-                        .effective_core(&pop.trait_mean_offset, ew.trait_schema());
-                    if eff.heterotrophy_effort * eff.aerobic_redox
-                        >= eff.phototrophy_effort * eff.aerobic_redox
-                    {
-                        het_w += amt;
-                        if is_high {
-                            high_w += amt;
-                        }
-                        s_int += amt * eff.surface_exchange;
-                        max_gl = max_gl.max(eff.glide_factor(rho, grav));
-                    }
-                }
-            }
-        }
-        let norm = het_w.max(1e-9);
-        e_integ.push(s_int / norm);
+        e_integ.push(e_srf);
         e_glide.push(max_gl);
-        e_high.push(high_w / norm);
-        e_lin.push(ew.phylogeny().len() as f64);
+        e_high.push(high_s);
+        e_lin.push(e_l);
     }
 
     // 4. Deterministic anti-demon ablation (EvolutionConfig::disabled() -> single exact run).
@@ -1332,10 +1359,6 @@ fn run_deep_time_study(out_dir: &Path) -> DeepTimeSummary {
     let start = Instant::now();
     let (mut world, physics, evolution) =
         deep_time_biosphere_world(12, 8, 42).expect("valid deep-time");
-    let (mut open_world, mut open_physics, open_evolution) =
-        deep_time_biosphere_world(12, 8, 42).expect("valid open deep-time");
-    open_physics.weathering_enabled = false;
-    open_physics.h2_escape_rate = 0.0;
 
     let metrics = SharedRecorder::new(EcologicalMetricsRecorder::new());
     let cbor_path = out_dir.join("deep_time_5000.cbor");
@@ -1356,55 +1379,85 @@ fn run_deep_time_study(out_dir: &Path) -> DeepTimeSummary {
     )
     .with_physics_config(physics)
     .with_evolution_config(evolution)
-    .with_parallel(true);
+    .with_parallel(false);
 
-    let open_metrics = SharedRecorder::new(EcologicalMetricsRecorder::new());
-    let mut open_driver = TickDriver::new(
-        Box::new(BiochemicalEnvInteraction::standard()),
-        Box::new(EcologicalSpeciesInteraction::standard()),
-        Box::new(BiomechanicsMigration::standard()),
-        Box::new(open_metrics.clone()),
-    )
-    .with_physics_config(open_physics)
-    .with_evolution_config(open_evolution)
-    .with_parallel(true);
+    let (cbor_unstrided_200tick_bytes, open_samples) = std::thread::scope(|s| {
+        let h_unstrided = s.spawn(|| {
+            let tmp_unstrided = out_dir.join("_tmp_unstrided_200.cbor");
+            let (mut uw, up, ue) = deep_time_biosphere_world(12, 8, 42).expect("valid");
+            let uf = File::create(&tmp_unstrided).expect("create tmp unstrided");
+            let ucbor = SharedRecorder::new(CborTraceRecorder::new(BufWriter::new(uf)));
+            let mut udrv = TickDriver::new(
+                Box::new(BiochemicalEnvInteraction::standard()),
+                Box::new(EcologicalSpeciesInteraction::standard()),
+                Box::new(BiomechanicsMigration::standard()),
+                Box::new(ucbor.clone()),
+            )
+            .with_physics_config(up)
+            .with_evolution_config(ue)
+            .with_parallel(false);
+            for t in 0..200 {
+                udrv.tick(&mut uw, t);
+            }
+            {
+                let mut ug = ucbor.lock().expect("lock");
+                ug.write_phylogeny_for(&uw).expect("phylo");
+                ug.flush().expect("flush");
+            }
+            let bytes = fs::metadata(&tmp_unstrided).map(|m| m.len()).unwrap_or(0);
+            let _ = fs::remove_file(&tmp_unstrided);
+            bytes
+        });
 
-    // Measure unstrided 200-tick CBOR size for storage projection comparison.
-    let tmp_unstrided = out_dir.join("_tmp_unstrided_200.cbor");
-    {
-        let (mut uw, up, ue) = deep_time_biosphere_world(12, 8, 42).expect("valid");
-        let uf = File::create(&tmp_unstrided).expect("create tmp unstrided");
-        let ucbor = SharedRecorder::new(CborTraceRecorder::new(BufWriter::new(uf)));
-        let mut udrv = TickDriver::new(
-            Box::new(BiochemicalEnvInteraction::standard()),
-            Box::new(EcologicalSpeciesInteraction::standard()),
-            Box::new(BiomechanicsMigration::standard()),
-            Box::new(ucbor.clone()),
+        let h_open = s.spawn(|| {
+            let (mut open_world, mut open_physics, open_evolution) =
+                deep_time_biosphere_world(12, 8, 42).expect("valid open deep-time");
+            open_physics.weathering_enabled = false;
+            open_physics.h2_escape_rate = 0.0;
+            let open_metrics = SharedRecorder::new(EcologicalMetricsRecorder::new());
+            let mut open_driver = TickDriver::new(
+                Box::new(BiochemicalEnvInteraction::standard()),
+                Box::new(EcologicalSpeciesInteraction::standard()),
+                Box::new(BiomechanicsMigration::standard()),
+                Box::new(open_metrics.clone()),
+            )
+            .with_physics_config(open_physics)
+            .with_evolution_config(open_evolution)
+            .with_parallel(false);
+
+            let mut samples = Vec::with_capacity(102);
+            for t in 0..5_000_u64 {
+                open_driver.tick(&mut open_world, t);
+                if t % 50 == 0 || t == 4_999 {
+                    let o_guard = open_metrics.lock().expect("lock");
+                    let o_last = o_guard.rows().last().expect("open row");
+                    samples.push((
+                        gas_total(&o_last.gas_totals, "CO2"),
+                        o_last.mean_temperature_k,
+                    ));
+                }
+            }
+            samples
+        });
+
+        (
+            h_unstrided.join().expect("unstrided thread"),
+            h_open.join().expect("open-loop thread"),
         )
-        .with_physics_config(up)
-        .with_evolution_config(ue);
-        for t in 0..200 {
-            udrv.tick(&mut uw, t);
-        }
-        let mut ug = ucbor.lock().expect("lock");
-        ug.write_phylogeny_for(&uw).expect("phylo");
-        ug.flush().expect("flush");
-    }
-    let cbor_unstrided_200tick_bytes = fs::metadata(&tmp_unstrided).map(|m| m.len()).unwrap_or(0);
-    let _ = fs::remove_file(&tmp_unstrided);
+    });
 
     let mut rows = Vec::with_capacity(102);
     let mut trait_snapshots = Vec::new();
+    let mut sample_idx = 0usize;
 
     for t in 0..5_000_u64 {
         driver.tick(&mut world, t);
-        open_driver.tick(&mut open_world, t);
 
         if t % 50 == 0 || t == 4_999 {
             let guard = metrics.lock().expect("lock");
             let last = guard.rows().last().expect("row");
-            let o_guard = open_metrics.lock().expect("lock");
-            let o_last = o_guard.rows().last().expect("open row");
+            let (open_loop_co2, open_loop_temp_k) = open_samples[sample_idx];
+            sample_idx += 1;
 
             let guild_sum = FunctionalGuildClassifier::summarize_world(&world);
             let mut sum_w = 0.0;
@@ -1451,8 +1504,8 @@ fn run_deep_time_study(out_dir: &Path) -> DeepTimeSummary {
                 guild_biomass: guild_sum.biomass,
                 guild_richness,
                 live_species_count: world.registry().len(),
-                open_loop_co2: gas_total(&o_last.gas_totals, "CO2"),
-                open_loop_temp_k: o_last.mean_temperature_k,
+                open_loop_co2,
+                open_loop_temp_k,
             });
         }
 
