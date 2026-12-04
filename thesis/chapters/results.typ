@@ -50,7 +50,7 @@ To evaluate whether the MTE-grounded kernel reproduces closed planetary biogeoch
 #{
   show: it => [#it <tbl:analytical-baselines>]
   show: figure.with(
-    caption: [Verification against closed-form analytical targets: Moore gas diffusion variance growth ($R^2 = #num(ana.diffusion_r2, digits: 6)$), silicate-weathering and Chapman `"O"_3` steady states, and Lande--Fisher Gaussian tracking under `CentralFiniteDiff` vs. `SpsaPerturbation`.],
+    caption: [Verification against closed-form analytical targets: Moore gas diffusion variance growth ($R^2 = #num(ana.diffusion_r2, digits: 6)$), silicate-weathering and Chapman $"O"_3$ steady states, and Lande--Fisher Gaussian tracking under `CentralFiniteDiff` vs. `SpsaPerturbation`.],
   )
   show: format-table(none, auto, auto, auto)
 
@@ -68,12 +68,12 @@ To evaluate whether the MTE-grounded kernel reproduces closed planetary biogeoch
     [#num(ana.diffusion_slope_analytical, digits: 5)],
     [$R^2 = #num(ana.diffusion_r2, digits: 6)$, mass err $#ana.max_mass_rel_err$],
 
-    [Silicate weathering `"CO"_2` steady state],
+    [Silicate weathering $"CO"_2$ steady state],
     [#num(ss-weath.final_from_low, digits: 3) / #num(ss-weath.final_from_high, digits: 3)],
     [#num(ss-weath.analytical_root, digits: 3)],
     [Rel. err #num(ss-weath.rel_err_low * 100.0, digits: 2)% / #num(ss-weath.rel_err_high * 100.0, digits: 2)%],
 
-    [Chapman `"O"_3` steady state],
+    [Chapman $"O"_3$ steady state],
     [#num(ss-chap.final_from_low, digits: 3) / #num(ss-chap.final_from_high, digits: 3)],
     [#num(ss-chap.analytical_root, digits: 3)],
     [Rel. err #num(ss-chap.rel_err_low * 100.0, digits: 2)% / #num(ss-chap.rel_err_high * 100.0, digits: 2)%],
@@ -90,7 +90,7 @@ To evaluate whether the MTE-grounded kernel reproduces closed planetary biogeoch
   )
 }
 
-@tbl:analytical-baselines establishes quantitative baseline correctness prior to macroevolutionary coupling: discrete 8-neighbor diffusion matches the exact analytical second-moment slope ($R^2 = #num(ana.diffusion_r2, digits: 6)$) while conserving column mass to floating-point precision ($#ana.max_mass_rel_err$), weathering and Chapman photochemistry converge from both below and above within $< 0.7\%$ of analytical fixed points, and single-evaluation `SpsaPerturbation` tracks exact `CentralFiniteDiff` thermal trajectories (`295.1 K`) while gaining `#num(lande29.speedup, digits: 2)×` at $D = 29$.
+@tbl:analytical-baselines establishes quantitative baseline correctness prior to macroevolutionary coupling: discrete 8-neighbor diffusion matches the exact analytical second-moment slope ($R^2 = #num(ana.diffusion_r2, digits: 6)$) while conserving column mass to floating-point precision ($#ana.max_mass_rel_err$), weathering and Chapman photochemistry converge from both below and above within $< 0.7\%$ of analytical fixed points, and single-evaluation `SpsaPerturbation` tracks exact `CentralFiniteDiff` thermal trajectories (`295.1 K`) while gaining #num(lande29.speedup, digits: 2)× at $D = 29$.
 
 === Biodiversity Under Hyperoptimal vs. Harsh Conditions (Hypotheses H1--H3)
 
@@ -154,7 +154,7 @@ In a `16 × 10` grid (`150` ticks), four identical starting lineages were placed
 @tbl:hyper-vs-harsh and @fig:hyper-vs-harsh evaluate hypotheses H1--H3 under universal allometric scaling:
 - *H1 confirmed:* Under uniform hyperoptimal conditions, dispersal yields higher local occupancy ($alpha = #num(hyp_end.alpha, digits: 2)$ vs. $#num(har_end.alpha, digits: 2)$) and $#num(hyp_end.total_pop / har_end.total_pop, digits: 1)×$ greater total biomass (#num(hyp_end.total_pop / 1000.0, digits: 2)k vs. #num(har_end.total_pop / 1000.0, digits: 2)k), with moderate turnover ($beta = #num(hyp_end.beta, digits: 2)$) sustained by proportional resource draw across evolving niches.
 - *H2 confirmed:* Harsh climate and terrain heterogeneity preserve strong spatial differentiation across all `150` ticks, ending at $#num(har_end.beta / hyp_end.beta, digits: 2)×$ higher turnover ($beta = #num(har_end.beta, digits: 2)$ vs. $#num(hyp_end.beta, digits: 2)$) and steeper early regional isolation.
-- *H3 confirmed for divergence rate:* Hyperoptimal environments reach the `gamma = 40` niche ceiling earlier (`47` lineages total), whereas cold, fragmented topography in the harsh scenario triggers repeated localized splits (`#har_end.lineages` total lineages, `gamma = #har_end.gamma`).
+- *H3 confirmed for divergence rate:* Hyperoptimal environments reach the `gamma = 40` niche ceiling earlier (`47` lineages total), whereas cold, fragmented topography in the harsh scenario triggers repeated localized splits (#har_end.lineages total lineages, $gamma = #har_end.gamma$).
 
 === Multi-Seed Statistical Replication and Constraint Ablation
 
@@ -203,7 +203,7 @@ To confirm that emergence does not depend on a cherry-picked seed, all five shor
   )
 }
 
-Across all ten seeds, GOE oxygenic phototrophy emerges cleanly (`100%` emergence rate, `47.98 ± 4.27` `"O"_2`, `#num(ms.goe_lineages.mean, digits: 1) ± #num(ms.goe_lineages.sd, digits: 1)` lineages). Crucially, the anti-demon ablation isolates ADR-9's mechanism: when proteome overhead is linear ($gamma = 1.00$), the bloated generalist outcompetes the specialist (`963.5` vs. `816.6` biomass), whereas convex overhead ($gamma = 1.75$) restores competitive dominance to the lean specialist (`1169.7` vs. `55.2`).
+Across all ten seeds, GOE oxygenic phototrophy emerges cleanly (`100%` emergence rate, `47.98 ± 4.27` $"O"_2$, #num(ms.goe_lineages.mean, digits: 1) ± #num(ms.goe_lineages.sd, digits: 1) lineages). Crucially, the anti-demon ablation isolates ADR-9's mechanism: when proteome overhead is linear ($gamma = 1.00$), the bloated generalist outcompetes the specialist (`963.5` vs. `816.6` biomass), whereas convex overhead ($gamma = 1.75$) restores competitive dominance to the lean specialist (`1169.7` vs. `55.2`).
 
 === Emergent Great Oxidation Event (Methanogens to Cyanobacteria)
 
@@ -292,8 +292,8 @@ To test whether oxygenic photosynthesis and planetary oxygenation emerge without
 
 As shown in @tbl:goe-summary, @fig:goe-atmosphere, and @fig:goe-phylogeny, the simulation reproduces an emergent planetary oxidation cascade in three phases:
 + *Anoxic buildup (`t = 0..60`):* Methanogens draw hydrothermal `H2`, raising total `CH4` from #num(goe_0.ch4, digits: 1) to #num(goe_80.ch4, digits: 1) by `t = 80` under high UV (#num(goe_0.mean_uv, digits: 1) to #num(goe_80.mean_uv, digits: 1) $"W m"^(-2)$).
-+ *Divergence and oxygenic transition (`t = 62..80`):* Disruptive splits along sunlit coastal shelves diversify `methanogen` into `#goe_80.lineages` lineages by `t = 80` (`#goe_end.lineages` total by `t = 199`). Oxygenic trait expression climbs up to `max = `#num(goe_end.max_oph, digits: 3) (mean = #num(goe_end.mean_oph, digits: 3)) alongside rising oxidative defense (`mean_oxd = `#num(goe_end.mean_oxd, digits: 3)).
-+ *Oxygenation, ozone formation, and UV drawdown (`t = 80..199`):* Free `O2` accumulates from `0.00` to #num(goe_end.o2, digits: 2), driving ozone formation (`O3 = `#num(goe_end.o3, digits: 2)), attenuating surface UV by `#num(uv_drop_pct, digits: 1)%` (#num(goe_0.mean_uv, digits: 2) down to #num(goe_end.mean_uv, digits: 2) $"W m"^(-2)$), restraining obligate methanogens (`mean_mth = `#num(goe_end.mean_mth, digits: 3)), and opening an aerobic heterotroph niche (`mean_aer = `#num(goe_end.mean_aer, digits: 3)).
++ *Divergence and oxygenic transition (`t = 62..80`):* Disruptive splits along sunlit coastal shelves diversify `methanogen` into #goe_80.lineages lineages by `t = 80` (#goe_end.lineages total by `t = 199`). Oxygenic trait expression climbs up to `max =` #num(goe_end.max_oph, digits: 3) (mean = #num(goe_end.mean_oph, digits: 3)) alongside rising oxidative defense (`mean_oxd =` #num(goe_end.mean_oxd, digits: 3)).
++ *Oxygenation, ozone formation, and UV drawdown (`t = 80..199`):* Free `O2` accumulates from `0.00` to #num(goe_end.o2, digits: 2), driving ozone formation (`O3 =` #num(goe_end.o3, digits: 2)), attenuating surface UV by #num(uv_drop_pct, digits: 1)% (#num(goe_0.mean_uv, digits: 2) down to #num(goe_end.mean_uv, digits: 2) $"W m"^(-2)$), restraining obligate methanogens (`mean_mth =` #num(goe_end.mean_mth, digits: 3)), and opening an aerobic heterotroph niche (`mean_aer =` #num(goe_end.mean_aer, digits: 3)).
 
 ==== Single-Pass 2D Spatial Analysis (Terrain, Wind, Gases, and Niches)
 
@@ -305,7 +305,7 @@ Global totals show when the oxygen transition happens, while inspecting a single
   caption: [Single-pass 2D spatial snapshots from the GOE simulation (`16 × 10` grid): (a) ocean depth and hydrothermal `H2` vents, (b) derived ambient pressure and `WindVector` circulation at `t = 199`, (c) biogenic `O2` distribution at `t = 199`, and (d) coexisting metabolic niches and per-cell species richness $alpha$ during the `t = 80` transition.],
 ) <fig:goe-spatial>
 
-During the `t = 80` transition (@fig:goe-spatial (d)), methanogens dominate `#count-met(goe_snap80, "Methanogen")` cells alongside `#count-met(goe_snap80, "Anoxygenic")` anoxygenic phototroph, `#count-met(goe_snap80, "Fermenter")` fermenter, `#count-met(goe_snap80, "Aerobic")` aerobic, and `#count-met(goe_snap80, "Oxygenic")` early oxygenic pioneer cells (`alpha` up to `5`, `#count-met(goe_snap80, "None")` oligotrophic/vacant cells). As normalized pressure-gradient `WindVector` circulation (#num(goe_wind.min, digits: 2)--#num(goe_wind.max, digits: 2) $"m s"^(-1)$, @fig:goe-spatial (b)--(c)) advects gases across `t = 199`, dominant niches shift toward `#count-met(goe_snap199, "Anoxygenic")` anoxygenic, `#count-met(goe_snap199, "Oxygenic")` oxygenic, `#count-met(goe_snap199, "Aerobic")` aerobic, and `#count-met(goe_snap199, "Methanogen")` vent-refugia methanogen cells (`alpha` up to `8`).
+During the `t = 80` transition (@fig:goe-spatial (d)), methanogens dominate #count-met(goe_snap80, "Methanogen") cells alongside #count-met(goe_snap80, "Anoxygenic") anoxygenic phototroph, #count-met(goe_snap80, "Fermenter") fermenter, #count-met(goe_snap80, "Aerobic") aerobic, and #count-met(goe_snap80, "Oxygenic") early oxygenic pioneer cells (`alpha` up to `5`, #count-met(goe_snap80, "None") oligotrophic/vacant cells). As normalized pressure-gradient `WindVector` circulation (#num(goe_wind.min, digits: 2)--#num(goe_wind.max, digits: 2) $"m s"^(-1)$, @fig:goe-spatial (b)--(c)) advects gases across `t = 199`, dominant niches shift toward #count-met(goe_snap199, "Anoxygenic") anoxygenic, #count-met(goe_snap199, "Oxygenic") oxygenic, #count-met(goe_snap199, "Aerobic") aerobic, and #count-met(goe_snap199, "Methanogen") vent-refugia methanogen cells (`alpha` up to `8`).
 
 === Preventing the "God Species" and Prehistoric Exaptation ("Dinosaur to Bird" Test)
 
@@ -456,7 +456,7 @@ Next, we tested both constraints against unconstrained generalists and whether m
 #let bench-abi-256 = evo.benchmarks.at(5)
 #let bench-spsa-256 = evo.benchmarks.at(6)
 
-Lowering `DEFAULT_CHUNK_SIZE` from `64` to `16` (ADR-7) exposes 8 chunks already on `64 × 32` (`#num(bench-abi-64.speedup, digits: 2)×` abiotic, `#num(bench-fd-64.speedup, digits: 2)×` FD evolution) and scales up to `#num(bench-fd-128.speedup, digits: 2)×` on `128 × 64` full-evolution FD (`#num(bench-fd-128.seq_ms_per_tick, digits: 2) ms` down to `#num(bench-fd-128.par_ms_per_tick, digits: 2) ms`) and `#num(bench-spsa-256.speedup, digits: 2)×` on `256 × 128` (`32,768` cells) SPSA evolution while keeping sequential and parallel CBOR traces byte-identical (@tbl:evo-bench, @fig:scaling-gradients). On `64 × 32` full evolution, single-pair `SpsaPerturbation` cuts sequential tick latency `#num(bench-fd-64.seq_ms_per_tick / bench-spsa-64.seq_ms_per_tick, digits: 2)×` (`#num(bench-fd-64.seq_ms_per_tick, digits: 2) -> #num(bench-spsa-64.seq_ms_per_tick, digits: 2) ms/tick`), enabling multi-thousand-tick runs.
+Lowering `DEFAULT_CHUNK_SIZE` from `64` to `16` (ADR-7) exposes 8 chunks already on `64 × 32` (#num(bench-abi-64.speedup, digits: 2)× abiotic, #num(bench-fd-64.speedup, digits: 2)× FD evolution) and scales up to #num(bench-fd-128.speedup, digits: 2)× on `128 × 64` full-evolution FD (#num(bench-fd-128.seq_ms_per_tick, digits: 2) ms down to #num(bench-fd-128.par_ms_per_tick, digits: 2) ms) and #num(bench-spsa-256.speedup, digits: 2)× on `256 × 128` (`32,768` cells) SPSA evolution while keeping sequential and parallel CBOR traces byte-identical (@tbl:evo-bench, @fig:scaling-gradients). On `64 × 32` full evolution, single-pair `SpsaPerturbation` cuts sequential tick latency #num(bench-fd-64.seq_ms_per_tick / bench-spsa-64.seq_ms_per_tick, digits: 2)× (#num(bench-fd-64.seq_ms_per_tick, digits: 2) #sym.arrow #num(bench-spsa-64.seq_ms_per_tick, digits: 2) ms/tick), enabling multi-thousand-tick runs.
 
 === Deep-Time Biosphere Simulation (5,000 Ticks) and Strided Serialization
 
@@ -472,10 +472,10 @@ Lowering `DEFAULT_CHUNK_SIZE` from `64` to `16` (ADR-7) exposes 8 chunks already
 #figure(
   long-horizon-macroevolution(data: dt),
   kind: image,
-  caption: [Five-thousand-tick closed-biosphere run (`12 × 8`, SPSA evolution): (a) silicate weathering bounds $T$ and `"CO"_2` where open-loop chemistry runs away to `358.5 K`, (b) post-hoc biomass radiation across all 7 functional guilds, and (c) trait shifts toward larger body mass (`LogBodyMass`), terrestrial colonization (`MediumAffinity`), and endothermy.],
+  caption: [Five-thousand-tick closed-biosphere run (`12 × 8`, SPSA evolution): (a) silicate weathering bounds $T$ and $"CO"_2$ where open-loop chemistry runs away to `358.5 K`, (b) post-hoc biomass radiation across all 7 functional guilds, and (c) trait shifts toward larger body mass (`LogBodyMass`), terrestrial colonization (`MediumAffinity`), and endothermy.],
 ) <fig:deep-time>
 
-Starting purely from microscopic anaerobic chemotrophs (`LogBodyMass = -13.0`, aquatic affinity) on a `12 × 8` world over `5,000` ticks (`#num(dt.elapsed_seconds, digits: 1) s` wall time, @fig:deep-time), closed silicate weathering maintains temperate habitability (#num(calc.min(..dt-temps), digits: 1)--#num(calc.max(..dt-temps), digits: 1) K, ending #num(dt-end.mean_temp_k, digits: 1) K; `CO2` #num(calc.min(..dt-co2s), digits: 0)--#num(calc.max(..dt-co2s), digits: 0)), whereas open-loop emission on the same flux escalates to #num(dt-end.open_loop_co2, digits: 0) `CO2` and #num(dt-end.open_loop_temp_k, digits: 1) K. Across the horizon, all `7` functional guilds in `FunctionalGuildClassifier` emerge (`#dt.total_lineages` total lineages, `#dt.live_lineages` surviving tips), shifting mean `LogBodyMass` upward (#num(dt-start.mean_log_mass, digits: 2) to #num(dt-end.mean_log_mass, digits: 2)), expanding terrestrial/aerial occupancy (`MediumAffinity` #num(dt-start.mean_medium_affinity, digits: 2) to #num(dt-end.mean_medium_affinity, digits: 2)), and elevating `EndothermyEffort`. Storing `TRACE_FORMAT_VERSION = 3` strided frames (`stride = 20`) plus a single trailing `TraceFrame::Phylogeny` occupies #num(dt.cbor_v3_strided_bytes / 1048576.0, digits: 1) MB vs. #num(dt.cbor_projected_5000_unstrided_bytes / 1048576.0, digits: 1) MB projected unstrided (#num(dt-cbor-saved, digits: 1)× savings).
+Starting purely from microscopic anaerobic chemotrophs (`LogBodyMass = -13.0`, aquatic affinity) on a `12 × 8` world over `5,000` ticks (#num(dt.elapsed_seconds, digits: 1) s wall time, @fig:deep-time), closed silicate weathering maintains temperate habitability (#num(calc.min(..dt-temps), digits: 1)--#num(calc.max(..dt-temps), digits: 1) K, ending #num(dt-end.mean_temp_k, digits: 1) K; `CO2` #num(calc.min(..dt-co2s), digits: 0)--#num(calc.max(..dt-co2s), digits: 0)), whereas open-loop emission on the same flux escalates to #num(dt-end.open_loop_co2, digits: 0) `CO2` and #num(dt-end.open_loop_temp_k, digits: 1) K. Across the horizon, all `7` functional guilds in `FunctionalGuildClassifier` emerge (#dt.total_lineages total lineages, #dt.live_lineages surviving tips), shifting mean `LogBodyMass` upward (#num(dt-start.mean_log_mass, digits: 2) to #num(dt-end.mean_log_mass, digits: 2)), expanding terrestrial/aerial occupancy (`MediumAffinity` #num(dt-start.mean_medium_affinity, digits: 2) to #num(dt-end.mean_medium_affinity, digits: 2)), and elevating `EndothermyEffort`. Storing `TRACE_FORMAT_VERSION = 3` strided frames (`stride = 20`) plus a single trailing `TraceFrame::Phylogeny` occupies #num(dt.cbor_v3_strided_bytes / 1048576.0, digits: 1) MB vs. #num(dt.cbor_projected_5000_unstrided_bytes / 1048576.0, digits: 1) MB projected unstrided (#num(dt-cbor-saved, digits: 1)× savings).
 
 === Distance-Based Phylogenetics and Convergent Evolution
 
@@ -516,7 +516,7 @@ Starting purely from microscopic anaerobic chemotrophs (`LogBodyMass = -13.0`, a
   caption: [True phenotypic genealogy vs. distance-inferred Hellinger Neighbor-Joining phylogeny on the 5,000-tick deep-time biosphere (`28` extant tips colored by functional guild, cophenetic $r = 0.956$).],
 ) <fig:distance-phylogeny>
 
-@tbl:phylogeny-study and @fig:distance-phylogeny confirm ADR-11: on the `5,000`-tick biosphere where allometric evolution ($M^(-0.25)$) violates equal molecular clocks, `NeighborJoining` achieves markedly higher cophenetic correlation ($r = 0.949$--$0.958$) and lower topological discrepancy (`RF = 0.96`) against the exact cladogram than ultrametric `UPGMA` ($0.834$--$0.839$, `RF = 1.00`). Moreover, high normalized Robinson--Foulds distance (`0.89--0.96`) reflects rampant adaptive convergence rather than algorithmic failure: `detect_convergent_pairs` directly isolates distantly separated lineages (e.g., `archean_s8` and `archean_s47`, separated by `#num(phylo.convergent_pairs_deep_time.first().patristic_ticks, digits: 0)` patristic ticks yet converging within Hellinger distance `#num(phylo.convergent_pairs_deep_time.first().hellinger_distance, digits: 4)`).
+@tbl:phylogeny-study and @fig:distance-phylogeny confirm ADR-11: on the `5,000`-tick biosphere where allometric evolution ($M^(-0.25)$) violates equal molecular clocks, `NeighborJoining` achieves markedly higher cophenetic correlation ($r = 0.949$--$0.958$) and lower topological discrepancy (`RF = 0.96`) against the exact cladogram than ultrametric `UPGMA` ($0.834$--$0.839$, `RF = 1.00`). Moreover, high normalized Robinson--Foulds distance (`0.89--0.96`) reflects rampant adaptive convergence rather than algorithmic failure: `detect_convergent_pairs` directly isolates distantly separated lineages (e.g., `archean_s8` and `archean_s47`, separated by #num(phylo.convergent_pairs_deep_time.first().patristic_ticks, digits: 0) patristic ticks yet converging within Hellinger distance #num(phylo.convergent_pairs_deep_time.first().hellinger_distance, digits: 4)).
 
 === Non-Deep-Learning Predictability-Reward RL on Unlabeled Traits
 
