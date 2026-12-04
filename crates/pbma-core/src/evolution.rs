@@ -227,15 +227,20 @@ fn update_trait_variance(
     curv: f64,
     scale: f64,
     dt_evo: f64,
+    gen_rate: f64,
     config: &EvolutionConfig,
 ) -> f64 {
+    // Fitness curvature `curv = d2r / dz_k2` already incorporates `M^-1/4` from
+    // `net_per_capita_growth`, so selection-driven variance change scales with `dt_evo`
+    // while per-generation mutational replenishment scales with `gen_rate = nu_gen(M) * dt_evo`
+    // to preserve mass-invariant mutation-selection balance.
     let curv_scaled = (curv * scale * scale).clamp(-2.0, 2.0);
     let var_change = if curv_scaled > 0.0 {
         var * (0.04 * curv_scaled * dt_evo)
     } else {
         -var * (config.variance_erosion_rate * (-curv_scaled).min(1.0) * dt_evo)
     };
-    let mut_input = config.mutation_variance_rate * scale * scale * dt_evo;
+    let mut_input = config.mutation_variance_rate * scale * scale * gen_rate;
     let min_var = 1e-6 * scale * scale;
     let max_var = 0.55 * scale * scale;
     (var + var_change + mut_input).clamp(min_var, max_var)
@@ -266,9 +271,13 @@ pub(crate) fn step_cell_microevolution(
     }
 
     // Net growth rate `r` already incorporates MTE mass-specific scaling (`M^-1/4`),
-    // so microevolution uses `dt_evo` directly to avoid an unintended `M^-1/2` slowdown.
+    // so directional selection and curvature scale by `dt_evo` directly (avoiding `M^-1/2`),
+    // whereas per-generation mutation, genetic drift, and structural jump rates scale by
+    // `allometric_generation_rate()`.
     let dt_evo = config.dt_evo.max(0.0);
-    let drift_inv_sqrt_n = config.drift_strength / n.max(1.0).sqrt();
+    let gen_mult = effective_traits.allometric_generation_rate();
+    let gen_rate = gen_mult * dt_evo;
+    let drift_inv_sqrt_n = config.drift_strength * gen_mult.sqrt() / n.max(1.0).sqrt();
     let mut rng = CellRng::seeded(config.seed, cell.tick, cell.x, cell.y, species.raw);
     let custom_len = cell.trait_schema.custom_len();
 
@@ -345,10 +354,10 @@ pub(crate) fn step_cell_microevolution(
                     .core
                     .set(t, next_eff - centroid.core.get(t));
 
-                out_pop
-                    .trait_variance
-                    .core
-                    .set(t, update_trait_variance(var, curv, scale, dt_evo, config));
+                out_pop.trait_variance.core.set(
+                    t,
+                    update_trait_variance(var, curv, scale, dt_evo, gen_rate, config),
+                );
             }
 
             // 1b. Custom traits via exact central finite differences (zero alloc).
@@ -431,7 +440,7 @@ pub(crate) fn step_cell_microevolution(
                     out_pop.trait_mean_offset.custom[i] = next_eff - centroid_val;
 
                     out_pop.trait_variance.custom[i] =
-                        update_trait_variance(var, curv, scale, dt_evo, config);
+                        update_trait_variance(var, curv, scale, dt_evo, gen_rate, config);
                 }
             }
         }
@@ -561,10 +570,10 @@ pub(crate) fn step_cell_microevolution(
                     .core
                     .set(t, next_eff - centroid.core.get(t));
 
-                out_pop
-                    .trait_variance
-                    .core
-                    .set(t, update_trait_variance(var, curv, scale, dt_evo, config));
+                out_pop.trait_variance.core.set(
+                    t,
+                    update_trait_variance(var, curv, scale, dt_evo, gen_rate, config),
+                );
             }
 
             if custom_len > 0 {
@@ -604,14 +613,14 @@ pub(crate) fn step_cell_microevolution(
                     out_pop.trait_mean_offset.custom[i] = next_eff - centroid_val;
 
                     out_pop.trait_variance.custom[i] =
-                        update_trait_variance(var, curv, scale, dt_evo, config);
+                        update_trait_variance(var, curv, scale, dt_evo, gen_rate, config);
                 }
             }
         }
     }
 
-    // 3. Neutral genetic drift across the 4 neutral loci.
-    let neutral_step = (config.neutral_mutation_rate + drift_inv_sqrt_n) * dt_evo;
+    // 3. Neutral genetic drift across the 4 neutral loci (per-generation scaling).
+    let neutral_step = (config.neutral_mutation_rate + drift_inv_sqrt_n) * gen_rate;
     out_pop.neutral_drift = NeutralDrift {
         locus_a: front_pop.neutral_drift.locus_a + neutral_step * rng.next_centered(),
         locus_b: front_pop.neutral_drift.locus_b + neutral_step * rng.next_centered(),
@@ -621,7 +630,7 @@ pub(crate) fn step_cell_microevolution(
 
     // 4. Rare structural innovation jump mutation using CoreTrait::is_structural_pathway.
     if config.trait_jump_probability > 0.0
-        && rng.next_f64() < (config.trait_jump_probability * dt_evo).clamp(0.0, 0.5)
+        && rng.next_f64() < (config.trait_jump_probability * gen_rate).clamp(0.0, 0.5)
     {
         let jumpable_count = CoreTrait::ALL
             .iter()

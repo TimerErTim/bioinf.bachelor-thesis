@@ -187,10 +187,11 @@ so experiments share consistent population genetics and lineage tracking:
   also drive selection. Because `BiochemicalEnvInteraction` already scales $r$
   by `AllometricBaseParams::mass_specific_rate` ($prop M^(-1\/4)$), local mean
   offsets update via Lande's selection equation scaled by `dt_evo` and standing
-  `trait_variance` (avoiding a double $M^(-1\/2)$ slowdown), alongside genetic
-  drift proportional to $1 \/ sqrt(N)$, neutral locus drift,
-  stabilizing/disruptive variance updates with mutational replenishment across
-  both `CoreTrait` and `CustomTraitId` axes, and rare structural jump mutations.
+  `trait_variance` (avoiding a double $M^(-1\/2)$ slowdown), alongside
+  generation-scaled ($M^(-1\/4)$) mutational variance replenishment, genetic
+  drift ($prop 1 \/ sqrt(N)$), neutral locus drift, stabilizing/disruptive
+  curvature updates across both `CoreTrait` and `CustomTraitId` axes, and rare
+  structural jump mutations.
 - *Gene flow:* When `MigrationPolicy` moves biomass between cells,
   `Population::merge_gene_flow` combines resident and incoming demes via exact
   biomass-weighted Gaussian-mixture means and the law of total variance.
