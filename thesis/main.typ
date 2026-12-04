@@ -120,4 +120,3 @@
 #include "chapters/implementation.typ"
 #include "chapters/results.typ"
 #include "chapters/conclusion.typ"
-#include "chapters/conclusion.typ"
