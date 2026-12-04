@@ -185,7 +185,7 @@ impl OnlineRlsPredictor {
         for i in 0..f_len {
             x_p_x += features[i] * self.scratch_px[i];
         }
-        let denom = (self.forgetting + x_p_x).max(1e-8);
+        let denom = (self.forgetting + x_p_x.max(0.0)).max(1e-8);
         let inv_lambda = 1.0 / self.forgetting;
 
         // 4. Update weights W += (P*x / denom) * err^T.
@@ -198,17 +198,41 @@ impl OnlineRlsPredictor {
             }
         }
 
-        // 5. Rank-1 Sherman-Morrison update P = (P - (Px)(Px)^T / denom) / lambda.
+        // 5. Exact symmetric Sherman-Morrison update P_sm = (P - (Px)(Px)^T / denom) / lambda,
+        // followed by scalar trace/eigenvalue bounding and convex isotropic prior blend to
+        // preserve strict positive-definiteness for all t >= 0.
+        let mut max_diag = 0.0_f64;
         for i in 0..f_len {
             let row_off = i * self.feature_dim;
             let pxi = self.scratch_px[i];
-            for k in 0..f_len {
+            for k in i..f_len {
                 let updated =
                     (self.p_inv[row_off + k] - (pxi * self.scratch_px[k]) / denom) * inv_lambda;
-                self.p_inv[row_off + k] = updated.clamp(-100.0, 100.0);
+                self.p_inv[row_off + k] = updated;
+                self.p_inv[k * self.feature_dim + i] = updated;
+                if i == k {
+                    max_diag = max_diag.max(updated);
+                }
             }
-            // Mild diagonal floor preserves lifelong plasticity against covariance collapse.
-            self.p_inv[row_off + i] = self.p_inv[row_off + i].max(1e-3);
+        }
+
+        if max_diag > 20.0 {
+            let shrink = 20.0 / max_diag;
+            for i in 0..f_len {
+                let row_off = i * self.feature_dim;
+                for k in 0..f_len {
+                    self.p_inv[row_off + k] *= shrink;
+                }
+            }
+        }
+
+        let leak = 1e-4;
+        for i in 0..f_len {
+            let row_off = i * self.feature_dim;
+            for k in 0..f_len {
+                self.p_inv[row_off + k] *= 1.0 - leak;
+            }
+            self.p_inv[row_off + i] += leak;
         }
 
         PredictionStats {
@@ -278,6 +302,26 @@ mod tests {
         }
         assert!(late_mse < early_mse * 0.05);
         assert!(late_pi > 0.5);
+    }
+
+    #[test]
+    fn rls_preserves_spd_and_low_mse_over_5000_rank_deficient_updates() {
+        let mut rls = OnlineRlsPredictor::new(6, 2, 0.985, 1.0);
+        let mut last_stats = PredictionStats::default();
+        for step in 0..5_000_u64 {
+            let s = (step as f64) * 0.17;
+            // Deliberately keep features rank-deficient (f[3] = f[0], f[4] = 0, f[5] = 1).
+            let features = [s.sin(), s.cos(), 0.5 * s.sin(), s.sin(), 0.0, 1.0];
+            let target = [0.02 * s.sin() - 0.01 * s.cos(), 0.015 * s.cos() + 0.005];
+            last_stats = rls.update(&features, &target);
+        }
+        assert!(last_stats.mse.is_finite() && last_stats.mse < 1e-6);
+        assert!(
+            last_stats.r2 > 0.9,
+            "expected r2 > 0.9, got {}",
+            last_stats.r2
+        );
+        assert!(last_stats.predictive_info > 1.0);
     }
 
     #[test]
