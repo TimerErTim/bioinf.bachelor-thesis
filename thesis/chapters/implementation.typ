@@ -94,48 +94,52 @@ modifying `pbma-core`. @tbl:symbol-to-code maps the mathematical notation of the
 conceptual model to its corresponding Rust types and fields.
 
 #figure(
-  table(
-    columns: (auto, auto, 1fr),
-    align: (left, left, left),
-    table.header(
-      [*Model Symbol*], [*Rust Type / Symbol*], [*Role in Kernel or Adapter*]
-    ),
-    [$M$, $T$, $g$],
-    [`log_body_mass`, `temperature_k`, `PlanetParams::gravity`],
-    [Organism mass ($10^("lbm")$ kg), cell temperature, surface gravity],
+  {
+    show table: set text(size: 8.5pt)
+    show raw: set text(size: 7.8pt)
+    table(
+      columns: (7.8em, 1.35fr, 1.15fr),
+      align: (left, left, left),
+      table.header(
+        [*Model Symbol*], [*Rust Type / Symbol*], [*Role in Kernel or Adapter*]
+      ),
+      [$M$, $T$, $g$],
+      [`log_body_mass`, `temperature_k`, `PlanetParams::gravity`],
+      [Organism mass ($10^("lbm")$ kg), cell temperature, surface gravity],
 
-    [$B_0, E_a, T_0, gamma_"alloc"$],
-    [`AllometricBaseParams`],
-    [Eight MTE master parameters on `GlobalParams::allometry`],
+      [$B_0, E_a, T_0, gamma_"alloc"$],
+      [`AllometricBaseParams`],
+      [Eight MTE master parameters on `GlobalParams::allometry`],
 
-    [$z_k$, $sigma_k^2$],
-    [`TraitVector`, `Population::trait_variance`],
-    [13-axis `CoreTrait` + `CustomTraitId` mean and standing variance],
+      [$z_k$, $sigma_k^2$],
+      [`TraitVector`, `Population::trait_variance`],
+      [13-axis `CoreTrait` + `CustomTraitId` mean and standing variance],
 
-    [$r = r_"env" + r_"int"$],
-    [`FitnessEval::net_per_capita_growth`, `evaluate_focal_rate`],
-    [Malthusian growth rate combining abiotic and biotic ports],
+      [$r = r_"env" + r_"int"$],
+      [`FitnessEval::net_per_capita_growth`, `evaluate_focal_rate`],
+      [Malthusian growth rate combining abiotic and biotic ports],
 
-    [$C_"maint"$],
-    [`TraitVector::proteome_cost`],
-    [Convex metabolic allocation penalty ($gamma_"alloc" = 1.75$)],
+      [$C_"maint"$],
+      [`TraitVector::proteome_cost`],
+      [Convex metabolic allocation penalty ($gamma_"alloc" = 1.75$)],
 
-    [$partial r \/ partial z_k$],
-    [`GradientEstimator::{CentralFiniteDiff, SpsaPerturbation}`],
-    [Lande--Fisher selection gradient in `step_cell_microevolution`],
+      [$partial r \/ partial z_k$],
+      [`GradientEstimator::{CentralFiniteDiff, SpsaPerturbation}`],
+      [Lande--Fisher selection gradient in `step_cell_microevolution`],
 
-    [$D_H, W_2$],
-    [`DistanceMetric::{Hellinger, Wasserstein2}`],
-    [Diagonal Gaussian distribution distances in `PhylogeneticTree`],
+      [$D_H, W_2$],
+      [`DistanceMetric::{Hellinger, Wasserstein2}`],
+      [Diagonal Gaussian distribution distances in `PhylogeneticTree`],
 
-    [$alpha, beta, gamma, H'$],
-    [`EcologicalTickMetrics`],
-    [Whittaker diversity partition and Shannon entropy],
+      [$alpha, beta, gamma, H'$],
+      [`EcologicalTickMetrics`],
+      [Whittaker diversity partition and Shannon entropy],
 
-    [$I_"pred", u_"homeo"$],
-    [`OnlineRlsPredictor`, `homeostatic_survival`],
-    [Predictive information reward and carrying-capacity floor],
-  ),
+      [$I_"pred", u_"homeo"$],
+      [`OnlineRlsPredictor`, `homeostatic_survival`],
+      [Predictive information reward and carrying-capacity floor],
+    )
+  },
   caption: [Mapping from mathematical model notation to Rust types and fields across `pbma-core` and `pbma-sim`.],
 ) <tbl:symbol-to-code>
 

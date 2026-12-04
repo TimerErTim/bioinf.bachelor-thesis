@@ -7,72 +7,70 @@
   let har = data.harsh
   let ticks = hyp.map(r => float(r.tick))
 
-  grid(
-    columns: (1fr, 1fr),
-    gutter: 12pt,
-    line-plot(
-      width: 215pt,
-      height: 175pt,
-      title: "Spatial Turnover (beta = gamma / alpha)",
-      x-label: "Simulation tick",
-      y-label: "beta diversity",
-      x-vals: ticks,
-      series: (
-        (
-          label: "Harsh heterogeneous",
-          vals: har.map(r => float(r.beta)),
-          color: pal-vermilion,
-          dash: none,
+  pbma-lq-theme[
+    #grid(
+      columns: (1fr, 1fr),
+      gutter: 10pt,
+      lq.diagram(
+        width: 6.5cm,
+        height: 4.8cm,
+        title: [Spatial Turnover ($beta = gamma slash overline(alpha)$, cap $128$)],
+        xlabel: [Simulation tick],
+        ylabel: [Whittaker turnover $beta$],
+        ylim: (0, auto),
+        legend: (position: left + top),
+        lq.plot(
+          ticks,
+          har.map(r => float(r.beta)),
+          mark: none,
+          stroke: (paint: pal-vermilion, thickness: 1.6pt),
+          label: [Harsh heterogeneous],
         ),
-        (
-          label: "Hyperoptimal uniform",
-          vals: hyp.map(r => float(r.beta)),
-          color: pal-blue,
-          dash: "dashed",
-        ),
-      ),
-      y-min: 0.9,
-      y-max: auto,
-      legend-pos: "top-right",
-      legend-width: 112pt,
-    ),
-    line-plot(
-      width: 215pt,
-      height: 175pt,
-      title: "Local Richness (alpha) & Biomass",
-      x-label: "Simulation tick",
-      y-label: "alpha / Biomass (x10k)",
-      x-vals: ticks,
-      series: (
-        (
-          label: "Hyperoptimal alpha",
-          vals: hyp.map(r => float(r.alpha)),
-          color: pal-blue,
-          dash: none,
-        ),
-        (
-          label: "Harsh alpha",
-          vals: har.map(r => float(r.alpha)),
-          color: pal-vermilion,
-          dash: none,
-        ),
-        (
-          label: "Hyperoptimal bio (x10k)",
-          vals: hyp.map(r => float(r.total_pop) / 10000.0),
-          color: pal-green,
-          dash: "dashed",
-        ),
-        (
-          label: "Harsh bio (x10k)",
-          vals: har.map(r => float(r.total_pop) / 10000.0),
-          color: pal-orange,
-          dash: "dashed",
+        lq.plot(
+          ticks,
+          hyp.map(r => float(r.beta)),
+          mark: none,
+          stroke: (paint: pal-blue, dash: "dashed", thickness: 1.5pt),
+          label: [Hyperoptimal uniform],
         ),
       ),
-      y-min: 0.0,
-      y-max: auto,
-      legend-pos: "top-left",
-      legend-width: 112pt,
-    ),
-  )
+      lq.diagram(
+        width: 6.5cm,
+        height: 4.8cm,
+        title: [Local Richness ($overline(alpha)$) & Biomass ($times 10^3$)],
+        xlabel: [Simulation tick],
+        ylabel: [$overline(alpha)$ / Biomass ($times 10^3$)],
+        ylim: (0, auto),
+        legend: (position: left + top),
+        lq.plot(
+          ticks,
+          hyp.map(r => float(r.alpha)),
+          mark: none,
+          stroke: (paint: pal-blue, thickness: 1.5pt),
+          label: [Hyperoptimal $overline(alpha)$],
+        ),
+        lq.plot(
+          ticks,
+          har.map(r => float(r.alpha)),
+          mark: none,
+          stroke: (paint: pal-vermilion, thickness: 1.5pt),
+          label: [Harsh $overline(alpha)$],
+        ),
+        lq.plot(
+          ticks,
+          hyp.map(r => float(r.total_pop) / 1000.0),
+          mark: none,
+          stroke: (paint: pal-green, dash: "dashed", thickness: 1.4pt),
+          label: [Hyperoptimal bio ($times 10^3$)],
+        ),
+        lq.plot(
+          ticks,
+          har.map(r => float(r.total_pop) / 1000.0),
+          mark: none,
+          stroke: (paint: pal-orange, dash: "dashed", thickness: 1.4pt),
+          label: [Harsh bio ($times 10^3$)],
+        ),
+      ),
+    )
+  ]
 }

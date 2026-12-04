@@ -8,76 +8,70 @@
   let ex = data.exaptation
   let ex-ticks = ex.map(r => float(r.tick))
 
-  grid(
-    columns: (1fr, 1fr),
-    gutter: 12pt,
-    line-plot(
-      width: 215pt,
-      height: 178pt,
-      title: "Specialist vs. God Species",
-      x-label: "Simulation tick",
-      y-label: "Global biomass",
-      x-vals: ad-ticks,
-      series: (
-        (
-          label: "Lean specialist",
-          vals: ad.map(r => float(r.specialist_pop)),
-          color: pal-green,
-          dash: none,
+  pbma-lq-theme[
+    #grid(
+      columns: (1fr, 1fr),
+      gutter: 10pt,
+      lq.diagram(
+        width: 6.5cm,
+        height: 4.8cm,
+        title: [Specialist vs. God Species ($gamma_"alloc" = 1.75$)],
+        xlabel: [Simulation tick],
+        ylabel: [Global biomass ($times 10^3$)],
+        ylim: (0, auto),
+        legend: (position: right + horizon),
+        lq.plot(
+          ad-ticks,
+          ad.map(r => float(r.specialist_pop) / 1000.0),
+          mark: none,
+          stroke: (paint: pal-green, thickness: 1.6pt),
+          label: [Lean specialist],
         ),
-        (
-          label: "Bloated generalist",
-          vals: ad.map(r => float(r.god_pop)),
-          color: pal-vermilion,
-          dash: "dashed",
-        ),
-      ),
-      y-min: 0.0,
-      legend-pos: "top-right",
-      legend-width: 102pt,
-    ),
-    line-plot(
-      width: 215pt,
-      height: 178pt,
-      title: "Prehistoric Exaptation Traits",
-      x-label: "Simulation tick",
-      y-label: "Mean trait / mass",
-      x-vals: ex-ticks,
-      series: (
-        (
-          label: "Mean body mass",
-          vals: ex.map(r => float(r.mean_body_mass)),
-          color: pal-vermilion,
-          dash: none,
-        ),
-        (
-          label: "Max integument",
-          vals: ex.map(r => float(r.max_integument)),
-          color: pal-orange,
-          dash: "dashed",
-        ),
-        (
-          label: "Mean integument",
-          vals: ex.map(r => float(r.mean_integument)),
-          color: pal-orange,
-          dash: none,
-        ),
-        (
-          label: "Mean glide factor",
-          vals: ex.map(r => float(r.mean_glide_factor)),
-          color: pal-blue,
-          dash: none,
-        ),
-        (
-          label: "Mean armor",
-          vals: ex.map(r => float(r.mean_armor)),
-          color: pal-purple,
-          dash: "dotted",
+        lq.plot(
+          ad-ticks,
+          ad.map(r => float(r.god_pop) / 1000.0),
+          mark: none,
+          stroke: (paint: pal-vermilion, dash: "dashed", thickness: 1.5pt),
+          label: [Bloated "Demon"],
         ),
       ),
-      y-min: 0.0,
-      legend-pos: "mid-right",
-      legend-width: 96pt,
-    ),
-  )
+      lq.diagram(
+        width: 6.5cm,
+        height: 4.8cm,
+        title: [Exaptation: Surface Exchange & Highland Shift],
+        xlabel: [Simulation tick],
+        ylabel: [Trait / Highland share],
+        ylim: (0, 1.05),
+        legend: (position: left + top),
+        lq.plot(
+          ex-ticks,
+          ex.map(r => float(r.max_srf)),
+          mark: none,
+          stroke: (paint: pal-orange, dash: "dashed", thickness: 1.5pt),
+          label: [Max `SurfaceExchange`],
+        ),
+        lq.plot(
+          ex-ticks,
+          ex.map(r => float(r.mean_srf)),
+          mark: none,
+          stroke: (paint: pal-orange, thickness: 1.4pt),
+          label: [Mean `SurfaceExchange`],
+        ),
+        lq.plot(
+          ex-ticks,
+          ex.map(r => float(r.highland_hetero_share)),
+          mark: none,
+          stroke: (paint: pal-blue, thickness: 1.5pt),
+          label: [Highland consumer share],
+        ),
+        lq.plot(
+          ex-ticks,
+          ex.map(r => float(r.mean_def)),
+          mark: none,
+          stroke: (paint: pal-purple, dash: "dotted", thickness: 1.4pt),
+          label: [Mean `DefenseInvestment`],
+        ),
+      ),
+    )
+  ]
 }

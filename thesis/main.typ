@@ -14,12 +14,12 @@
   title: title,
   author: "Tim Peko",
   description: ```
-  This bachelor thesis designs and evaluates a deterministic, chunk-parallel Population-Based Multi-Agent (PBMA) simulation framework in Rust for large-scale planetary ecology and macroevolution.
+  This bachelor thesis designs, implements, and evaluates a deterministic, chunk-parallel Population-Based Multi-Agent (PBMA) simulation framework in Rust for large-scale planetary ecology and macroevolution.
 
   Core components include:
-  1. Hardcoded abiotic cellular-automaton physics (gas diffusion, hydrostatic pressure, wind advection, terrain cover/unevenness, ozone UV shielding, and greenhouse balance) in pbma-core.
-  2. Framework-owned trait distribution dynamics (mean offset, standing variance, Gaussian-mixture gene flow, Lande-Fisher selection, and branching PhylogeneticTree speciation).
-  3. Pluggable mechanistic adapters enforcing evolutionary trade-offs against Darwinian Demons alongside an isolated SpeciesInteraction port for future MARL integration.
+  1. Hardcoded abiotic cellular-automaton physics (gas diffusion, hydrostatic pressure, wind advection, terrain cover/unevenness, ozone UV shielding, and greenhouse balance).
+  2. Framework-owned Gaussian trait-distribution dynamics (mean offset, standing variance, gene flow, Lande-Fisher selection, metabolic allometry, and branching phylogenetic speciation).
+  3. Pluggable mechanistic proteome trade-offs, distance-based phylogenetic reconstruction, pretrained decision adapters, and lightweight predictability-reward RL on unlabeled traits.
   ```,
   keywords: (
     "simulation framework",
@@ -118,5 +118,7 @@
 #include "chapters/foundation.typ"
 #include "chapters/methodology.typ"
 #include "chapters/implementation.typ"
+#include "chapters/experimental_design.typ"
 #include "chapters/results.typ"
+#include "chapters/discussion.typ"
 #include "chapters/conclusion.typ"

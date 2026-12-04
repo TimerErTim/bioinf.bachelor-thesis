@@ -34,7 +34,11 @@ Agent-based modeling (ABM) resolves these limitations by representing discrete i
 - *EcoTwin* @src:ecotwin-strannegard-2025 replaces hand-written animal heuristics with multi-agent reinforcement learning across alpine predator–prey–vegetation landscapes, reproducing empirical population dynamics and tipping points under heat stress and habitat degradation.
 - *PredPreyGrass* @src:predpreyggrass-madrl uses Multi-Agent Deep Reinforcement Learning (MADRL) with only sparse reproduction rewards, demonstrating that foraging, cooperation, and free-riding can emerge without explicit reward shaping.
 
-In parallel, modern machine learning explores both *knowledge distillation*—compressing slow, high-capacity teacher models into compact, fast student predictors @src:hinton-2015-distillation—and *intrinsic motivation* for multi-agent control when external rewards are missing or ill-defined. In unstable environments, Surprise Minimizing RL (SMiRL) @src:berseth-2021-smirl and its multi-agent extension EMIX @src:suri-2022-emix reward agents for keeping observations predictable relative to an online density model. Similarly, Jaques et al. @src:jaques-2019-social-influence measure *social influence* as the mutual information between one agent's action and another agent's future behavior, encouraging coordinated interactions without handcrafted rules. From dynamical-systems robotics, homeokinesis and *predictive information* @src:ay-2008-predictive-info @src:der-martius-2012-playful show that agents maximizing how well their own future state can be predicted while resisting trivial constant states self-organize into rich, responsive sensorimotor loops—preventing the degenerate "Dark Room" trap where an agent achieves zero prediction error simply by freezing or eliminating neighbors.
+In parallel, modern machine learning explores both *knowledge distillation*—compressing slow, high-capacity teacher models into compact, fast student predictors @src:hinton-2015-distillation—and *intrinsic motivation* for multi-agent control when external rewards are missing or ill-defined. In unstable environments, Surprise Minimizing RL (SMiRL) @src:berseth-2021-smirl and its multi-agent extension EMIX @src:suri-2022-emix reward agents for keeping observations predictable relative to an online density model. Similarly, Jaques et al. @src:jaques-2019-social-influence measure *social influence* as the mutual information between one agent's action and another agent's future behavior, encouraging coordinated interactions without handcrafted rules. From dynamical-systems robotics, homeokinesis and *predictive information* @src:ay-2008-predictive-info @src:der-martius-2012-playful formalize how agents that maximize the predictability of future states while resisting trivial constant equilibria self-organize into responsive sensorimotor loops. Quantified over target channels $j$ via the log-ratio of marginal variance $sigma_("marg", j)^2$ to conditional prediction-error variance $sigma_("cond", j)^2$ (with small stabilizer $epsilon > 0$),
+$
+  I_"PI" = frac(1, 2) sum_j ln frac(sigma_("marg", j)^2 + epsilon, sigma_("cond", j)^2 + epsilon)
+$ <eq:predictive-info>
+vanishes whenever an agent freezes the environment or eliminates neighbors ($sigma_("marg", j)^2 -> 0$), preventing the degenerate "Dark Room" trap.
 
 === Reconciling Scale and Fidelity: PBMA
 
@@ -46,11 +50,11 @@ Simulating sustained biological diversification requires more than random trait 
 
 === Quantitative Genetics and Trait Distributions
 
-Instead of treating a species as a single static trait vector, quantitative genetics describes a local population by a trait mean and standing additive genetic variance. Grounded in Fisher's fundamental theorem and quantitative genetic theory @src:fisher-1930, Price's covariance theorem @src:price-1970, and Lande's multivariate selection equation @src:lande-1979, the shift in a population's mean trait $overline(z)$ over one generation is proportional to its standing variance $G$ and the gradient of log-fitness (the Malthusian growth rate $r approx ln W$):
+Instead of treating a species as a single static trait vector, quantitative genetics describes a local population by a trait mean and standing additive genetic variance. Grounded in Fisher's fundamental theorem and quantitative genetic theory @src:fisher-1930, Price's covariance theorem @src:price-1970, and Lande's multivariate selection equation @src:lande-1979, the shift in a population's mean trait vector $overline(bold(z))$ over one generation is proportional to its additive genetic covariance matrix $bold(G)$ and the selection gradient of log-fitness:
 $
-  Delta overline(z) = G dot frac(partial ln W, partial overline(z))
-$
-Intuitively, a population can only adapt as fast as its existing variation allows, and directional selection gradually narrows that variation unless mutation or migration from neighboring habitats replenishes it.
+  Delta overline(bold(z)) = bold(G) nabla_(overline(bold(z))) ln W
+$ <eq:lande-equation>
+Under a diagonal variance approximation $bold(G) -> "diag"(sigma_k^2)$ and continuous-time Malthusian growth rate $ln W -> r$, each trait axis $k$ shifts proportionally to $sigma_k^2 dot (partial r slash partial z_k)$. Intuitively, a population can only adapt as fast as its existing variation allows, and directional selection gradually narrows that variation unless mutation or migration from neighboring habitats replenishes it.
 
 === Trade-Offs and Preventing the Darwinian Demon
 
@@ -65,9 +69,9 @@ Two concrete physical trade-offs are especially important in spatial ecosystems:
 A major risk in large mechanistic ecosystem models is parameter explosion—tuning dozens of independent constants for every taxonomic group. Two foundational metabolic theories avoid this trap by deriving vital rates from body size and temperature:
 - *Metabolic Theory of Ecology (MTE):* Building on Kleiber's $3 slash 4$-power law @src:kleiber-1932 and fractal vascular supply networks @src:west-1997-allometry, Brown et al. @src:brown-2004-mte unified individual metabolic rate across bacteria, plants, and vertebrates through a single scaling law combining body mass $M$ and absolute temperature $T$:
   $
-    B(M, T) = b_0 M^(3 slash 4) e^(-E_a slash (k_B T))
-  $
-  where $b_0$ is a normalization constant, $E_a$ is the average activation energy of respiration, and $k_B$ is Boltzmann's constant. Dividing by $M$ yields mass-specific metabolic, mortality, and population-turnover rates proportional to $M^(-1 slash 4) e^(-E_a slash (k_B T))$: small microbes divide and evolve rapidly, whereas large organisms turn over slowly, retain heat better, and outmatch smaller prey.
+    B(M, T) = b_0 M^(3 slash 4) exp(-frac(E_a, k_B T))
+  $ <eq:mte-metabolic-rate>
+  where $b_0$ is a normalization constant, $E_a$ is the average activation energy of respiration, and $k_B$ is Boltzmann's constant. Dividing by $M$ yields mass-specific metabolic, mortality, and population-turnover rates proportional to $M^(-1 slash 4) exp(-E_a slash (k_B T))$: small microbes divide and evolve rapidly, whereas large organisms turn over slowly, retain heat better, and outmatch smaller prey.
 - *Dynamic Energy Budget (DEB) and General Ecosystem Models (GEM):* Kooijman's DEB theory @src:kooijman-2010-deb formalizes how organisms acquire substrates and partition assimilated energy among maintenance, growth, and reproduction under strict stoichiometric balance. Applying these universal allometric principles globally, the Madingley Model @src:harfoot-2014-madingley demonstrated that realistic trophic pyramids and biomass distributions across 14 orders of magnitude in body mass emerge from a small set of body-mass-indexed mechanistic rules rather than species-specific lookup tables.
 
 === Speciation and Genetic Incompatibilities
@@ -83,8 +87,24 @@ Major evolutionary inventions rarely appear all at once from scratch. Gould and 
 Tracking macroevolution requires not only recording when lineages split, but also comparing evolutionary trees reconstructed from living traits against the true historical genealogy:
 
 - *Chronograms vs. Additive Phylograms:* A *chronogram* scales branch lengths by elapsed time (ticks), so all extant tips sit at the same distance from the root (an ultrametric tree). An *additive phylogram*, by contrast, scales branch lengths by accumulated phenotypic or genetic change. Because mass-specific evolutionary rates scale as $M^(-1 slash 4)$ @src:brown-2004-mte, lineages of different body sizes violate a strict molecular clock, making additive trees essential.
-- *Distribution-Aware Trait Distances:* When each species occupies a multivariate Gaussian trait distribution $cal(N)(bold(mu), "diag"(bold(sigma)^2))$ rather than a single point, pairwise distances must capture both centroid separation and niche-breadth overlap. The Bhattacharyya divergence $D_B$ @src:bhattacharyya-1943 yields the closed-form *Hellinger distance* $D_H = sqrt(1 - exp(-D_B)) in [0, 1]$, which satisfies all metric axioms, while the 2-Wasserstein distance $W_2$ directly compares standardized $(bold(mu), bold(sigma))$ pairs.
-- *Tree Reconstruction and Phylogenetic Diversity:* Given pairwise distances, UPGMA enforces a constant-rate ultrametric clock, whereas Saitou and Nei's *Neighbor-Joining (NJ)* algorithm @src:saitou-nei-1987-nj reconstructs unrooted additive trees accurately even when evolutionary rates vary across clades. Branching topology quality can then be audited against the true genealogy via cophenetic correlation and Robinson–Foulds distance, while macroevolutionary breadth is summarized by *Faith's Phylogenetic Diversity (PD)*—the total branch length spanning all extant taxa @src:faith-1992-pd. As Felsenstein @src:felsenstein-1985-pcm emphasized in the comparative method, species share traits through common ancestry as well as independent adaptation; comparing trait-inferred trees directly against true genealogical patristic distances makes it possible to detect true *convergent evolution* quantitatively.
+- *Distribution-Aware Trait Distances:* Let two species occupy $D$-dimensional diagonal Gaussian trait distributions $P_a = cal(N)(bold(mu)_a, "diag"(bold(sigma)_a^2))$ and $P_b = cal(N)(bold(mu)_b, "diag"(bold(sigma)_b^2))$, standardized per axis $k$ by trait scale $s_k > 0$ so that $tilde(Delta)_k = (mu_(a,k) - mu_(b,k)) slash s_k$, $tilde(sigma)_(a,k)^2 = sigma_(a,k)^2 slash s_k^2$, $tilde(sigma)_(b,k)^2 = sigma_(b,k)^2 slash s_k^2$, and $overline(v)_k = (tilde(sigma)_(a,k)^2 + tilde(sigma)_(b,k)^2) slash 2$. Pairwise distances must capture both centroid separation and niche-breadth overlap:
+  + *Variance-Scaled Euclidean:*
+    $
+      D_"VSE" (P_a, P_b) = sqrt(frac(1, D) sum_(k=1)^D frac(tilde(Delta)_k^2, overline(v)_k))
+    $ <eq:dist-var-scaled>
+  + *Dimension-Normalized Bhattacharyya and Hellinger Distance:* Averaging the diagonal Gaussian Bhattacharyya divergence @src:bhattacharyya-1943 across all $D$ axes prevents exponential saturation ($D_H -> 1$) in high-dimensional trait spaces:
+    $
+      overline(D)_B (P_a, P_b) = frac(1, D) sum_(k=1)^D [ frac(tilde(Delta)_k^2, 8 overline(v)_k) + frac(1, 2) ln frac(overline(v)_k, sqrt(tilde(sigma)_(a,k)^2 tilde(sigma)_(b,k)^2)) ]
+    $ <eq:dist-bhattacharyya>
+    $
+      D_H (P_a, P_b) = sqrt(1 - exp(-overline(D)_B (P_a, P_b))) in [0, 1]
+    $ <eq:dist-hellinger>
+    which satisfies all metric axioms while remaining sensitive to both mean divergence and variance overlap.
+  + *Normalized 2-Wasserstein Distance:*
+    $
+      W_2 (P_a, P_b) = sqrt(frac(1, D) sum_(k=1)^D [ tilde(Delta)_k^2 + (tilde(sigma)_(a,k) - tilde(sigma)_(b,k))^2 ])
+    $ <eq:dist-wasserstein2>
+- *Tree Reconstruction and Phylogenetic Diversity:* Given pairwise distances, UPGMA enforces a constant-rate ultrametric clock, whereas Saitou and Nei's *Neighbor-Joining (NJ)* algorithm @src:saitou-nei-1987-nj reconstructs unrooted additive trees accurately even when evolutionary rates vary across clades. Branching topology quality can then be audited against the true genealogy via cophenetic correlation and Robinson–Foulds distance @src:robinson-foulds-1981, while macroevolutionary breadth is summarized by *Faith's Phylogenetic Diversity (PD)*—the total branch length spanning all extant taxa @src:faith-1992-pd. As Felsenstein @src:felsenstein-1985-pcm emphasized in the comparative method, species share traits through common ancestry as well as independent adaptation; comparing trait-inferred trees directly against true genealogical patristic distances makes it possible to detect true *convergent evolution* quantitatively.
 
 == Planetary Chemistry and the Great Oxidation Event
 
@@ -94,4 +114,16 @@ That biological shift transformed the planet: oxygen reacted with atmospheric me
 
 == Measuring Spatial and Abundance-Weighted Biodiversity
 
-To test whether gentle or harsh planetary conditions spread species evenly or create isolated pockets, two kinds of diversity measures are useful. Whittaker @src:whittaker-vegetation-1960 @src:whittaker-alpha-beta-diversity split species counts into local richness ($alpha$), global richness ($gamma$), and regional differences between sites ($beta = gamma slash alpha$). Because simple species counts give rare and dominant species equal weight, ecological studies pair them with abundance-weighted indices: Shannon entropy @src:shannon-1948, which measures how unpredictable a random individual's species is, and the Gini–Simpson index @src:simpson-1949, which gives the chance that two randomly picked individuals belong to different species. Both sets of formulas are defined in the next chapter.
+To test whether benign or harsh planetary conditions spread species evenly or isolate communities, we pair richness turnover with abundance-weighted indices. Following Whittaker @src:whittaker-vegetation-1960 @src:whittaker-alpha-beta-diversity, let $alpha_c$ denote local species richness in cell $c$, $overline(alpha)$ the mean richness across inhabited cells, and $gamma$ the global richness. Multiplicative spatial turnover is then
+$
+  beta = gamma slash overline(alpha)
+$ <eq:beta-gamma-alpha-relation>
+spanning global homogenization ($beta -> 1$) and complete regional specialization ($beta -> N$ across $N$ disjoint communities). Because presence-only counts weight rare and dominant species equally, let $p_i = N_i slash sum_(j=1)^S N_j$ denote species $i$'s share of total biomass across $S$ extant species. Two classical abundance-weighted indices quantify dominance and evenness:
+- *Shannon Diversity Index ($H'$)* @src:shannon-1948, measuring the entropy of a randomly sampled unit of biomass:
+  $
+    H' = -sum_(i=1)^S p_i ln p_i
+  $ <eq:shannon-diversity>
+- *Gini–Simpson Diversity Index ($D_"GS"$)* @src:simpson-1949, giving the probability that two independently sampled units of biomass belong to different species:
+  $
+    D_"GS" = 1 - sum_(i=1)^S p_i^2
+  $ <eq:simpson-diversity>

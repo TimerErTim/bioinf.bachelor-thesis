@@ -1,106 +1,177 @@
 #import "common.typ": *
 
 #let architecture-pipeline() = {
-  let card(title, subtitle-lines, fill-col, stroke-col) = rect(
-    width: 100%,
-    radius: 5pt,
-    fill: fill-col,
-    stroke: 1.2pt + stroke-col,
-    inset: (x: 8pt, y: 7pt),
-  )[
-    #align(center)[
-      #text(size: 9.2pt, weight: "bold", fill: stroke-col)[#title]
-      #v(2pt)
-      #set text(size: 7.4pt, fill: pal-dark)
-      #for ln in subtitle-lines [
-        #ln \
-      ]
-    ]
-  ]
-
   block(width: 100%)[
-    #align(center)[#text(size: 9.5pt, weight: "bold", fill: pal-dark)[
+    #align(center)[#text(size: 9.2pt, weight: "bold", fill: pal-dark)[
       PBMA Hexagonal Architecture and Six-Phase Tick Pipeline
     ]]
     #v(4pt)
-    #grid(
-      columns: (1fr, 34pt, 1fr),
-      align: horizon,
-      card(
-        "pbma-core (Kernel)",
-        (
-          "Hardcoded env <-> env physics (diffusion, pressure,",
-          "wind advection, ozone/UV, greenhouse, CH4 oxidation)",
-          "Population distributions (mean, variance, neutral drift)",
-          "Gaussian gene flow, Lande selection & PhylogeneticTree",
+    #align(center)[
+      #fl.diagram(
+        spacing: (46pt, 10pt),
+        node-shape: fl.shapes.rect,
+        node-corner-radius: 5pt,
+        node-inset: 5.5pt,
+        edge-stroke: 0.9pt + pal-dark,
+        fl.node(
+          (0, 0),
+          fl-node-card(
+            [Core Kernel (`pbma-core`)],
+            [
+              Hardcoded abiotic CA physics (diffusion, pressure, wind, O#sub[3]/UV, greenhouse) \
+              Population distributions ($overline(z)$, $sigma^2$, neutral drift), gene flow, Lande/SPSA & NJ phylogeny
+            ],
+            col: pal-blue,
+            title-size: 8.0pt,
+            body-size: 6.3pt,
+          ),
+          fill: rgb("#EFF6FF"),
+          stroke: 1.15pt + pal-blue,
+          width: 5.6cm,
+          name: <kernel>,
         ),
-        rgb("#EFF6FF"),
-        pal-blue,
-      ),
-      align(center)[
-        #text(size: 6.5pt, fill: pal-muted)[uses] \
-        #text(size: 11pt, weight: "bold", fill: pal-dark)[#sym.arrow.l]
-      ],
-      card(
-        "pbma-sim (Pluggable Adapters)",
-        (
-          "BiochemicalEnvInteraction (MTE + Tier-1 gating)",
-          "EcologicalSpeciesInteraction + Non-DL RL (Bilinear/RFF/Tile-Q)",
-          "BiomechanicsMigration (terrain + aerodynamic wind lift)",
-          "FunctionalGuildClassifier, streaming CSV & scenarios",
+        fl.node(
+          (1, 0),
+          fl-node-card(
+            [Pluggable Adapters (`pbma-sim`)],
+            [
+              Biochemical env coupling (MTE + Tier-1 gates) & Biomechanical dispersal \
+              Mechanistic ecology or rule-free non-DL RL (`Bilinear-NES`, `RFF-AC`, `Tile-Q`)
+            ],
+            col: pal-green,
+            title-size: 8.0pt,
+            body-size: 6.3pt,
+          ),
+          fill: rgb("#ECFDF5"),
+          stroke: 1.15pt + pal-green,
+          width: 5.6cm,
+          name: <adapters>,
         ),
-        rgb("#ECFDF5"),
-        pal-green,
-      ),
-    )
+        fl.edge(
+          <adapters>,
+          <kernel>,
+          "->",
+          label: text(size: 6.5pt, fill: pal-muted)[implements],
+          label-side: center,
+        ),
+      )
+    ]
     #v(6pt)
     #rect(
       width: 100%,
       radius: 5pt,
       fill: pal-panel,
-      stroke: 0.9pt + pal-border,
-      inset: 7pt,
+      stroke: 0.8pt + pal-border,
+      inset: (x: 6pt, y: 6pt),
     )[
       #align(center)[
-        #text(size: 8.2pt, weight: "bold", fill: pal-dark)[
-          TickDriver::tick Execution Order (Double-Buffered 16x16 Chunks, Bit-Identical Sequential / rayon)
-        ]
+        #fl.diagram(
+          spacing: (6pt, 8pt),
+          node-shape: fl.shapes.rect,
+          node-corner-radius: 4pt,
+          node-inset: 4pt,
+          edge-stroke: 0.85pt + pal-dark,
+          fl.node(
+            (0, 0),
+            fl-node-card(
+              [Phase 1: Env],
+              [CA diffusion, \ wind & O#sub[3]],
+              col: pal-blue,
+              title-size: 6.3pt,
+              body-size: 5.8pt,
+            ),
+            fill: white,
+            stroke: 1.0pt + pal-blue,
+            width: 1.92cm,
+            height: 1.38cm,
+            name: <p1>,
+          ),
+          fl.node(
+            (1, 0),
+            fl-node-card(
+              [Phase 2: Env#sym.times Bio],
+              [Fitness $r$, share \ & microevo.],
+              col: pal-green,
+              title-size: 6.3pt,
+              body-size: 5.8pt,
+            ),
+            fill: white,
+            stroke: 1.0pt + pal-green,
+            width: 1.92cm,
+            height: 1.38cm,
+            name: <p2>,
+          ),
+          fl.node(
+            (2, 0),
+            fl-node-card(
+              [Phase 3: Bio#sym.times Bio],
+              [Competition \ & predation],
+              col: pal-orange,
+              title-size: 6.3pt,
+              body-size: 5.8pt,
+            ),
+            fill: white,
+            stroke: 1.0pt + pal-orange,
+            width: 1.92cm,
+            height: 1.38cm,
+            name: <p3>,
+          ),
+          fl.node(
+            (3, 0),
+            fl-node-card(
+              [Phase 4: Move],
+              [Dispersal flux \ & wind lift],
+              col: pal-green,
+              title-size: 6.3pt,
+              body-size: 5.8pt,
+            ),
+            fill: white,
+            stroke: 1.0pt + pal-green,
+            width: 1.92cm,
+            height: 1.38cm,
+            name: <p4>,
+          ),
+          fl.node(
+            (4, 0),
+            fl-node-card(
+              [Phase 5: Merge],
+              [Gene flow, split \ & buffer swap],
+              col: pal-blue,
+              title-size: 6.3pt,
+              body-size: 5.8pt,
+            ),
+            fill: white,
+            stroke: 1.0pt + pal-blue,
+            width: 1.92cm,
+            height: 1.38cm,
+            name: <p5>,
+          ),
+          fl.node(
+            (5, 0),
+            fl-node-card(
+              [Phase 6: Log],
+              [Strided CBOR v3 \ & CSV + RL step],
+              col: pal-purple,
+              title-size: 6.3pt,
+              body-size: 5.8pt,
+            ),
+            fill: white,
+            stroke: 1.0pt + pal-purple,
+            width: 1.92cm,
+            height: 1.38cm,
+            name: <p6>,
+          ),
+          fl.edge(<p1>, <p2>, "->"),
+          fl.edge(<p2>, <p3>, "->"),
+          fl.edge(<p3>, <p4>, "->"),
+          fl.edge(<p4>, <p5>, "->"),
+          fl.edge(<p5>, <p6>, "->"),
+        )
       ]
-      #v(5pt)
-      #let step-box(num, name, desc, col) = rect(
-        width: 100%,
-        radius: 4pt,
-        fill: white,
-        stroke: 1.1pt + col,
-        inset: (x: 3pt, y: 5pt),
-      )[
-        #align(center)[
-          #text(size: 7.4pt, weight: "bold", fill: col)[#num. #name] \
-          #v(1pt)
-          #text(size: 6.4pt, fill: pal-dark)[#desc]
-        ]
-      ]
-      #grid(
-        columns: (1fr, 8pt, 1fr, 8pt, 1fr, 8pt, 1fr, 8pt, 1fr, 8pt, 1fr),
-        align: horizon,
-        step-box("1", "Core Env", [Abiotic CA \ physics], pal-blue),
-        align(center)[#text(size: 8pt, fill: pal-dark)[#sym.arrow.r]],
-        step-box("2", "Env x Bio", [Fitness + \ microevo.], pal-green),
-        align(center)[#text(size: 8pt, fill: pal-dark)[#sym.arrow.r]],
-        step-box("3", "Bio x Bio", [Competition \ & predation], pal-orange),
-        align(center)[#text(size: 8pt, fill: pal-dark)[#sym.arrow.r]],
-        step-box("4", "Migration", [Dispersal + \ gene flow], pal-green),
-        align(center)[#text(size: 8pt, fill: pal-dark)[#sym.arrow.r]],
-        step-box("5", "Macroevo", [Swap + splits \ & HGT], pal-blue),
-        align(center)[#text(size: 8pt, fill: pal-dark)[#sym.arrow.r]],
-        step-box("6", "Telemetry", [CSV + \ CBOR v3], pal-purple),
-      )
-      #v(4pt)
-      #align(center)[
-        #text(size: 6.8pt, fill: pal-muted)[
-          Phases 1--4 read only the frozen `front` grid and write to private chunk buffers; migration merges and speciation run in canonical row-major order.
-        ]
-      ]
+      #v(3pt)
+      #align(center)[#text(size: 6.7pt, fill: pal-muted)[
+        Phases 1--4 execute in $16 times 16$ spatial chunks reading only the frozen `front` grid; Phase 5 merges incoming demes and speciation in canonical row-major order for bit-identical sequential vs. parallel execution.
+      ]]
     ]
   ]
 }

@@ -817,3 +817,49 @@ src:choi-ahn-2025-dispersal:
     type: periodical
     title: Ecological Complexity
     volume: 64
+
+src:wierstra-2014-nes:
+  type: article
+  author:
+    - Wierstra, Daan
+    - Schaul, Tom
+    - Glasmachers, Tobias
+    - Sun, Yi
+    - Peters, Jan
+    - Schmidhuber, Jürgen
+  date: 2014
+  title: Natural Evolution Strategies
+  page-range: 949-980
+  url: https://jmlr.org/papers/v15/wierstra14a.html
+  parent:
+    type: periodical
+    title: Journal of Machine Learning Research
+    volume: 15
+    issue: 27
+
+src:rahimi-recht-2007-rff:
+  type: article
+  author:
+    - Rahimi, Ali
+    - Recht, Benjamin
+  date: 2007
+  title: Random Features for Large-Scale Kernel Machines
+  parent:
+    type: proceedings
+    title: Advances in Neural Information Processing Systems 20 (NeurIPS 2007)
+
+src:robinson-foulds-1981:
+  type: article
+  author:
+    - Robinson, David F.
+    - Foulds, Leslie R.
+  date: 1981
+  title: Comparison of Phylogenetic Trees
+  page-range: 131-147
+  serial-number:
+    doi: 10.1016/0025-5564(81)90043-2
+  parent:
+    type: periodical
+    title: Mathematical Biosciences
+    volume: 53
+    issue: 1-2
