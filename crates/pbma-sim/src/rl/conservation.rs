@@ -38,7 +38,7 @@ impl ThermodynamicFloor {
             max_energy_uptake: uptake,
             max_trophic_eta: eta,
             action_effort_budget: 2.0,
-            basal_maintenance: 0.025,
+            basal_maintenance: 0.06,
         }
     }
 

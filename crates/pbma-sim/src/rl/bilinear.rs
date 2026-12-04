@@ -182,7 +182,7 @@ impl EnvironmentInteraction for BilinearNesAdapter {
         UnlabeledStateEncoder::encode_env(cell, &mut e);
 
         let raw_score = self.env_score(&z[..dim], &e);
-        let raw_uptake = 0.14 + 0.12 * raw_score.tanh();
+        let raw_uptake = 0.14 + 0.14 * raw_score.tanh();
         let avail_energy = cell.env.organic_matter.value() + cell.env.light * 12.0 + 1.0;
         let (net_rate, om_delta) =
             self.floor
@@ -374,14 +374,17 @@ fn eval_bilinear_rollout(
     .with_parallel(false);
 
     let dim = adapter.trait_dim;
+    let rls_feat_dim = dim + ENV_FEATURE_DIM + 3;
     let mut rls = OnlineRlsPredictor::new(
-        dim + ENV_FEATURE_DIM,
+        rls_feat_dim,
         2,
         adapter.config.rls_forgetting,
         adapter.config.rls_reg,
     );
     let mut prev_log_pops: Vec<f64> = vec![0.0; world.cells().len() * 8];
     let mut prev_valid: Vec<bool> = vec![false; world.cells().len() * 8];
+    let mut prev_mean_peer_log: Vec<f64> = vec![0.0; world.cells().len()];
+    let mut prev_cell_valid: Vec<bool> = vec![false; world.cells().len()];
 
     let mut reward_sum = 0.0;
     let mut mse_sum = 0.0;
@@ -390,7 +393,7 @@ fn eval_bilinear_rollout(
     let mut surv_sum = 0.0;
     let mut obs_count = 0usize;
 
-    let mut feat = vec![0.0_f64; dim + ENV_FEATURE_DIM];
+    let mut feat = vec![0.0_f64; rls_feat_dim];
     let mut env_feat = [0.0_f64; ENV_FEATURE_DIM];
 
     for tick in 0..ticks {
@@ -430,6 +433,7 @@ fn eval_bilinear_rollout(
                 let amt = pop.amount.value();
                 let cur_log = (amt + 1.0).ln();
                 if prev_valid[idx]
+                    && prev_cell_valid[ci]
                     && let Ok(sp) = world.registry().get(*sid)
                 {
                     adapter.encoder.encode_traits(
@@ -438,10 +442,14 @@ fn eval_bilinear_rollout(
                         world.trait_schema(),
                         &mut feat[..dim],
                     );
-                    feat[dim..].copy_from_slice(&env_feat);
+                    feat[dim..dim + ENV_FEATURE_DIM].copy_from_slice(&env_feat);
+                    feat[dim + ENV_FEATURE_DIM] = prev_log_pops[idx] / 5.0;
+                    feat[dim + ENV_FEATURE_DIM + 1] = prev_mean_peer_log[ci] / 5.0;
+                    feat[dim + ENV_FEATURE_DIM + 2] = 1.0;
 
                     let delta_self = cur_log - prev_log_pops[idx];
-                    let target = [mean_peer_log - prev_log_pops[idx], delta_self];
+                    let delta_peer = mean_peer_log - prev_mean_peer_log[ci];
+                    let target = [delta_peer, delta_self];
                     let stats = rls.update(&feat, &target);
                     let rew = compute_reward(
                         adapter.config.reward_mode,
@@ -460,6 +468,8 @@ fn eval_bilinear_rollout(
                 prev_log_pops[idx] = cur_log;
                 prev_valid[idx] = amt > 0.0;
             }
+            prev_mean_peer_log[ci] = mean_peer_log;
+            prev_cell_valid[ci] = peer_count > 0;
         }
     }
 

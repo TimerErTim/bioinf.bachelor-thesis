@@ -49,6 +49,7 @@ pub struct RffActorCriticAdapter {
     theta_pair_pred: [f64; NUM_RFF],
     rls: OnlineRlsPredictor,
     prev_obs: BTreeMap<(u32, u32, SpeciesId), PrevCellObs>,
+    prev_cell_peer_log: BTreeMap<(u32, u32), f64>,
     /// Controller hyperparameters.
     pub config: RlControllerConfig,
     /// Thermodynamic energy/mass conservation floor.
@@ -104,8 +105,14 @@ impl RffActorCriticAdapter {
             bias_pair,
             theta_pair_sym,
             theta_pair_pred,
-            rls: OnlineRlsPredictor::new(env_input_dim, 2, config.rls_forgetting, config.rls_reg),
+            rls: OnlineRlsPredictor::new(
+                env_input_dim + 3,
+                2,
+                config.rls_forgetting,
+                config.rls_reg,
+            ),
             prev_obs: BTreeMap::new(),
+            prev_cell_peer_log: BTreeMap::new(),
             config,
             floor: ThermodynamicFloor::standard(),
             encoder,
@@ -143,6 +150,7 @@ impl RffActorCriticAdapter {
         let height = world.height();
 
         let mut env_x = [0.0_f64; MAX_TRAIT_DIM + ENV_FEATURE_DIM];
+        let mut rls_x = [0.0_f64; MAX_TRAIT_DIM + ENV_FEATURE_DIM + 3];
         let mut phi = [0.0_f64; NUM_RFF];
 
         let mut reward_sum = 0.0;
@@ -219,9 +227,17 @@ impl RffActorCriticAdapter {
                     let env_action = (mean_env + noise).tanh();
                     let pair_action = Self::dot_rff(&self.theta_pair_pred, &phi).tanh();
 
-                    if let Some(prev) = self.prev_obs.get(&(x, y, *sid)).copied() {
-                        let target = [mean_peer_log - prev.log_pop, cur_log - prev.log_pop];
-                        let stats = self.rls.update(&env_x[..self.env_input_dim], &target);
+                    if let (Some(prev), Some(&prev_peer_log)) = (
+                        self.prev_obs.get(&(x, y, *sid)).copied(),
+                        self.prev_cell_peer_log.get(&(x, y)),
+                    ) {
+                        rls_x[..self.env_input_dim].copy_from_slice(&env_x[..self.env_input_dim]);
+                        rls_x[self.env_input_dim] = prev.log_pop / 5.0;
+                        rls_x[self.env_input_dim + 1] = prev_peer_log / 5.0;
+                        rls_x[self.env_input_dim + 2] = 1.0;
+
+                        let target = [mean_peer_log - prev_peer_log, cur_log - prev.log_pop];
+                        let stats = self.rls.update(&rls_x[..self.env_input_dim + 3], &target);
                         let act_sq =
                             prev.env_action * prev.env_action + prev.pair_action * prev.pair_action;
                         let rew = compute_reward(
@@ -270,6 +286,9 @@ impl RffActorCriticAdapter {
                             pair_action,
                         },
                     );
+                }
+                if n_occ > 0 {
+                    self.prev_cell_peer_log.insert((x, y), mean_peer_log);
                 }
             }
         }
@@ -326,7 +345,7 @@ impl EnvironmentInteraction for RffActorCriticAdapter {
         let noise = self.config.exploration_std
             * deterministic_normal(self.config.seed, cell.tick, cell.x, cell.y, species.raw);
         let action = (Self::dot_rff(&self.theta_env, &phi) + noise).tanh();
-        let raw_uptake = 0.14 + 0.11 * action;
+        let raw_uptake = 0.14 + 0.14 * action;
         let avail_energy = cell.env.organic_matter.value() + cell.env.light * 12.0 + 1.0;
         let (net_rate, om_delta) =
             self.floor

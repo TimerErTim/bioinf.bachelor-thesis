@@ -65,6 +65,7 @@ pub struct TileCodedQAdapter {
     q_table: Vec<[f64; 5]>,
     rls: OnlineRlsPredictor,
     prev_obs: BTreeMap<(u32, u32, SpeciesId), PrevQObs>,
+    prev_cell_peer_log: BTreeMap<(u32, u32), f64>,
     /// RL objective configuration.
     pub config: RlControllerConfig,
     /// Physical energy/mass conservation floor.
@@ -82,12 +83,13 @@ impl TileCodedQAdapter {
             trait_dim,
             q_table: vec![[0.0; 5]; TABLE_SIZE],
             rls: OnlineRlsPredictor::new(
-                trait_dim + ENV_FEATURE_DIM,
+                trait_dim + ENV_FEATURE_DIM + 3,
                 2,
                 config.rls_forgetting,
                 config.rls_reg,
             ),
             prev_obs: BTreeMap::new(),
+            prev_cell_peer_log: BTreeMap::new(),
             config,
             floor: ThermodynamicFloor::standard(),
             encoder,
@@ -193,7 +195,7 @@ impl TileCodedQAdapter {
         let width = world.width();
         let height = world.height();
 
-        let mut env_x = [0.0_f64; MAX_TRAIT_DIM + ENV_FEATURE_DIM];
+        let mut env_x = [0.0_f64; MAX_TRAIT_DIM + ENV_FEATURE_DIM + 3];
         let mut zi = [0.0_f64; MAX_TRAIT_DIM];
         let mut zj = [0.0_f64; MAX_TRAIT_DIM];
 
@@ -293,9 +295,17 @@ impl TileCodedQAdapter {
                     let act = self.select_action(&tiles, tick, x, y, sid.raw);
                     let cur_log = (amt + 1.0).ln();
 
-                    if let Some(prev) = self.prev_obs.get(&(x, y, *sid)).copied() {
-                        let target = [mean_peer_log - prev.log_pop, cur_log - prev.log_pop];
-                        let stats = self.rls.update(&env_x[..dim + ENV_FEATURE_DIM], &target);
+                    if let (Some(prev), Some(&prev_peer_log)) = (
+                        self.prev_obs.get(&(x, y, *sid)).copied(),
+                        self.prev_cell_peer_log.get(&(x, y)),
+                    ) {
+                        env_x[dim + ENV_FEATURE_DIM] = prev.log_pop / 5.0;
+                        env_x[dim + ENV_FEATURE_DIM + 1] = prev_peer_log / 5.0;
+                        env_x[dim + ENV_FEATURE_DIM + 2] = 1.0;
+                        let target = [mean_peer_log - prev_peer_log, cur_log - prev.log_pop];
+                        let stats = self
+                            .rls
+                            .update(&env_x[..dim + ENV_FEATURE_DIM + 3], &target);
                         let act_cost = match act {
                             EcologicalAction::Neutral | EcologicalAction::Avoid => 0.0,
                             _ => 0.25,
@@ -332,6 +342,9 @@ impl TileCodedQAdapter {
                             action: act as usize,
                         },
                     );
+                }
+                if n_occ > 0 {
+                    self.prev_cell_peer_log.insert((x, y), mean_peer_log);
                 }
             }
         }

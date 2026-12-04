@@ -58,8 +58,8 @@ impl OnlineRlsPredictor {
             scratch_px: vec![0.0; f_dim],
             scratch_pred: vec![0.0; t_dim],
             mean_target: vec![0.0; t_dim],
-            m2_target: vec![1e-3; t_dim],
-            ema_cond_var: vec![1e-3; t_dim],
+            m2_target: vec![0.0; t_dim],
+            ema_cond_var: vec![0.0; t_dim],
             count: 0,
         }
     }
@@ -85,8 +85,8 @@ impl OnlineRlsPredictor {
             self.p_inv[i * self.feature_dim + i] = inv_reg;
         }
         self.mean_target.fill(0.0);
-        self.m2_target.fill(1e-3);
-        self.ema_cond_var.fill(1e-3);
+        self.m2_target.fill(0.0);
+        self.ema_cond_var.fill(0.0);
         self.count = 0;
     }
 
@@ -124,11 +124,12 @@ impl OnlineRlsPredictor {
         // 2. Welford marginal statistics + prequential error + Predictive Information.
         self.count += 1;
         let n = self.count as f64;
-        let eps = 1e-5;
-        let cond_alpha = 1.0 - self.forgetting;
+        let eps = 1e-8;
+        let cond_alpha = (1.0 - self.forgetting).max(1.0 / n);
 
         let mut sq_err_sum = 0.0;
         let mut marg_var_sum = 0.0;
+        let mut cond_var_sum = 0.0;
         let mut pi_sum = 0.0;
 
         for (j, &y) in target.iter().take(t_len).enumerate() {
@@ -144,18 +145,31 @@ impl OnlineRlsPredictor {
             let marg_var = if self.count > 1 {
                 self.m2_target[j] / (n - 1.0)
             } else {
-                1e-3
+                err2
             };
             marg_var_sum += marg_var;
 
-            self.ema_cond_var[j] = (1.0 - cond_alpha) * self.ema_cond_var[j] + cond_alpha * err2;
-            let ratio = (marg_var + eps) / (self.ema_cond_var[j] + eps);
-            pi_sum += 0.5 * ratio.max(1e-6).ln().max(0.0);
+            if self.count == 1 {
+                self.ema_cond_var[j] = err2;
+            } else {
+                self.ema_cond_var[j] =
+                    (1.0 - cond_alpha) * self.ema_cond_var[j] + cond_alpha * err2;
+            }
+            cond_var_sum += self.ema_cond_var[j];
+            if self.count >= 4 {
+                let ratio = (marg_var + eps) / (self.ema_cond_var[j] + eps);
+                pi_sum += 0.5 * ratio.max(1e-6).ln().max(0.0);
+            }
         }
 
         let mse = sq_err_sum / t_len as f64;
         let mean_marg = (marg_var_sum / t_len as f64).max(eps);
-        let r2 = (1.0 - mse / mean_marg).clamp(-2.0, 1.0);
+        let mean_cond = (cond_var_sum / t_len as f64).max(0.0);
+        let r2 = if self.count >= 4 {
+            (1.0 - mean_cond / mean_marg).clamp(-1.0, 1.0)
+        } else {
+            0.0
+        };
 
         // 3. P * x -> scratch_px.
         for i in 0..f_len {
