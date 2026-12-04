@@ -1,0 +1,2902 @@
+{
+  "rows": [
+    {
+      "scenario": "GOE (200 ticks)",
+      "metric": "Hellinger",
+      "clustering": "NeighborJoining",
+      "num_tips": 48,
+      "cophenetic_r": 0.8192709807485072,
+      "rf_norm_vs_genealogy": 0.9333333333333333,
+      "faith_pd": 3.4060497285016615,
+      "mean_pairwise_dist": 0.2574837658851395,
+      "newick": "((methanogen_s101:0.067081,(anoxyphoto_s18:0.075330,anoxyphoto_s20:0.060916):0.007738):0.001818,(anoxyphoto_s47:0.083164,((anoxyphoto_s59:0.063848,((anoxyphoto_s110:0.057594,anoxyphoto_s119:0.068307):0.068109,((anoxyphoto_s107:0.053684,(anoxyphoto_s113:0.051222,anoxyphoto_s122:0.034291):0.025355):0.011970,(anoxyphoto_s118:0.068295,(anoxyphoto_s79:0.036121,(anoxyphoto_s77:0.040021,anoxyphoto_s125:0.035111):0.019386):0.008940):0.008281):0.012312):0.023937):0.011759,((((anoxyphoto_s15:0.072275,anoxyphoto_s21:0.089771):0.034886,(anoxyphoto_s86:0.093800,methanogen_s92:0.097435):0.031052):0.033613,(anoxyphoto:0.052223,((anoxyphoto_s65:0.091691,anoxyphoto_s73:0.106748):0.011631,((anoxyphoto_s103:0.058176,((((anoxyphoto_s126:0.039823,(anoxyphoto_s120:0.040163,(anoxyphoto_s116:0.028168,(anoxyphoto_s114:0.022715,anoxyphoto_s115:0.033480):0.009537):0.006374):0.003075):0.016052,(anoxyphoto_s127:0.064988,(anoxyphoto_s121:0.029241,anoxyphoto_s123:0.037695):0.017753):0.006008):0.009321,(anoxyphoto_s117:0.036075,anoxyphoto_s124:0.049504):0.004228):0.008812,(anoxyphoto_s105:0.059915,(anoxyphoto_s1:0.036172,anoxyphoto_s128:0.039690):0.026827):0.006442):0.029330):0.040225,((methanogen:0.028543,(methanogen_s97:0.055714,(methanogen_s102:0.051661,(methanogen_s96:0.010756,(methanogen_s98:0.005885,methanogen_s100:0.007161):0.002195):0.028087):0.013270):0.019271):0.067952,(anoxyphoto_s58:0.064586,anoxyphoto_s85:0.081348):0.024361):0.017783):0.014296):0.018280):0.013061):0.012469,(anoxyphoto_s70:0.096810,(methanogen_s95:0.081228,(anoxyphoto_s62:0.083968,(anoxyphoto_s61:0.033462,anoxyphoto_s82:0.032367):0.022694):0.010931):0.005038):0.008244):0.009988):0.013313):0.001818);"
+    },
+    {
+      "scenario": "GOE (200 ticks)",
+      "metric": "Hellinger",
+      "clustering": "UPGMA",
+      "num_tips": 48,
+      "cophenetic_r": 0.8394517695249246,
+      "rf_norm_vs_genealogy": 0.8888888888888888,
+      "faith_pd": 3.423687531621514,
+      "mean_pairwise_dist": 0.2574837658851395,
+      "newick": "(((anoxyphoto_s86:0.114207,(anoxyphoto_s15:0.081023,anoxyphoto_s21:0.081023):0.033184):0.029530,(((anoxyphoto_s58:0.072967,anoxyphoto_s85:0.072967):0.027630,(anoxyphoto_s73:0.099577,(anoxyphoto:0.077413,anoxyphoto_s65:0.077413):0.022165):0.001020):0.027173,((anoxyphoto_s110:0.062950,anoxyphoto_s119:0.062950):0.059122,(((anoxyphoto_s107:0.060898,(anoxyphoto_s113:0.042757,anoxyphoto_s122:0.042757):0.018141):0.011180,(anoxyphoto_s118:0.063989,(anoxyphoto_s79:0.046536,(anoxyphoto_s77:0.037566,anoxyphoto_s125:0.037566):0.008970):0.017453):0.008089):0.034034,((anoxyphoto_s47:0.080351,(methanogen_s101:0.071471,(anoxyphoto_s18:0.068123,anoxyphoto_s20:0.068123):0.003347):0.008880):0.014394,(anoxyphoto_s70:0.092988,(methanogen_s95:0.081883,(anoxyphoto_s62:0.072250,(anoxyphoto_s59:0.065444,(anoxyphoto_s61:0.032915,anoxyphoto_s82:0.032915):0.032529):0.006806):0.009633):0.011105):0.001756):0.011368):0.015960):0.005697):0.015967):0.004057,((methanogen_s97:0.053876,(methanogen_s102:0.048008,(methanogen:0.034167,(methanogen_s96:0.009737,(methanogen_s98:0.006523,methanogen_s100:0.006523):0.003214):0.024430):0.013841):0.005868):0.091577,(methanogen_s92:0.091990,(anoxyphoto_s103:0.085685,((((anoxyphoto_s116:0.032901,(anoxyphoto_s114:0.028098,anoxyphoto_s115:0.028098):0.004804):0.008646,(anoxyphoto_s120:0.039874,anoxyphoto_s126:0.039874):0.001674):0.020108,((anoxyphoto_s121:0.033468,anoxyphoto_s123:0.033468):0.022378,(anoxyphoto_s127:0.054122,(anoxyphoto_s117:0.042789,anoxyphoto_s124:0.042789):0.011333):0.001724):0.005809):0.008016,(anoxyphoto_s105:0.062336,(anoxyphoto_s1:0.037931,anoxyphoto_s128:0.037931):0.024406):0.007335):0.016013):0.006305):0.053464):0.002341);"
+    },
+    {
+      "scenario": "GOE (200 ticks)",
+      "metric": "VarianceScaledEuclidean",
+      "clustering": "NeighborJoining",
+      "num_tips": 48,
+      "cophenetic_r": 0.7833367809148102,
+      "rf_norm_vs_genealogy": 0.9333333333333333,
+      "faith_pd": 8.069016326810045,
+      "mean_pairwise_dist": 0.654035619176153,
+      "newick": "((anoxyphoto_s117:0.077601,anoxyphoto_s124:0.093620):0.005903,(anoxyphoto_s127:0.140845,(((anoxyphoto_s105:0.119119,(anoxyphoto_s1:0.119319,anoxyphoto_s128:0.090527):0.028756):0.029750,((methanogen_s92:0.157829,(anoxyphoto_s86:0.212004,(anoxyphoto_s15:0.150763,anoxyphoto_s21:0.211668):0.181060):0.082198):0.185640,(anoxyphoto_s103:0.132407,(((anoxyphoto_s110:0.117529,anoxyphoto_s119:0.190255):0.120447,((anoxyphoto_s113:0.104369,anoxyphoto_s122:0.116401):0.040710,(((anoxyphoto_s47:0.118057,anoxyphoto_s118:0.162306):0.075240,(methanogen_s101:0.159799,((anoxyphoto_s18:0.133102,anoxyphoto_s20:0.105378):0.058226,(anoxyphoto_s59:0.126587,(anoxyphoto_s62:0.203205,(anoxyphoto_s61:0.081221,anoxyphoto_s82:0.062487):0.064076):0.025763):0.056728):0.026063):0.017334):0.044932,(anoxyphoto_s107:0.131719,(anoxyphoto_s79:0.062619,(anoxyphoto_s77:0.102929,anoxyphoto_s125:0.083470):0.048818):0.071987):0.029158):0.054034):0.065449):0.082513,(((methanogen:0.057229,(methanogen_s97:0.156093,(methanogen_s102:0.138543,(methanogen_s98:0.013146,(methanogen_s96:0.020752,methanogen_s100:0.015421):0.002913):0.072779):0.027254):0.061682):0.104108,(anoxyphoto_s58:0.168350,anoxyphoto_s85:0.172409):0.078203):0.093176,(anoxyphoto_s65:0.141000,(anoxyphoto_s73:0.247395,(anoxyphoto_s70:0.219009,(anoxyphoto:0.094221,methanogen_s95:0.205807):0.018798):0.018874):0.076547):0.058329):0.022689):0.032634):0.075231):0.024590):0.025887,((anoxyphoto_s121:0.030507,anoxyphoto_s123:0.028032):0.064954,(anoxyphoto_s126:0.053507,(anoxyphoto_s116:0.081613,(anoxyphoto_s120:0.099996,(anoxyphoto_s114:0.058614,anoxyphoto_s115:0.092571):0.020341):0.005650):0.026920):0.044807):0.019394):0.031217):0.005903);"
+    },
+    {
+      "scenario": "GOE (200 ticks)",
+      "metric": "VarianceScaledEuclidean",
+      "clustering": "UPGMA",
+      "num_tips": 48,
+      "cophenetic_r": 0.8120136700629182,
+      "rf_norm_vs_genealogy": 0.9111111111111111,
+      "faith_pd": 8.118740132017466,
+      "mean_pairwise_dist": 0.654035619176153,
+      "newick": "((anoxyphoto_s15:0.181216,anoxyphoto_s21:0.181216):0.244967,(((anoxyphoto_s110:0.153892,anoxyphoto_s119:0.153892):0.157495,(((anoxyphoto_s62:0.168416,(anoxyphoto_s59:0.155804,(anoxyphoto_s61:0.071854,anoxyphoto_s82:0.071854):0.083950):0.012612):0.040567,(anoxyphoto_s70:0.205066,((anoxyphoto:0.150014,methanogen_s95:0.150014):0.043885,(methanogen_s101:0.169415,(anoxyphoto_s18:0.119240,anoxyphoto_s20:0.119240):0.050174):0.024485):0.011167):0.003918):0.058550,((anoxyphoto_s47:0.140182,anoxyphoto_s118:0.140182):0.072535,((anoxyphoto_s77:0.105828,(anoxyphoto_s79:0.086180,anoxyphoto_s125:0.086180):0.019647):0.072471,(anoxyphoto_s107:0.130410,(anoxyphoto_s113:0.110385,anoxyphoto_s122:0.110385):0.020025):0.047888):0.034418):0.054817):0.043854):0.063083,(((methanogen_s97:0.141670,(methanogen_s102:0.122603,(methanogen:0.083210,(methanogen_s96:0.018150,(methanogen_s98:0.015931,methanogen_s100:0.015931):0.002219):0.065060):0.039393):0.019067):0.112003,(anoxyphoto_s58:0.170379,anoxyphoto_s85:0.170379):0.083294):0.102314,((anoxyphoto_s73:0.234494,(anoxyphoto_s65:0.167850,anoxyphoto_s103:0.167850):0.066644):0.056365,(((anoxyphoto_s1:0.104923,anoxyphoto_s128:0.104923):0.064164,(((anoxyphoto_s115:0.079276,anoxyphoto_s120:0.079276):0.018856,(anoxyphoto_s116:0.083255,(anoxyphoto_s114:0.062553,anoxyphoto_s126:0.062553):0.020702):0.014876):0.053468,((anoxyphoto_s105:0.113620,(anoxyphoto_s121:0.029270,anoxyphoto_s123:0.029270):0.084350):0.026800,(anoxyphoto_s127:0.119131,(anoxyphoto_s117:0.085611,anoxyphoto_s124:0.085611):0.033520):0.021289):0.011180):0.017487):0.112142,(anoxyphoto_s86:0.198271,methanogen_s92:0.198271):0.082958):0.009630):0.065129):0.018483):0.051712);"
+    },
+    {
+      "scenario": "GOE (200 ticks)",
+      "metric": "Wasserstein2",
+      "clustering": "NeighborJoining",
+      "num_tips": 48,
+      "cophenetic_r": 0.9014573816565222,
+      "rf_norm_vs_genealogy": 0.9333333333333333,
+      "faith_pd": 4.707223749019192,
+      "mean_pairwise_dist": 0.38733715504986976,
+      "newick": "(((((anoxyphoto_s110:0.071446,anoxyphoto_s119:0.065422):0.074515,((anoxyphoto_s107:0.072025,anoxyphoto_s113:0.075365):0.023905,(anoxyphoto_s118:0.100087,(anoxyphoto_s122:0.068816,(anoxyphoto_s79:0.048404,(anoxyphoto_s77:0.058283,anoxyphoto_s125:0.044008):0.021980):0.017915):0.012116):0.005079):0.021406):0.023049,(((methanogen:0.042397,(methanogen_s97:0.095838,(methanogen_s102:0.083121,(methanogen_s96:0.019361,(methanogen_s98:0.011326,methanogen_s100:0.011834):0.001264):0.047842):0.022730):0.048633):0.120214,(anoxyphoto_s58:0.088163,anoxyphoto_s85:0.101526):0.037964):0.066066,(anoxyphoto_s103:0.060902,((anoxyphoto_s1:0.043677,anoxyphoto_s128:0.057179):0.050737,((anoxyphoto_s117:0.052352,(anoxyphoto_s124:0.047529,anoxyphoto_s127:0.080657):0.014696):0.016604,((anoxyphoto_s116:0.050356,(anoxyphoto_s126:0.051405,(anoxyphoto_s120:0.040103,(anoxyphoto_s114:0.024468,anoxyphoto_s115:0.040350):0.013480):0.013325):0.002399):0.026894,(anoxyphoto_s105:0.091894,(anoxyphoto_s121:0.035660,anoxyphoto_s123:0.047104):0.040868):0.015859):0.015327):0.019175):0.029552):0.064651):0.022606):0.035100,(anoxyphoto_s70:0.091876,anoxyphoto_s73:0.115542):0.028649):0.003829,((anoxyphoto_s65:0.116538,((anoxyphoto_s15:0.094291,anoxyphoto_s21:0.111778):0.080145,(anoxyphoto_s86:0.113103,methanogen_s92:0.134802):0.036583):0.014839):0.039764,((methanogen_s95:0.086872,(anoxyphoto_s59:0.094479,(anoxyphoto_s62:0.098209,(anoxyphoto_s61:0.036724,anoxyphoto_s82:0.051704):0.025620):0.027843):0.011658):0.021250,((anoxyphoto:0.098482,methanogen_s101:0.105883):0.015030,(anoxyphoto_s47:0.108392,(anoxyphoto_s18:0.074773,anoxyphoto_s20:0.075141):0.024980):0.024313):0.020490):0.012801):0.003829);"
+    },
+    {
+      "scenario": "GOE (200 ticks)",
+      "metric": "Wasserstein2",
+      "clustering": "UPGMA",
+      "num_tips": 48,
+      "cophenetic_r": 0.8322122750278595,
+      "rf_norm_vs_genealogy": 0.9111111111111111,
+      "faith_pd": 4.7870480361440215,
+      "mean_pairwise_dist": 0.38733715504986976,
+      "newick": "(((methanogen_s97:0.092311,(methanogen_s102:0.080554,(methanogen:0.064815,(methanogen_s96:0.016103,(methanogen_s98:0.011580,methanogen_s100:0.011580):0.004523):0.048712):0.015739):0.011757):0.090728,(anoxyphoto_s58:0.094844,anoxyphoto_s85:0.094844):0.088194):0.063446,((((((anoxyphoto_s120:0.042996,(anoxyphoto_s114:0.032409,anoxyphoto_s115:0.032409):0.010587):0.012103,(anoxyphoto_s116:0.050074,anoxyphoto_s126:0.050074):0.005025):0.031758,((anoxyphoto_s121:0.041382,anoxyphoto_s123:0.041382):0.039136,(anoxyphoto_s127:0.068439,(anoxyphoto_s117:0.058358,anoxyphoto_s124:0.058358):0.010081):0.012079):0.006339):0.027120,(anoxyphoto_s105:0.100977,(anoxyphoto_s103:0.083385,(anoxyphoto_s1:0.050428,anoxyphoto_s128:0.050428):0.032957):0.017592):0.013000):0.045198,(anoxyphoto_s86:0.123952,methanogen_s92:0.123952):0.035223):0.050412,((anoxyphoto_s15:0.103035,anoxyphoto_s21:0.103035):0.102455,(((anoxyphoto_s110:0.068434,anoxyphoto_s119:0.068434):0.064167,(anoxyphoto_s118:0.097138,((anoxyphoto_s79:0.060765,(anoxyphoto_s77:0.051145,anoxyphoto_s125:0.051145):0.009619):0.032889,(anoxyphoto_s107:0.088213,(anoxyphoto_s113:0.072455,anoxyphoto_s122:0.072455):0.015758):0.005440):0.003484):0.035463):0.035104,((anoxyphoto:0.109989,anoxyphoto_s65:0.109989):0.038533,((anoxyphoto_s70:0.103709,anoxyphoto_s73:0.103709):0.040804,((anoxyphoto_s59:0.102200,(methanogen_s95:0.100857,(anoxyphoto_s62:0.084022,(anoxyphoto_s61:0.044214,anoxyphoto_s82:0.044214):0.039808):0.016835):0.001343):0.027286,(anoxyphoto_s47:0.108598,(methanogen_s101:0.101521,(anoxyphoto_s18:0.074957,anoxyphoto_s20:0.074957):0.026565):0.007077):0.020887):0.015028):0.004008):0.019184):0.037785):0.004098):0.036897);"
+    },
+    {
+      "scenario": "DeepTime (5000 ticks)",
+      "metric": "Hellinger",
+      "clustering": "NeighborJoining",
+      "num_tips": 28,
+      "cophenetic_r": 0.956347049259279,
+      "rf_norm_vs_genealogy": 0.96,
+      "faith_pd": 0.5264189707509405,
+      "mean_pairwise_dist": 0.060022086097223405,
+      "newick": "((archean_s46:0.008449,((archean_s45:0.008824,(archean_s33:0.015381,archean_s48:0.014422):0.000629):0.010140,(archean_s6:0.042968,archean_s43:0.010125):0.002980):0.006181):0.002666,((((archean_s34:0.013049,((archean_microbe:0.012436,(archean_s52:0.005279,(archean_s50:0.008750,archean_s54:0.043866):0.007630):0.001994):0.006386,(archean_s9:0.009855,(archean_s40:0.010858,archean_s44:0.008147):0.002838):0.000950):0.004872):0.003201,(archean_s8:0.004494,archean_s47:0.009891):0.001328):0.007233,(archean_s37:0.008361,archean_s41:0.012210):0.003738):0.003142,((archean_s35:0.005947,(archean_s39:0.009822,(archean_s49:0.008727,(archean_s42:0.016677,(archean_s51:0.057194,(archean_s53:0.008179,(archean_s55:0.025417,archean_s56:0.019631):0.006241):0.004691):0.010185):0.006981):0.004224):0.001189):0.006736,(archean_s32:0.007497,archean_s38:0.008209):0.002109):0.000828):0.002666);"
+    },
+    {
+      "scenario": "DeepTime (5000 ticks)",
+      "metric": "Hellinger",
+      "clustering": "UPGMA",
+      "num_tips": 28,
+      "cophenetic_r": 0.8385505763276618,
+      "rf_norm_vs_genealogy": 1.0,
+      "faith_pd": 0.5526409749434459,
+      "mean_pairwise_dist": 0.060022086097223405,
+      "newick": "(archean_s51:0.053597,(archean_s54:0.047835,(archean_s6:0.039219,((archean_s56:0.022367,(archean_s55:0.018657,(archean_s42:0.014106,archean_s53:0.014106):0.004551):0.003711):0.014483,((archean_s33:0.013588,(archean_s45:0.012078,archean_s48:0.012078):0.001510):0.013461,((((archean_s32:0.007853,archean_s38:0.007853):0.005776,(archean_s43:0.011389,archean_s46:0.011389):0.002240):0.002686,((archean_s49:0.009857,(archean_s35:0.008022,archean_s39:0.008022):0.001835):0.006169,(archean_s37:0.010285,archean_s41:0.010285):0.005741):0.000288):0.006623,((archean_s34:0.010516,(archean_s8:0.007192,archean_s47:0.007192):0.003323):0.006932,((archean_s9:0.011098,(archean_s40:0.009503,archean_s44:0.009503):0.001595):0.006025,(archean_microbe:0.014163,(archean_s50:0.010338,archean_s52:0.010338):0.003824):0.002961):0.000325):0.005490):0.004112):0.009801):0.002368):0.008616):0.005762);"
+    },
+    {
+      "scenario": "DeepTime (5000 ticks)",
+      "metric": "VarianceScaledEuclidean",
+      "clustering": "NeighborJoining",
+      "num_tips": 28,
+      "cophenetic_r": 0.9579872291309008,
+      "rf_norm_vs_genealogy": 0.96,
+      "faith_pd": 1.451250687181874,
+      "mean_pairwise_dist": 0.1673612418170366,
+      "newick": "(((archean_s35:0.017235,(archean_s39:0.025676,(archean_s49:0.023428,(archean_s42:0.043935,(archean_s51:0.161425,(archean_s53:0.021257,(archean_s55:0.070675,archean_s56:0.047577):0.016413):0.015793):0.029866):0.020482):0.012995):0.002389):0.016153,(archean_s32:0.020029,archean_s38:0.022119):0.008543):0.003145,((archean_s37:0.026628,(archean_s41:0.030516,(((archean_s40:0.029378,archean_s44:0.020212):0.011458,(archean_s9:0.026526,(archean_microbe:0.034340,(archean_s52:0.013867,(archean_s50:0.024311,archean_s54:0.121922):0.020460):0.005888):0.016390):0.002735):0.026152,(archean_s8:0.012074,(archean_s34:0.038878,archean_s47:0.023805):0.002371):0.011308):0.009539):0.009459):0.009817,(archean_s46:0.019969,((archean_s45:0.023718,(archean_s33:0.043323,archean_s48:0.040391):0.001731):0.028441,(archean_s6:0.118687,archean_s43:0.026938):0.009573):0.018144):0.010023):0.003145);"
+    },
+    {
+      "scenario": "DeepTime (5000 ticks)",
+      "metric": "VarianceScaledEuclidean",
+      "clustering": "UPGMA",
+      "num_tips": 28,
+      "cophenetic_r": 0.8356405739725543,
+      "rf_norm_vs_genealogy": 1.0,
+      "faith_pd": 1.5264420242592232,
+      "mean_pairwise_dist": 0.1673612418170366,
+      "newick": "(archean_s51:0.150293,(archean_s54:0.133954,(archean_s6:0.109445,((archean_s56:0.057105,(archean_s55:0.051576,(archean_s42:0.039487,archean_s53:0.039487):0.012089):0.005529):0.045194,((archean_s33:0.037925,(archean_s45:0.033312,archean_s48:0.033312):0.004613):0.038082,(((archean_s37:0.028387,archean_s41:0.028387):0.017098,((archean_s49:0.026606,(archean_s35:0.022181,archean_s39:0.022181):0.004425):0.016753,((archean_s32:0.021074,archean_s38:0.021074):0.015775,(archean_s43:0.029017,archean_s46:0.029017):0.007832):0.006511):0.002125):0.018709,((archean_s34:0.028962,(archean_s8:0.019204,archean_s47:0.019204):0.009759):0.019741,((archean_s9:0.030547,(archean_s40:0.024795,archean_s44:0.024795):0.005752):0.017113,(archean_microbe:0.039426,(archean_s50:0.028294,archean_s52:0.028294):0.011132):0.008234):0.001043):0.015491):0.011813):0.026292):0.007147):0.024509):0.016339);"
+    },
+    {
+      "scenario": "DeepTime (5000 ticks)",
+      "metric": "Wasserstein2",
+      "clustering": "NeighborJoining",
+      "num_tips": 28,
+      "cophenetic_r": 0.9493424876611085,
+      "rf_norm_vs_genealogy": 0.96,
+      "faith_pd": 1.1262599135718834,
+      "mean_pairwise_dist": 0.13012591015213842,
+      "newick": "((archean_s32:0.016239,archean_s38:0.016773):0.001133,((archean_s8:0.011319,(archean_s47:0.020985,(archean_s34:0.027255,((archean_s52:0.014325,(archean_microbe:0.024853,(archean_s50:0.019465,archean_s54:0.093426):0.015728):0.003234):0.014063,(archean_s9:0.020855,(archean_s40:0.022622,archean_s44:0.017001):0.007537):0.003942):0.009596):0.004921):0.003382):0.019599,((archean_s35:0.012702,(archean_s39:0.020525,(archean_s49:0.019684,(archean_s42:0.035874,(archean_s51:0.121440,(archean_s53:0.016715,(archean_s55:0.052698,archean_s56:0.036528):0.013239):0.010457):0.022884):0.014065):0.009048):0.002638):0.013900,((archean_s37:0.017401,archean_s41:0.026739):0.010391,(archean_s46:0.016780,((archean_s45:0.019916,(archean_s33:0.031937,archean_s48:0.032477):0.000981):0.022798,(archean_s6:0.093013,archean_s43:0.021696):0.005913):0.015807):0.009219):0.004000):0.005408):0.001133);"
+    },
+    {
+      "scenario": "DeepTime (5000 ticks)",
+      "metric": "Wasserstein2",
+      "clustering": "UPGMA",
+      "num_tips": 28,
+      "cophenetic_r": 0.8341351642520649,
+      "rf_norm_vs_genealogy": 1.0,
+      "faith_pd": 1.1891146642070873,
+      "mean_pairwise_dist": 0.13012591015213842,
+      "newick": "(archean_s51:0.115273,(archean_s54:0.102815,(archean_s6:0.085849,((archean_s56:0.044355,(archean_s55:0.039671,(archean_s42:0.030525,archean_s53:0.030525):0.009146):0.004683):0.034930,((archean_s48:0.029440,(archean_s33:0.026432,archean_s45:0.026432):0.003007):0.030235,(((archean_s37:0.022070,archean_s41:0.022070):0.013478,((archean_s49:0.020897,(archean_s35:0.017113,archean_s39:0.017113):0.003784):0.013814,((archean_s32:0.016506,archean_s38:0.016506):0.012545,(archean_s43:0.023736,archean_s46:0.023736):0.005315):0.005659):0.000838):0.014521,((archean_s34:0.022450,(archean_s8:0.015323,archean_s47:0.015323):0.007127):0.015985,((archean_s9:0.024102,(archean_s40:0.019812,archean_s44:0.019812):0.004290):0.013749,(archean_microbe:0.030584,(archean_s50:0.022265,archean_s52:0.022265):0.008319):0.007266):0.000585):0.011634):0.009605):0.019610):0.006564):0.016966):0.012458);"
+    }
+  ],
+  "goe_true_pheno_layout": [
+    {
+      "index": 0,
+      "parent": 2,
+      "x": 6.94215676603693,
+      "y": 8.0,
+      "branch_len": 1.9186865433770404,
+      "label": "methanogen",
+      "guild": "AnaerobicChemotroph"
+    },
+    {
+      "index": 1,
+      "parent": 2,
+      "x": 5.767744487294868,
+      "y": 7.0,
+      "branch_len": 0.7442742646349789,
+      "label": "methanogen_s102",
+      "guild": "AnaerobicChemotroph"
+    },
+    {
+      "index": 2,
+      "parent": 4,
+      "x": 5.023470222659889,
+      "y": 7.5,
+      "branch_len": 0.10465562963874767,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 3,
+      "parent": 4,
+      "x": 5.337943545854774,
+      "y": 6.0,
+      "branch_len": 0.41912895283363194,
+      "label": "methanogen_s100",
+      "guild": "AnaerobicChemotroph"
+    },
+    {
+      "index": 4,
+      "parent": 6,
+      "x": 4.918814593021142,
+      "y": 6.75,
+      "branch_len": 0.06977041975916512,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 5,
+      "parent": 6,
+      "x": 5.2279706610312004,
+      "y": 5.0,
+      "branch_len": 0.37892648776922433,
+      "label": "methanogen_s98",
+      "guild": "AnaerobicChemotroph"
+    },
+    {
+      "index": 6,
+      "parent": 8,
+      "x": 4.8490441732619765,
+      "y": 5.875,
+      "branch_len": 0.13954083951833024,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 7,
+      "parent": 8,
+      "x": 5.1906376954807305,
+      "y": 4.0,
+      "branch_len": 0.4811343617370848,
+      "label": "methanogen_s96",
+      "guild": "AnaerobicChemotroph"
+    },
+    {
+      "index": 8,
+      "parent": 10,
+      "x": 4.709503333743646,
+      "y": 4.9375,
+      "branch_len": 0.0,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 9,
+      "parent": 10,
+      "x": 5.6022380119129105,
+      "y": 3.0,
+      "branch_len": 0.8927346781692647,
+      "label": "methanogen_s97",
+      "guild": "AnaerobicChemotroph"
+    },
+    {
+      "index": 10,
+      "parent": 16,
+      "x": 4.709503333743646,
+      "y": 3.96875,
+      "branch_len": 0.7674746173508163,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 11,
+      "parent": 15,
+      "x": 28.387687235931374,
+      "y": 2.0,
+      "branch_len": 23.192141029880506,
+      "label": "methanogen_s92",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 12,
+      "parent": 14,
+      "x": 28.942973614425355,
+      "y": 1.0,
+      "branch_len": 22.30803455390562,
+      "label": "methanogen_s101",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 13,
+      "parent": 14,
+      "x": 30.144527195426644,
+      "y": 0.0,
+      "branch_len": 23.50958813490691,
+      "label": "methanogen_s95",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 14,
+      "parent": 15,
+      "x": 6.634939060519734,
+      "y": 0.5,
+      "branch_len": 1.439392854468865,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 15,
+      "parent": 16,
+      "x": 5.195546206050869,
+      "y": 1.25,
+      "branch_len": 1.2535174896580394,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 16,
+      "parent": 94,
+      "x": 3.942028716392829,
+      "y": 2.609375,
+      "branch_len": 3.942028716392829,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 17,
+      "parent": 19,
+      "x": 9.141753835478498,
+      "y": 47.0,
+      "branch_len": 6.5691999923287705,
+      "label": "anoxyphoto",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 18,
+      "parent": 19,
+      "x": 43.76591828493246,
+      "y": 46.0,
+      "branch_len": 41.193364441782734,
+      "label": "anoxyphoto_s47",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 19,
+      "parent": 21,
+      "x": 2.5725538431497283,
+      "y": 46.5,
+      "branch_len": 0.5971999993026156,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 20,
+      "parent": 21,
+      "x": 39.537672222254216,
+      "y": 45.0,
+      "branch_len": 37.562318378407106,
+      "label": "anoxyphoto_s15",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 21,
+      "parent": 23,
+      "x": 1.9753538438471128,
+      "y": 45.75,
+      "branch_len": 0.045938461484816576,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 22,
+      "parent": 23,
+      "x": 47.03835142230204,
+      "y": 44.0,
+      "branch_len": 45.10893603993975,
+      "label": "anoxyphoto_s20",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 23,
+      "parent": 25,
+      "x": 1.9294153823622961,
+      "y": 44.875,
+      "branch_len": 0.0,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 24,
+      "parent": 25,
+      "x": 43.21807259672169,
+      "y": 43.0,
+      "branch_len": 41.2886572143594,
+      "label": "anoxyphoto_s18",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 25,
+      "parent": 27,
+      "x": 1.9294153823622961,
+      "y": 43.9375,
+      "branch_len": 0.09187692296963315,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 26,
+      "parent": 27,
+      "x": 50.47309483454342,
+      "y": 42.0,
+      "branch_len": 48.635556375150756,
+      "label": "anoxyphoto_s21",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 27,
+      "parent": 93,
+      "x": 1.837538459392663,
+      "y": 42.96875,
+      "branch_len": 0.4134461533633492,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 28,
+      "parent": 30,
+      "x": 41.10103116617472,
+      "y": 41.0,
+      "branch_len": 1.1730848783624872,
+      "label": "anoxyphoto_s1",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 29,
+      "parent": 30,
+      "x": 41.12384505951008,
+      "y": 40.0,
+      "branch_len": 1.195898771697848,
+      "label": "anoxyphoto_s128",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 30,
+      "parent": 36,
+      "x": 39.92794628781223,
+      "y": 40.5,
+      "branch_len": 11.496231807952375,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 31,
+      "parent": 33,
+      "x": 38.80218534939729,
+      "y": 39.0,
+      "branch_len": 9.642812776207279,
+      "label": "anoxyphoto_s103",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 32,
+      "parent": 33,
+      "x": 39.20892849000986,
+      "y": 38.0,
+      "branch_len": 10.04955591681985,
+      "label": "anoxyphoto_s107",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 33,
+      "parent": 35,
+      "x": 29.159372573190012,
+      "y": 38.5,
+      "branch_len": 0.3781495206355796,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 34,
+      "parent": 35,
+      "x": 37.52126196104679,
+      "y": 37.0,
+      "branch_len": 8.740038908492357,
+      "label": "anoxyphoto_s105",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 35,
+      "parent": 36,
+      "x": 28.78122305255443,
+      "y": 37.75,
+      "branch_len": 0.34950857269457625,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 36,
+      "parent": 38,
+      "x": 28.431714479859856,
+      "y": 39.125,
+      "branch_len": 19.942442932162283,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 37,
+      "parent": 38,
+      "x": 48.34387511204528,
+      "y": 36.0,
+      "branch_len": 39.854603564347705,
+      "label": "anoxyphoto_s65",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 38,
+      "parent": 92,
+      "x": 8.489271547697575,
+      "y": 37.5625,
+      "branch_len": 0.23461697567249742,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 39,
+      "parent": 41,
+      "x": 43.70416878048779,
+      "y": 35.0,
+      "branch_len": 1.747001324264813,
+      "label": "anoxyphoto_s62",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 40,
+      "parent": 41,
+      "x": 43.532662972665214,
+      "y": 34.0,
+      "branch_len": 1.575495516442241,
+      "label": "anoxyphoto_s127",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 41,
+      "parent": 43,
+      "x": 41.957167456222976,
+      "y": 34.5,
+      "branch_len": 1.497429706512697,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 42,
+      "parent": 43,
+      "x": 43.86175056064861,
+      "y": 33.0,
+      "branch_len": 3.4020128109383303,
+      "label": "anoxyphoto_s125",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 43,
+      "parent": 45,
+      "x": 40.45973774971028,
+      "y": 33.75,
+      "branch_len": 0.9982864710084647,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 44,
+      "parent": 45,
+      "x": 43.69224033843873,
+      "y": 32.0,
+      "branch_len": 4.230789059736915,
+      "label": "anoxyphoto_s122",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 45,
+      "parent": 47,
+      "x": 39.461451278701816,
+      "y": 32.875,
+      "branch_len": 5.490575590546555,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 46,
+      "parent": 47,
+      "x": 43.37443802611765,
+      "y": 31.0,
+      "branch_len": 9.403562337962393,
+      "label": "anoxyphoto_s113",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 47,
+      "parent": 65,
+      "x": 33.97087568815526,
+      "y": 31.9375,
+      "branch_len": 0.9982864710084647,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 48,
+      "parent": 50,
+      "x": 42.54395248199258,
+      "y": 30.0,
+      "branch_len": 4.229623916564224,
+      "label": "anoxyphoto_s110",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 49,
+      "parent": 50,
+      "x": 43.071790682205034,
+      "y": 29.0,
+      "branch_len": 4.757462116776677,
+      "label": "anoxyphoto_s119",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 50,
+      "parent": 52,
+      "x": 38.314328565428355,
+      "y": 29.5,
+      "branch_len": 1.057405979141056,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 51,
+      "parent": 52,
+      "x": 42.209521207442144,
+      "y": 28.0,
+      "branch_len": 4.952598621154847,
+      "label": "anoxyphoto_s118",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 52,
+      "parent": 54,
+      "x": 37.256922586287295,
+      "y": 28.75,
+      "branch_len": 1.6918495666256896,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 53,
+      "parent": 54,
+      "x": 42.962711333380994,
+      "y": 27.0,
+      "branch_len": 7.397638313719393,
+      "label": "anoxyphoto_s117",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 54,
+      "parent": 56,
+      "x": 35.565073019661604,
+      "y": 27.875,
+      "branch_len": 0.4229623916564224,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 55,
+      "parent": 56,
+      "x": 42.84401860828656,
+      "y": 26.0,
+      "branch_len": 7.701907980281376,
+      "label": "anoxyphoto_s116",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 56,
+      "parent": 58,
+      "x": 35.142110628005184,
+      "y": 26.9375,
+      "branch_len": 0.2114811958282112,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 57,
+      "parent": 58,
+      "x": 43.14530458544999,
+      "y": 25.0,
+      "branch_len": 8.214675153273019,
+      "label": "anoxyphoto_s115",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 58,
+      "parent": 64,
+      "x": 34.93062943217697,
+      "y": 25.96875,
+      "branch_len": 0.4229623916564224,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 59,
+      "parent": 63,
+      "x": 42.80956831456089,
+      "y": 24.0,
+      "branch_len": 3.9868648056552094,
+      "label": "anoxyphoto_s114",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 60,
+      "parent": 62,
+      "x": 43.317186327112026,
+      "y": 23.0,
+      "branch_len": 2.6196218307747166,
+      "label": "anoxyphoto_s120",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 61,
+      "parent": 62,
+      "x": 43.42940932291369,
+      "y": 22.0,
+      "branch_len": 2.7318448265763857,
+      "label": "anoxyphoto_s126",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 62,
+      "parent": 63,
+      "x": 40.69756449633731,
+      "y": 22.5,
+      "branch_len": 1.8748609874316262,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 63,
+      "parent": 64,
+      "x": 38.82270350890568,
+      "y": 23.25,
+      "branch_len": 4.315036468385132,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 64,
+      "parent": 65,
+      "x": 34.50766704052055,
+      "y": 24.609375,
+      "branch_len": 1.5350778233737516,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 65,
+      "parent": 87,
+      "x": 32.9725892171468,
+      "y": 28.2734375,
+      "branch_len": 23.00008973949145,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 66,
+      "parent": 68,
+      "x": 46.09539232152568,
+      "y": 21.0,
+      "branch_len": 24.587737418576165,
+      "label": "anoxyphoto_s58",
+      "guild": "AnaerobicChemotroph"
+    },
+    {
+      "index": 67,
+      "parent": 68,
+      "x": 48.533898071857784,
+      "y": 20.0,
+      "branch_len": 27.02624316890827,
+      "label": "anoxyphoto_s86",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 68,
+      "parent": 70,
+      "x": 21.507654902949515,
+      "y": 20.5,
+      "branch_len": 10.423062601352939,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 69,
+      "parent": 70,
+      "x": 44.92430504983392,
+      "y": 19.0,
+      "branch_len": 33.83971274823734,
+      "label": "anoxyphoto_s77",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 70,
+      "parent": 84,
+      "x": 11.084592301596576,
+      "y": 19.75,
+      "branch_len": 0.26725801541930616,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 71,
+      "parent": 73,
+      "x": 48.564280254811884,
+      "y": 18.0,
+      "branch_len": 3.9762732020118836,
+      "label": "anoxyphoto_s61",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 72,
+      "parent": 73,
+      "x": 48.14832860792396,
+      "y": 17.0,
+      "branch_len": 3.5603215551239527,
+      "label": "anoxyphoto_s124",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 73,
+      "parent": 75,
+      "x": 44.5880070528,
+      "y": 17.5,
+      "branch_len": 0.28401951442942025,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 74,
+      "parent": 75,
+      "x": 47.64943373551779,
+      "y": 16.0,
+      "branch_len": 3.345446197147202,
+      "label": "anoxyphoto_s123",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 75,
+      "parent": 77,
+      "x": 44.303987538370585,
+      "y": 16.75,
+      "branch_len": 0.8520585432882608,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 76,
+      "parent": 77,
+      "x": 47.20705272284004,
+      "y": 15.0,
+      "branch_len": 3.75512372775771,
+      "label": "anoxyphoto_s121",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 77,
+      "parent": 83,
+      "x": 43.451928995082326,
+      "y": 15.875,
+      "branch_len": 23.005580668783043,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 78,
+      "parent": 80,
+      "x": 47.239054579809505,
+      "y": 14.0,
+      "branch_len": 24.540681952564228,
+      "label": "anoxyphoto_s79",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 79,
+      "parent": 80,
+      "x": 45.96822152045432,
+      "y": 13.0,
+      "branch_len": 23.269848893209044,
+      "label": "anoxyphoto_s85",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 80,
+      "parent": 82,
+      "x": 22.698372627245277,
+      "y": 13.5,
+      "branch_len": 0.7916349016956202,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 81,
+      "parent": 82,
+      "x": 47.626464918219845,
+      "y": 12.0,
+      "branch_len": 25.719727192670188,
+      "label": "anoxyphoto_s82",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 82,
+      "parent": 83,
+      "x": 21.906737725549657,
+      "y": 12.75,
+      "branch_len": 1.4603893992503723,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 83,
+      "parent": 84,
+      "x": 20.446348326299287,
+      "y": 14.3125,
+      "branch_len": 9.62901404012202,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 84,
+      "parent": 86,
+      "x": 10.81733428617727,
+      "y": 17.03125,
+      "branch_len": 0.26725801541930616,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 85,
+      "parent": 86,
+      "x": 47.92384862769448,
+      "y": 11.0,
+      "branch_len": 37.37377235693652,
+      "label": "anoxyphoto_s59",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 86,
+      "parent": 87,
+      "x": 10.550076270757963,
+      "y": 14.015625,
+      "branch_len": 0.5775767931026126,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 87,
+      "parent": 89,
+      "x": 9.972499477655349,
+      "y": 21.14453125,
+      "branch_len": 0.9424461830494036,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 88,
+      "parent": 89,
+      "x": 45.17048164212059,
+      "y": 10.0,
+      "branch_len": 36.14042834751465,
+      "label": "anoxyphoto_s70",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 89,
+      "parent": 91,
+      "x": 9.030053294605946,
+      "y": 15.572265625,
+      "branch_len": 0.2356115457623509,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 90,
+      "parent": 91,
+      "x": 47.805532395788916,
+      "y": 9.0,
+      "branch_len": 39.01109064694532,
+      "label": "anoxyphoto_s73",
+      "guild": "AnaerobicChemotroph"
+    },
+    {
+      "index": 91,
+      "parent": 92,
+      "x": 8.794441748843594,
+      "y": 12.2861328125,
+      "branch_len": 0.5397871768185176,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 92,
+      "parent": 93,
+      "x": 8.254654572025077,
+      "y": 24.92431640625,
+      "branch_len": 6.830562265995763,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 93,
+      "parent": 94,
+      "x": 1.4240923060293138,
+      "y": 33.946533203125,
+      "branch_len": 1.4240923060293138,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 94,
+      "parent": null,
+      "x": 0.0,
+      "y": 18.2779541015625,
+      "branch_len": 0.0,
+      "label": null,
+      "guild": null
+    }
+  ],
+  "goe_nj_hellinger_layout": [
+    {
+      "index": 0,
+      "parent": 52,
+      "x": 0.1975038958927064,
+      "y": 35.0,
+      "branch_len": 0.028542770823517465,
+      "label": "methanogen",
+      "guild": "AnaerobicChemotroph"
+    },
+    {
+      "index": 1,
+      "parent": 84,
+      "x": 0.10287249113868556,
+      "y": 18.0,
+      "branch_len": 0.052223027193642885,
+      "label": "anoxyphoto",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 2,
+      "parent": 61,
+      "x": 0.22222129217453518,
+      "y": 33.0,
+      "branch_len": 0.0361717263239107,
+      "label": "anoxyphoto_s1",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 3,
+      "parent": 54,
+      "x": 0.1783627357627352,
+      "y": 14.0,
+      "branch_len": 0.07227538625863737,
+      "label": "anoxyphoto_s15",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 4,
+      "parent": 91,
+      "x": 0.08488579330990731,
+      "y": 1.0,
+      "branch_len": 0.07533015701671888,
+      "label": "anoxyphoto_s18",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 5,
+      "parent": 91,
+      "x": 0.0704719523809548,
+      "y": 2.0,
+      "branch_len": 0.060916316087766376,
+      "label": "anoxyphoto_s20",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 6,
+      "parent": 54,
+      "x": 0.19585861261042273,
+      "y": 15.0,
+      "branch_len": 0.0897712631063249,
+      "label": "anoxyphoto_s21",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 7,
+      "parent": 93,
+      "x": 0.08498221184339223,
+      "y": 3.0,
+      "branch_len": 0.08316411666044257,
+      "label": "anoxyphoto_s47",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 8,
+      "parent": 71,
+      "x": 0.1899569513531421,
+      "y": 41.0,
+      "branch_len": 0.06458646038310327,
+      "label": "anoxyphoto_s58",
+      "guild": "AnaerobicChemotroph"
+    },
+    {
+      "index": 9,
+      "parent": 88,
+      "x": 0.09073858693943175,
+      "y": 4.0,
+      "branch_len": 0.06384842406418131,
+      "label": "anoxyphoto_s59",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 10,
+      "parent": 53,
+      "x": 0.10548749817974021,
+      "y": 46.0,
+      "branch_len": 0.03346220372212793,
+      "label": "anoxyphoto_s61",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 11,
+      "parent": 57,
+      "x": 0.13329908960087772,
+      "y": 45.0,
+      "branch_len": 0.08396778347693723,
+      "label": "anoxyphoto_s62",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 12,
+      "parent": 76,
+      "x": 0.1722523133626213,
+      "y": 19.0,
+      "branch_len": 0.09169110838866783,
+      "label": "anoxyphoto_s65",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 13,
+      "parent": 87,
+      "x": 0.1301723167814275,
+      "y": 43.0,
+      "branch_len": 0.09681012559972599,
+      "label": "anoxyphoto_s70",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 14,
+      "parent": 76,
+      "x": 0.1873090157957541,
+      "y": 20.0,
+      "branch_len": 0.10674781082180058,
+      "label": "anoxyphoto_s73",
+      "guild": "AnaerobicChemotroph"
+    },
+    {
+      "index": 15,
+      "parent": 56,
+      "x": 0.13976767405265744,
+      "y": 12.0,
+      "branch_len": 0.04002101627219556,
+      "label": "anoxyphoto_s77",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 16,
+      "parent": 78,
+      "x": 0.11648150748409576,
+      "y": 11.0,
+      "branch_len": 0.03612068576327278,
+      "label": "anoxyphoto_s79",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 17,
+      "parent": 53,
+      "x": 0.10439224550624585,
+      "y": 47.0,
+      "branch_len": 0.03236695104863357,
+      "label": "anoxyphoto_s82",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 18,
+      "parent": 71,
+      "x": 0.20671838558609756,
+      "y": 42.0,
+      "branch_len": 0.08134789461605872,
+      "label": "anoxyphoto_s85",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 19,
+      "parent": 70,
+      "x": 0.19605307752055418,
+      "y": 16.0,
+      "branch_len": 0.09379973403948565,
+      "label": "anoxyphoto_s86",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 20,
+      "parent": 70,
+      "x": 0.19968837613388618,
+      "y": 17.0,
+      "branch_len": 0.09743503265281765,
+      "label": "methanogen_s92",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 21,
+      "parent": 86,
+      "x": 0.1196276872364619,
+      "y": 44.0,
+      "branch_len": 0.0812277029969346,
+      "label": "methanogen_s95",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 22,
+      "parent": 49,
+      "x": 0.2403465639997556,
+      "y": 38.0,
+      "branch_len": 0.010756434836688644,
+      "label": "methanogen_s96",
+      "guild": "AnaerobicChemotroph"
+    },
+    {
+      "index": 23,
+      "parent": 51,
+      "x": 0.24394650264797946,
+      "y": 36.0,
+      "branch_len": 0.05571412339323231,
+      "label": "methanogen_s97",
+      "guild": "AnaerobicChemotroph"
+    },
+    {
+      "index": 24,
+      "parent": 48,
+      "x": 0.23766933798083878,
+      "y": 39.0,
+      "branch_len": 0.0058845767852532755,
+      "label": "methanogen_s98",
+      "guild": "AnaerobicChemotroph"
+    },
+    {
+      "index": 25,
+      "parent": 48,
+      "x": 0.23894597587850905,
+      "y": 40.0,
+      "branch_len": 0.007161214682923561,
+      "label": "methanogen_s100",
+      "guild": "AnaerobicChemotroph"
+    },
+    {
+      "index": 26,
+      "parent": 92,
+      "x": 0.068898763054608,
+      "y": 0.0,
+      "branch_len": 0.06708066787165834,
+      "label": "methanogen_s101",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 27,
+      "parent": 50,
+      "x": 0.25316386541851865,
+      "y": 37.0,
+      "branch_len": 0.05166120718185521,
+      "label": "methanogen_s102",
+      "guild": "AnaerobicChemotroph"
+    },
+    {
+      "index": 28,
+      "parent": 72,
+      "x": 0.18162772533408192,
+      "y": 21.0,
+      "branch_len": 0.058176468369806396,
+      "label": "anoxyphoto_s103",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 29,
+      "parent": 68,
+      "x": 0.21913795931031138,
+      "y": 32.0,
+      "branch_len": 0.05991525560452203,
+      "label": "anoxyphoto_s105",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 30,
+      "parent": 79,
+      "x": 0.12879462955608817,
+      "y": 7.0,
+      "branch_len": 0.053684375063312265,
+      "label": "anoxyphoto_s107",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 31,
+      "parent": 58,
+      "x": 0.17653077343142012,
+      "y": 5.0,
+      "branch_len": 0.057594048070224814,
+      "label": "anoxyphoto_s110",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 32,
+      "parent": 74,
+      "x": 0.15168746795525645,
+      "y": 8.0,
+      "branch_len": 0.051222289781262156,
+      "label": "anoxyphoto_s113",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 33,
+      "parent": 55,
+      "x": 0.22866708924737797,
+      "y": 25.0,
+      "branch_len": 0.0227151188338752,
+      "label": "anoxyphoto_s114",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 34,
+      "parent": 55,
+      "x": 0.23943218717285453,
+      "y": 26.0,
+      "branch_len": 0.03348021675935177,
+      "label": "anoxyphoto_s115",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 35,
+      "parent": 59,
+      "x": 0.2245826723632027,
+      "y": 24.0,
+      "branch_len": 0.028167733382231552,
+      "label": "anoxyphoto_s116",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 36,
+      "parent": 66,
+      "x": 0.2018950315308731,
+      "y": 30.0,
+      "branch_len": 0.03607459903879884,
+      "label": "anoxyphoto_s117",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 37,
+      "parent": 80,
+      "x": 0.13971571073162803,
+      "y": 10.0,
+      "branch_len": 0.06829503079857012,
+      "label": "anoxyphoto_s118",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 38,
+      "parent": 58,
+      "x": 0.18724335717668464,
+      "y": 6.0,
+      "branch_len": 0.06830663181548932,
+      "label": "anoxyphoto_s119",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 39,
+      "parent": 62,
+      "x": 0.23020389709765068,
+      "y": 23.0,
+      "branch_len": 0.04016333421351195,
+      "label": "anoxyphoto_s120",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 40,
+      "parent": 60,
+      "x": 0.22391474589897806,
+      "y": 28.0,
+      "branch_len": 0.029241089784956792,
+      "label": "anoxyphoto_s121",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 41,
+      "parent": 74,
+      "x": 0.13475613462143948,
+      "y": 9.0,
+      "branch_len": 0.034290956447445176,
+      "label": "anoxyphoto_s122",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 42,
+      "parent": 60,
+      "x": 0.23236873408466888,
+      "y": 29.0,
+      "branch_len": 0.03769507797064761,
+      "label": "anoxyphoto_s123",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 43,
+      "parent": 66,
+      "x": 0.21532472129726965,
+      "y": 31.0,
+      "branch_len": 0.04950428880519539,
+      "label": "anoxyphoto_s124",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 44,
+      "parent": 56,
+      "x": 0.13485811772952633,
+      "y": 13.0,
+      "branch_len": 0.03511145994906443,
+      "label": "anoxyphoto_s125",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 45,
+      "parent": 63,
+      "x": 0.22678855591421393,
+      "y": 22.0,
+      "branch_len": 0.03982306937748716,
+      "label": "anoxyphoto_s126",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 46,
+      "parent": 64,
+      "x": 0.24190926511884497,
+      "y": 27.0,
+      "branch_len": 0.06498834196602161,
+      "label": "anoxyphoto_s127",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 47,
+      "parent": 61,
+      "x": 0.22573958228861768,
+      "y": 34.0,
+      "branch_len": 0.0396900164379932,
+      "label": "anoxyphoto_s128",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 48,
+      "parent": 49,
+      "x": 0.2317847611955855,
+      "y": 39.5,
+      "branch_len": 0.002194632032518535,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 49,
+      "parent": 50,
+      "x": 0.22959012916306695,
+      "y": 38.75,
+      "branch_len": 0.028087470926403485,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 50,
+      "parent": 51,
+      "x": 0.20150265823666347,
+      "y": 37.875,
+      "branch_len": 0.013270278981916322,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 51,
+      "parent": 52,
+      "x": 0.18823237925474715,
+      "y": 36.9375,
+      "branch_len": 0.01927125418555823,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 52,
+      "parent": 75,
+      "x": 0.16896112506918892,
+      "y": 35.96875,
+      "branch_len": 0.06795183668041777,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 53,
+      "parent": 57,
+      "x": 0.07202529445761227,
+      "y": 46.5,
+      "branch_len": 0.022693988333671783,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 54,
+      "parent": 73,
+      "x": 0.10608734950409783,
+      "y": 14.5,
+      "branch_len": 0.034886491395242816,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 55,
+      "parent": 59,
+      "x": 0.20595197041350277,
+      "y": 25.5,
+      "branch_len": 0.009537031432531637,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 56,
+      "parent": 78,
+      "x": 0.09974665778046189,
+      "y": 12.5,
+      "branch_len": 0.01938583605963891,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 57,
+      "parent": 86,
+      "x": 0.04933130612394049,
+      "y": 45.75,
+      "branch_len": 0.01093132188441319,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 58,
+      "parent": 83,
+      "x": 0.11893672536119532,
+      "y": 5.5,
+      "branch_len": 0.06810938618837119,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 59,
+      "parent": 62,
+      "x": 0.19641493898097115,
+      "y": 24.75,
+      "branch_len": 0.006374376096832425,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 60,
+      "parent": 64,
+      "x": 0.19467365611402127,
+      "y": 28.5,
+      "branch_len": 0.017752732961197906,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 61,
+      "parent": 68,
+      "x": 0.1860495658506245,
+      "y": 33.5,
+      "branch_len": 0.026826862144835165,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 62,
+      "parent": 63,
+      "x": 0.19004056288413873,
+      "y": 23.875,
+      "branch_len": 0.0030750763474119633,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 63,
+      "parent": 65,
+      "x": 0.18696548653672676,
+      "y": 22.9375,
+      "branch_len": 0.01605211569469625,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 64,
+      "parent": 65,
+      "x": 0.17692092315282335,
+      "y": 27.75,
+      "branch_len": 0.006007552310792835,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 65,
+      "parent": 67,
+      "x": 0.1709133708420305,
+      "y": 25.34375,
+      "branch_len": 0.009320705680461446,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 66,
+      "parent": 67,
+      "x": 0.16582043249207426,
+      "y": 30.5,
+      "branch_len": 0.004227767330505203,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 67,
+      "parent": 69,
+      "x": 0.16159266516156906,
+      "y": 27.921875,
+      "branch_len": 0.008811745738780172,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 68,
+      "parent": 69,
+      "x": 0.15922270370578934,
+      "y": 32.75,
+      "branch_len": 0.0064417842830004485,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 69,
+      "parent": 72,
+      "x": 0.15278091942278887,
+      "y": 30.3359375,
+      "branch_len": 0.02932966245851335,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 70,
+      "parent": 73,
+      "x": 0.10225334348106851,
+      "y": 16.5,
+      "branch_len": 0.0310524853722135,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 71,
+      "parent": 75,
+      "x": 0.12537049097003883,
+      "y": 41.5,
+      "branch_len": 0.024361202581267657,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 72,
+      "parent": 77,
+      "x": 0.12345125696427553,
+      "y": 25.66796875,
+      "branch_len": 0.04022488619762011,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 73,
+      "parent": 85,
+      "x": 0.07120085810885501,
+      "y": 15.5,
+      "branch_len": 0.033612871122797705,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 74,
+      "parent": 79,
+      "x": 0.1004651781739943,
+      "y": 8.5,
+      "branch_len": 0.025354923681218403,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 75,
+      "parent": 77,
+      "x": 0.10100928838877117,
+      "y": 38.734375,
+      "branch_len": 0.017782917622115757,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 76,
+      "parent": 82,
+      "x": 0.0805612049739535,
+      "y": 19.5,
+      "branch_len": 0.011631241739936439,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 77,
+      "parent": 82,
+      "x": 0.08322637076665541,
+      "y": 32.201171875,
+      "branch_len": 0.01429640753263835,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 78,
+      "parent": 80,
+      "x": 0.08036082172082298,
+      "y": 11.75,
+      "branch_len": 0.008940141787765074,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 79,
+      "parent": 81,
+      "x": 0.07511025449277589,
+      "y": 7.75,
+      "branch_len": 0.011970468915477822,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 80,
+      "parent": 81,
+      "x": 0.07142067993305791,
+      "y": 10.875,
+      "branch_len": 0.00828089435575983,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 81,
+      "parent": 83,
+      "x": 0.06313978557729807,
+      "y": 9.3125,
+      "branch_len": 0.012312446404473945,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 82,
+      "parent": 84,
+      "x": 0.06892996323401707,
+      "y": 25.8505859375,
+      "branch_len": 0.01828049928897439,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 83,
+      "parent": 88,
+      "x": 0.05082733917282413,
+      "y": 7.40625,
+      "branch_len": 0.023937176297573692,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 84,
+      "parent": 85,
+      "x": 0.050649463945042675,
+      "y": 21.92529296875,
+      "branch_len": 0.013061476958985373,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 85,
+      "parent": 89,
+      "x": 0.0375879869860573,
+      "y": 18.712646484375,
+      "branch_len": 0.012469425637366504,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 86,
+      "parent": 87,
+      "x": 0.0383999842395273,
+      "y": 44.875,
+      "branch_len": 0.005037793057825785,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 87,
+      "parent": 89,
+      "x": 0.033362191181701514,
+      "y": 43.9375,
+      "branch_len": 0.008243629833010713,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 88,
+      "parent": 90,
+      "x": 0.02689016287525044,
+      "y": 5.703125,
+      "branch_len": 0.011759408786767518,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 89,
+      "parent": 90,
+      "x": 0.0251185613486908,
+      "y": 31.3250732421875,
+      "branch_len": 0.009987807260207877,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 90,
+      "parent": 93,
+      "x": 0.015130754088482922,
+      "y": 18.51409912109375,
+      "branch_len": 0.013312658905533264,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 91,
+      "parent": 92,
+      "x": 0.00955563629318842,
+      "y": 1.5,
+      "branch_len": 0.007737541110238763,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 92,
+      "parent": 94,
+      "x": 0.0018180951829496576,
+      "y": 0.75,
+      "branch_len": 0.0018180951829496576,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 93,
+      "parent": 94,
+      "x": 0.0018180951829496576,
+      "y": 10.757049560546875,
+      "branch_len": 0.0018180951829496576,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 94,
+      "parent": null,
+      "x": 0.0,
+      "y": 5.7535247802734375,
+      "branch_len": 0.0,
+      "label": null,
+      "guild": null
+    }
+  ],
+  "deep_time_true_pheno_layout": [
+    {
+      "index": 0,
+      "parent": 2,
+      "x": 32.40827113064694,
+      "y": 27.0,
+      "branch_len": 18.67287373653691,
+      "label": "archean_microbe",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 1,
+      "parent": 2,
+      "x": 33.09806902403241,
+      "y": 26.0,
+      "branch_len": 19.362671629922385,
+      "label": "archean_s47",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 2,
+      "parent": 4,
+      "x": 13.735397394110024,
+      "y": 26.5,
+      "branch_len": 8.629229350102188,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 3,
+      "parent": 4,
+      "x": 32.58169633639958,
+      "y": 25.0,
+      "branch_len": 27.475528292391743,
+      "label": "archean_s41",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 4,
+      "parent": 6,
+      "x": 5.106168044007836,
+      "y": 25.75,
+      "branch_len": 0.26601383710841325,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 5,
+      "parent": 6,
+      "x": 34.39712056284993,
+      "y": 24.0,
+      "branch_len": 29.556966355950504,
+      "label": "archean_s40",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 6,
+      "parent": 12,
+      "x": 4.840154206899423,
+      "y": 24.875,
+      "branch_len": 4.827177922162427,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 7,
+      "parent": 9,
+      "x": 44.83219461328389,
+      "y": 23.0,
+      "branch_len": 24.86360005847148,
+      "label": "archean_s9",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 8,
+      "parent": 9,
+      "x": 38.6101479292883,
+      "y": 22.0,
+      "branch_len": 18.641553374475894,
+      "label": "archean_s48",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 9,
+      "parent": 11,
+      "x": 19.968594554812412,
+      "y": 22.5,
+      "branch_len": 8.034642865767742,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 10,
+      "parent": 11,
+      "x": 42.43211933599952,
+      "y": 21.0,
+      "branch_len": 30.498167646954855,
+      "label": "archean_s44",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 11,
+      "parent": 12,
+      "x": 11.933951689044669,
+      "y": 21.75,
+      "branch_len": 11.920975404307674,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 12,
+      "parent": 20,
+      "x": 0.01297628473699577,
+      "y": 23.3125,
+      "branch_len": 0.0,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 13,
+      "parent": 15,
+      "x": 32.95400385297404,
+      "y": 20.0,
+      "branch_len": 5.823173039695081,
+      "label": "archean_s8",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 14,
+      "parent": 15,
+      "x": 36.32455769789936,
+      "y": 19.0,
+      "branch_len": 9.193726884620396,
+      "label": "archean_s53",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 15,
+      "parent": 19,
+      "x": 27.130830813278962,
+      "y": 19.5,
+      "branch_len": 14.75466141814632,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 16,
+      "parent": 18,
+      "x": 34.06523237363304,
+      "y": 18.0,
+      "branch_len": 13.965697358794351,
+      "label": "archean_s45",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 17,
+      "parent": 18,
+      "x": 33.375072018168154,
+      "y": 17.0,
+      "branch_len": 13.275537003329468,
+      "label": "archean_s49",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 18,
+      "parent": 19,
+      "x": 20.099535014838683,
+      "y": 17.5,
+      "branch_len": 7.723365619706042,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 19,
+      "parent": 20,
+      "x": 12.37616939513264,
+      "y": 18.5,
+      "branch_len": 12.363193110395645,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 20,
+      "parent": 38,
+      "x": 0.01297628473699577,
+      "y": 20.90625,
+      "branch_len": 0.006488142368497885,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 21,
+      "parent": 37,
+      "x": 19.581389473661147,
+      "y": 16.0,
+      "branch_len": 17.31776861865986,
+      "label": "archean_s6",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 22,
+      "parent": 26,
+      "x": 34.15863019550838,
+      "y": 15.0,
+      "branch_len": 3.0966362502459397,
+      "label": "archean_s35",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 23,
+      "parent": 25,
+      "x": 33.65538376952961,
+      "y": 14.0,
+      "branch_len": 1.5804568888454331,
+      "label": "archean_s55",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 24,
+      "parent": 25,
+      "x": 34.385709806447224,
+      "y": 13.0,
+      "branch_len": 2.310782925763053,
+      "label": "archean_s56",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 25,
+      "parent": 26,
+      "x": 32.074926880684174,
+      "y": 13.5,
+      "branch_len": 1.012932935421738,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 26,
+      "parent": 36,
+      "x": 31.061993945262437,
+      "y": 14.25,
+      "branch_len": 27.57413824650816,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 27,
+      "parent": 29,
+      "x": 32.38380652728491,
+      "y": 12.0,
+      "branch_len": 8.54243788387214,
+      "label": "archean_s38",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 28,
+      "parent": 29,
+      "x": 36.0465260694784,
+      "y": 11.0,
+      "branch_len": 12.205157426065636,
+      "label": "archean_s50",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 29,
+      "parent": 31,
+      "x": 23.84136864341277,
+      "y": 11.5,
+      "branch_len": 12.054109808420039,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 30,
+      "parent": 31,
+      "x": 34.976263851483736,
+      "y": 10.0,
+      "branch_len": 23.189005016491,
+      "label": "archean_s46",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 31,
+      "parent": 35,
+      "x": 11.787258834992734,
+      "y": 10.75,
+      "branch_len": 7.786178948810325,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 32,
+      "parent": 34,
+      "x": 36.20352461790627,
+      "y": 9.0,
+      "branch_len": 9.077878405889352,
+      "label": "archean_s39",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 33,
+      "parent": 34,
+      "x": 29.91401076287345,
+      "y": 8.0,
+      "branch_len": 2.788364550856533,
+      "label": "archean_s51",
+      "guild": "AquaticMacrofauna"
+    },
+    {
+      "index": 34,
+      "parent": 35,
+      "x": 27.125646212016918,
+      "y": 8.5,
+      "branch_len": 23.12456632583451,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 35,
+      "parent": 36,
+      "x": 4.001079886182408,
+      "y": 9.625,
+      "branch_len": 0.5132241874281313,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 36,
+      "parent": 37,
+      "x": 3.4878556987542773,
+      "y": 11.9375,
+      "branch_len": 1.2242348437529897,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 37,
+      "parent": 38,
+      "x": 2.2636208550012875,
+      "y": 13.96875,
+      "branch_len": 2.2571327126327896,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 38,
+      "parent": 54,
+      "x": 0.006488142368497885,
+      "y": 17.4375,
+      "branch_len": 0.006488142368497885,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 39,
+      "parent": 41,
+      "x": 40.081963840952504,
+      "y": 7.0,
+      "branch_len": 3.466077073026337,
+      "label": "archean_s32",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 40,
+      "parent": 41,
+      "x": 42.1207002872902,
+      "y": 6.0,
+      "branch_len": 5.504813519364025,
+      "label": "archean_s54",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 41,
+      "parent": 43,
+      "x": 36.61588676792617,
+      "y": 6.5,
+      "branch_len": 22.44149511148888,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 42,
+      "parent": 43,
+      "x": 41.521444419024505,
+      "y": 5.0,
+      "branch_len": 27.347052762587218,
+      "label": "archean_s43",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 43,
+      "parent": 45,
+      "x": 14.17439165643729,
+      "y": 5.75,
+      "branch_len": 3.879027661804865,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 44,
+      "parent": 45,
+      "x": 39.60586655463491,
+      "y": 4.0,
+      "branch_len": 29.310502560002483,
+      "label": "archean_s37",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 45,
+      "parent": 47,
+      "x": 10.295363994632424,
+      "y": 4.875,
+      "branch_len": 0.4535686794780558,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 46,
+      "parent": 47,
+      "x": 43.299715886881444,
+      "y": 3.0,
+      "branch_len": 33.45792057172707,
+      "label": "archean_s34",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 47,
+      "parent": 53,
+      "x": 9.841795315154368,
+      "y": 3.9375,
+      "branch_len": 0.20986013528089148,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 48,
+      "parent": 50,
+      "x": 45.69267547869913,
+      "y": 2.0,
+      "branch_len": 9.051312453878172,
+      "label": "archean_s33",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 49,
+      "parent": 50,
+      "x": 45.665309323451794,
+      "y": 1.0,
+      "branch_len": 9.023946298630833,
+      "label": "archean_s52",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 50,
+      "parent": 52,
+      "x": 36.64136302482096,
+      "y": 1.5,
+      "branch_len": 21.680124284333193,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 51,
+      "parent": 52,
+      "x": 46.11219003173322,
+      "y": 0.0,
+      "branch_len": 31.150951291245455,
+      "label": "archean_s42",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 52,
+      "parent": 53,
+      "x": 14.961238740487765,
+      "y": 0.75,
+      "branch_len": 5.329303560614288,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 53,
+      "parent": 54,
+      "x": 9.631935179873476,
+      "y": 2.34375,
+      "branch_len": 9.631935179873476,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 54,
+      "parent": null,
+      "x": 0.0,
+      "y": 9.890625,
+      "branch_len": 0.0,
+      "label": null,
+      "guild": null
+    }
+  ],
+  "deep_time_nj_hellinger_layout": [
+    {
+      "index": 0,
+      "parent": 34,
+      "x": 0.03993550184813157,
+      "y": 7.0,
+      "branch_len": 0.012436280360347957,
+      "label": "archean_microbe",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 1,
+      "parent": 38,
+      "x": 0.0547945747695851,
+      "y": 4.0,
+      "branch_len": 0.04296778317294547,
+      "label": "archean_s6",
+      "guild": "MicrobialHeterotroph"
+    },
+    {
+      "index": 2,
+      "parent": 44,
+      "x": 0.018862243220639546,
+      "y": 14.0,
+      "branch_len": 0.004493676693875632,
+      "label": "archean_s8",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 3,
+      "parent": 39,
+      "x": 0.03191843727041378,
+      "y": 11.0,
+      "branch_len": 0.00985530466893094,
+      "label": "archean_s9",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 4,
+      "parent": 51,
+      "x": 0.013099651453572374,
+      "y": 26.0,
+      "branch_len": 0.007496965505554854,
+      "label": "archean_s32",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 5,
+      "parent": 35,
+      "x": 0.034996110407935876,
+      "y": 2.0,
+      "branch_len": 0.015380977612210729,
+      "label": "archean_s33",
+      "guild": "AnoxygenicPhototroph"
+    },
+    {
+      "index": 6,
+      "parent": 43,
+      "x": 0.029290437012889844,
+      "y": 6.0,
+      "branch_len": 0.013049176311819722,
+      "label": "archean_s34",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 7,
+      "parent": 47,
+      "x": 0.01617652304799662,
+      "y": 18.0,
+      "branch_len": 0.005946995330102907,
+      "label": "archean_s35",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 8,
+      "parent": 48,
+      "x": 0.017906364780836848,
+      "y": 16.0,
+      "branch_len": 0.00836074405773486,
+      "label": "archean_s37",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 9,
+      "parent": 51,
+      "x": 0.013811614563382361,
+      "y": 27.0,
+      "branch_len": 0.00820892861536484,
+      "label": "archean_s38",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 10,
+      "parent": 46,
+      "x": 0.021241187361309366,
+      "y": 19.0,
+      "branch_len": 0.009822175674202257,
+      "label": "archean_s39",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 11,
+      "parent": 37,
+      "x": 0.03575883280413624,
+      "y": 12.0,
+      "branch_len": 0.01085794318046616,
+      "label": "archean_s40",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 12,
+      "parent": 48,
+      "x": 0.0217553716915727,
+      "y": 17.0,
+      "branch_len": 0.012209750968470713,
+      "label": "archean_s41",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 13,
+      "parent": 32,
+      "x": 0.039300417133123614,
+      "y": 21.0,
+      "branch_len": 0.016677039201995526,
+      "label": "archean_s42",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 14,
+      "parent": 38,
+      "x": 0.02195159894174662,
+      "y": 5.0,
+      "branch_len": 0.010124807345106991,
+      "label": "archean_s43",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 15,
+      "parent": 37,
+      "x": 0.033048112467648674,
+      "y": 13.0,
+      "branch_len": 0.008147222843978593,
+      "label": "archean_s44",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 16,
+      "parent": 36,
+      "x": 0.02781023673157928,
+      "y": 1.0,
+      "branch_len": 0.008823683838893454,
+      "label": "archean_s45",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 17,
+      "parent": 49,
+      "x": 0.011114782173021859,
+      "y": 0.0,
+      "branch_len": 0.00844878916893707,
+      "label": "archean_s46",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 18,
+      "parent": 44,
+      "x": 0.02425955944715578,
+      "y": 15.0,
+      "branch_len": 0.009890992920391868,
+      "label": "archean_s47",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 19,
+      "parent": 35,
+      "x": 0.034037238579674695,
+      "y": 3.0,
+      "branch_len": 0.01442210578394955,
+      "label": "archean_s48",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 20,
+      "parent": 42,
+      "x": 0.02436933644433662,
+      "y": 20.0,
+      "branch_len": 0.00872675627434019,
+      "label": "archean_s49",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 21,
+      "parent": 31,
+      "x": 0.045873294883529925,
+      "y": 9.0,
+      "branch_len": 0.008749564801926107,
+      "label": "archean_s50",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 22,
+      "parent": 30,
+      "x": 0.09000234080304204,
+      "y": 22.0,
+      "branch_len": 0.057194100837927996,
+      "label": "archean_s51",
+      "guild": "AquaticMacrofauna"
+    },
+    {
+      "index": 23,
+      "parent": 33,
+      "x": 0.03477262445896479,
+      "y": 8.0,
+      "branch_len": 0.005279343187123248,
+      "label": "archean_s52",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 24,
+      "parent": 29,
+      "x": 0.04567797044242089,
+      "y": 23.0,
+      "branch_len": 0.008178560429783354,
+      "label": "archean_s53",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 25,
+      "parent": 31,
+      "x": 0.08098961517508904,
+      "y": 10.0,
+      "branch_len": 0.04386588509348523,
+      "label": "archean_s54",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 26,
+      "parent": 28,
+      "x": 0.06915676833508624,
+      "y": 24.0,
+      "branch_len": 0.0254167368365596,
+      "label": "archean_s55",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 27,
+      "parent": 28,
+      "x": 0.06337072934544329,
+      "y": 25.0,
+      "branch_len": 0.019630697846916637,
+      "label": "archean_s56",
+      "guild": "OxygenicPhototroph"
+    },
+    {
+      "index": 28,
+      "parent": 29,
+      "x": 0.04374003149852665,
+      "y": 24.5,
+      "branch_len": 0.006240621485889114,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 29,
+      "parent": 30,
+      "x": 0.037499410012637534,
+      "y": 23.75,
+      "branch_len": 0.0046911700475234935,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 30,
+      "parent": 32,
+      "x": 0.03280823996511404,
+      "y": 22.875,
+      "branch_len": 0.010184862033985949,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 31,
+      "parent": 33,
+      "x": 0.037123730081603815,
+      "y": 9.5,
+      "branch_len": 0.007630448809762267,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 32,
+      "parent": 42,
+      "x": 0.02262337793112809,
+      "y": 21.9375,
+      "branch_len": 0.006980797761131663,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 33,
+      "parent": 34,
+      "x": 0.029493281271841545,
+      "y": 8.75,
+      "branch_len": 0.0019940597840579326,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 34,
+      "parent": 40,
+      "x": 0.027499221487783613,
+      "y": 7.875,
+      "branch_len": 0.0063858018027232516,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 35,
+      "parent": 36,
+      "x": 0.019615132795725146,
+      "y": 2.5,
+      "branch_len": 0.000628579903039321,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 36,
+      "parent": 41,
+      "x": 0.018986552892685825,
+      "y": 1.75,
+      "branch_len": 0.010139841651938002,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 37,
+      "parent": 39,
+      "x": 0.024900889623670083,
+      "y": 12.5,
+      "branch_len": 0.0028377570221872397,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 38,
+      "parent": 41,
+      "x": 0.011826791596639628,
+      "y": 4.5,
+      "branch_len": 0.002980080355891807,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 39,
+      "parent": 40,
+      "x": 0.022063132601482842,
+      "y": 11.75,
+      "branch_len": 0.0009497129164224832,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 40,
+      "parent": 43,
+      "x": 0.02111341968506036,
+      "y": 9.8125,
+      "branch_len": 0.004872158983990238,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 41,
+      "parent": 49,
+      "x": 0.008846711240747821,
+      "y": 3.125,
+      "branch_len": 0.006180718236663031,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 42,
+      "parent": 46,
+      "x": 0.01564258016999643,
+      "y": 20.96875,
+      "branch_len": 0.004223568482889321,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 43,
+      "parent": 45,
+      "x": 0.016241260701070123,
+      "y": 7.90625,
+      "branch_len": 0.0032010246918196764,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 44,
+      "parent": 45,
+      "x": 0.014368566526763913,
+      "y": 14.5,
+      "branch_len": 0.001328330517513466,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 45,
+      "parent": 50,
+      "x": 0.013040236009250446,
+      "y": 11.203125,
+      "branch_len": 0.00723273082530726,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 46,
+      "parent": 47,
+      "x": 0.011419011687107107,
+      "y": 19.984375,
+      "branch_len": 0.0011894839692133952,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 47,
+      "parent": 52,
+      "x": 0.010229527717893712,
+      "y": 18.9921875,
+      "branch_len": 0.006735926234529501,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 48,
+      "parent": 50,
+      "x": 0.009545620723101987,
+      "y": 16.5,
+      "branch_len": 0.003738115539158801,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 49,
+      "parent": 54,
+      "x": 0.00266599300408479,
+      "y": 1.5625,
+      "branch_len": 0.00266599300408479,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 50,
+      "parent": 53,
+      "x": 0.005807505183943186,
+      "y": 13.8515625,
+      "branch_len": 0.003141512179858397,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 51,
+      "parent": 52,
+      "x": 0.005602685948017522,
+      "y": 26.5,
+      "branch_len": 0.0021090844646533104,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 52,
+      "parent": 53,
+      "x": 0.003493601483364211,
+      "y": 22.74609375,
+      "branch_len": 0.0008276084792794209,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 53,
+      "parent": 54,
+      "x": 0.00266599300408479,
+      "y": 18.298828125,
+      "branch_len": 0.00266599300408479,
+      "label": null,
+      "guild": null
+    },
+    {
+      "index": 54,
+      "parent": null,
+      "x": 0.0,
+      "y": 9.9306640625,
+      "branch_len": 0.0,
+      "label": null,
+      "guild": null
+    }
+  ],
+  "convergent_pairs_deep_time": [
+    {
+      "species_a": "archean_s8",
+      "species_b": "archean_s47",
+      "patristic_ticks": 9986.0,
+      "hellinger_distance": 0.014384669614267499,
+      "convergence_ratio": 694163.0294425802
+    },
+    {
+      "species_a": "archean_s32",
+      "species_b": "archean_s38",
+      "patristic_ticks": 9990.0,
+      "hellinger_distance": 0.015705894120919692,
+      "convergence_ratio": 636026.4431078403
+    },
+    {
+      "species_a": "archean_s35",
+      "species_b": "archean_s49",
+      "patristic_ticks": 9988.0,
+      "hellinger_distance": 0.016721289374647934,
+      "convergence_ratio": 597286.6379852539
+    },
+    {
+      "species_a": "archean_s35",
+      "species_b": "archean_s39",
+      "patristic_ticks": 8716.0,
+      "hellinger_distance": 0.01604476218841036,
+      "convergence_ratio": 543196.3840455924
+    },
+    {
+      "species_a": "archean_s40",
+      "species_b": "archean_s44",
+      "patristic_ticks": 9986.0,
+      "hellinger_distance": 0.019005166024444752,
+      "convergence_ratio": 525408.4378278354
+    },
+    {
+      "species_a": "archean_s8",
+      "species_b": "archean_s34",
+      "patristic_ticks": 9990.0,
+      "hellinger_distance": 0.019089008712845777,
+      "convergence_ratio": 523310.3949961883
+    },
+    {
+      "species_a": "archean_s32",
+      "species_b": "archean_s35",
+      "patristic_ticks": 9990.0,
+      "hellinger_distance": 0.020499411293519215,
+      "convergence_ratio": 487307.29627644754
+    },
+    {
+      "species_a": "archean_s37",
+      "species_b": "archean_s41",
+      "patristic_ticks": 9990.0,
+      "hellinger_distance": 0.020570495026205574,
+      "convergence_ratio": 485623.43122237636
+    }
+  ]
+}

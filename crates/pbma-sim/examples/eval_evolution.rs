@@ -13,14 +13,19 @@ use pbma_core::model::{
     CoreTrait, GasKey, Species, SurfaceCover, TerrainProfile, TraitVector, UnevennessHistogram,
     UvShieldingLevel,
 };
+use pbma_core::phylogeny::{
+    BranchLengthMode, DistanceMetric, build_neighbor_joining, cophenetic_correlation, faith_pd,
+    robinson_foulds_distance,
+};
 use pbma_core::ports::Recorder;
 use pbma_core::{
-    BranchLengthMode, CborTraceRecorder, EvolutionConfig, MultiRecorder, PlanetPhysicsConfig,
+    CborTraceRecorder, EvolutionConfig, GradientEstimator, MultiRecorder, PlanetPhysicsConfig,
     SharedRecorder, TickDriver, Topology, World, WorldBuilder,
 };
 use pbma_sim::{
     BiochemicalEnvInteraction, BiomechanicsMigration, EcologicalMetricsRecorder,
-    EcologicalSpeciesInteraction, early_earth_goe_world, hyperoptimal_vs_harsh_worlds,
+    EcologicalSpeciesInteraction, FunctionalGuild, FunctionalGuildClassifier,
+    deep_time_biosphere_world, early_earth_goe_world, hyperoptimal_vs_harsh_worlds,
     prehistoric_exaptation_world,
 };
 use serde::Serialize;
@@ -122,6 +127,42 @@ struct BenchRow {
 }
 
 #[derive(Serialize)]
+struct MetricMeanSd {
+    mean: f64,
+    sd: f64,
+    min: f64,
+    max: f64,
+}
+
+#[derive(Serialize)]
+struct MultiSeedSummary {
+    seeds: Vec<u64>,
+    hyperoptimal_alpha: MetricMeanSd,
+    hyperoptimal_beta: MetricMeanSd,
+    hyperoptimal_gamma: MetricMeanSd,
+    hyperoptimal_shannon: MetricMeanSd,
+    hyperoptimal_biomass: MetricMeanSd,
+    harsh_alpha: MetricMeanSd,
+    harsh_beta: MetricMeanSd,
+    harsh_gamma: MetricMeanSd,
+    harsh_shannon: MetricMeanSd,
+    harsh_biomass: MetricMeanSd,
+    goe_o2: MetricMeanSd,
+    goe_o3: MetricMeanSd,
+    goe_max_oph: MetricMeanSd,
+    goe_lineages: MetricMeanSd,
+    goe_emergence_rate: f64,
+    exaptation_integument: MetricMeanSd,
+    exaptation_max_glide: MetricMeanSd,
+    exaptation_highland_share: MetricMeanSd,
+    exaptation_lineages: MetricMeanSd,
+    anti_demon_gamma175_specialist: MetricMeanSd,
+    anti_demon_gamma175_demon: MetricMeanSd,
+    anti_demon_gamma100_specialist: MetricMeanSd,
+    anti_demon_gamma100_demon: MetricMeanSd,
+}
+
+#[derive(Serialize)]
 struct SummaryReport {
     hyperoptimal: Vec<BiodiversityRow>,
     harsh: Vec<BiodiversityRow>,
@@ -133,6 +174,69 @@ struct SummaryReport {
     exaptation_phylogeny_total: usize,
     exaptation_phylogeny_live: usize,
     benchmarks: Vec<BenchRow>,
+    multiseed: MultiSeedSummary,
+}
+
+#[derive(Serialize)]
+struct DeepTimeRow {
+    tick: u64,
+    total_pop: f64,
+    gamma: usize,
+    lineages: usize,
+    o2: f64,
+    co2: f64,
+    ch4: f64,
+    o3: f64,
+    h2: f64,
+    mean_temp_k: f64,
+    mean_uv: f64,
+    mean_log_mass: f64,
+    mean_medium_affinity: f64,
+    mean_endothermy: f64,
+    guild_biomass: [f64; 7],
+    open_loop_co2: f64,
+    open_loop_temp_k: f64,
+}
+
+#[derive(Serialize)]
+struct DeepTimeTraitPoint {
+    species: String,
+    guild: String,
+    log_body_mass: f64,
+    medium_affinity: f64,
+    endothermy_effort: f64,
+    aerobic_redox: f64,
+    biomass: f64,
+}
+
+#[derive(Serialize)]
+struct DeepTimeTraitSnapshot {
+    tick: u64,
+    points: Vec<DeepTimeTraitPoint>,
+}
+
+#[derive(Serialize)]
+struct DeepTimeSummary {
+    width: u32,
+    height: u32,
+    seed: u64,
+    total_ticks: u64,
+    elapsed_seconds: f64,
+    cbor_v3_strided_bytes: u64,
+    cbor_unstrided_200tick_bytes: u64,
+    cbor_projected_5000_unstrided_bytes: u64,
+    guild_names: Vec<String>,
+    rows: Vec<DeepTimeRow>,
+    trait_snapshots: Vec<DeepTimeTraitSnapshot>,
+    total_lineages: usize,
+    live_lineages: usize,
+    true_chronogram_newick: String,
+    true_phenotypic_newick: String,
+    nj_hellinger_newick: String,
+    nj_cophenetic: Option<f64>,
+    nj_rf_norm: Option<f64>,
+    faith_pd_ticks: f64,
+    faith_pd_pheno: f64,
 }
 
 #[derive(Serialize)]
@@ -660,15 +764,15 @@ fn run_anti_demon(out_dir: &Path) -> Vec<AntiDemonRow> {
         .with(CoreTrait::DefenseInvestment.into(), 0.90)
         .with(CoreTrait::SurfaceExchange.into(), 0.80)
         .with(CoreTrait::LocomotorPower.into(), 0.80)
-        .with(CoreTrait::LogBodyMass.into(), 0.3);
+        .with(CoreTrait::LogBodyMass.into(), -11.2);
 
     let mut world = WorldBuilder::new(8, 6)
         .topology(Topology::Toroidal)
         .day_length(0)
         .temperature_and_light(292.0, 0.9)
         .gas(GasKey::N2, 75.0)
-        .gas(GasKey::CO2, 200.0)
-        .gas(GasKey::H2O, 200.0)
+        .gas(GasKey::CO2, 2000.0)
+        .gas(GasKey::H2O, 2000.0)
         .gas(GasKey::H2, 200.0)
         .gas(GasKey::O2, 10.0)
         .organic_matter(200.0)
@@ -677,17 +781,9 @@ fn run_anti_demon(out_dir: &Path) -> Vec<AntiDemonRow> {
         .build()
         .expect("valid anti-demon world");
 
-    // Keep temperature benign while enabling detritus mineralization so CO2 recycles realistically.
+    // Keep abiotic physics stable so light stays high while testing metabolic trade-offs.
     let physics = PlanetPhysicsConfig {
-        diffusion_rate: 0.08,
-        advection_strength: 0.0,
-        pressure_wind_coupling: 0.0,
-        ozone_rate_scale: 0.0,
-        methane_oxidation_rate: 0.0,
-        thermal_relaxation_rate: 0.0,
-        thermal_diffusion_rate: 0.0,
-        mineralization_rate: 0.08,
-        hydrothermal_flux_enabled: false,
+        enabled: false,
         ..PlanetPhysicsConfig::earth_like()
     };
     let metrics = SharedRecorder::new(EcologicalMetricsRecorder::new());
@@ -874,12 +970,15 @@ fn bench_grid(
     height: u32,
     ticks: u64,
     evolution_enabled: bool,
+    estimator: GradientEstimator,
 ) -> BenchRow {
     let run_mode = |parallel: bool| -> (f64, Vec<u8>) {
         let (mut world, physics, mut evo) =
             early_earth_goe_world(width, height, 42).expect("valid bench world");
         if !evolution_enabled {
             evo = EvolutionConfig::disabled();
+        } else {
+            evo.gradient_estimator = estimator;
         }
         let mut cbor_buf = Vec::new();
         {
@@ -928,6 +1027,493 @@ impl Recorder for DummySink {
     fn record(&mut self, _tick: u64, _world: &World) {}
 }
 
+fn summarize_vec(vals: &[f64]) -> MetricMeanSd {
+    let n = vals.len().max(1) as f64;
+    let mean = vals.iter().sum::<f64>() / n;
+    let var = if vals.len() > 1 {
+        vals.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (vals.len() - 1) as f64
+    } else {
+        0.0
+    };
+    let min = vals.iter().copied().fold(f64::INFINITY, f64::min);
+    let max = vals.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    MetricMeanSd {
+        mean,
+        sd: var.sqrt(),
+        min,
+        max,
+    }
+}
+
+fn run_multiseed_suite() -> MultiSeedSummary {
+    let seeds: Vec<u64> = (42..52).collect();
+    let mut h_alpha = Vec::new();
+    let mut h_beta = Vec::new();
+    let mut h_gamma = Vec::new();
+    let mut h_shannon = Vec::new();
+    let mut h_pop = Vec::new();
+    let mut r_alpha = Vec::new();
+    let mut r_beta = Vec::new();
+    let mut r_gamma = Vec::new();
+    let mut r_shannon = Vec::new();
+    let mut r_pop = Vec::new();
+
+    let mut g_o2 = Vec::new();
+    let mut g_o3 = Vec::new();
+    let mut g_oph = Vec::new();
+    let mut g_lin = Vec::new();
+    let mut g_emerged = 0usize;
+
+    let mut e_integ = Vec::new();
+    let mut e_glide = Vec::new();
+    let mut e_high = Vec::new();
+    let mut e_lin = Vec::new();
+
+    let mut ad175_spec = Vec::new();
+    let mut ad175_demon = Vec::new();
+    let mut ad100_spec = Vec::new();
+    let mut ad100_demon = Vec::new();
+
+    for &seed in &seeds {
+        // 1. Hyperoptimal vs Harsh
+        let ((mut hw, hp, mut he), (mut rw, rp, mut re)) =
+            hyperoptimal_vs_harsh_worlds(12, 8, seed).expect("valid multiseed contrast");
+        he.max_live_species = 40;
+        re.max_live_species = 40;
+        for (w, p, e, a_out, b_out, g_out, s_out, p_out) in [
+            (
+                &mut hw,
+                hp,
+                he,
+                &mut h_alpha,
+                &mut h_beta,
+                &mut h_gamma,
+                &mut h_shannon,
+                &mut h_pop,
+            ),
+            (
+                &mut rw,
+                rp,
+                re,
+                &mut r_alpha,
+                &mut r_beta,
+                &mut r_gamma,
+                &mut r_shannon,
+                &mut r_pop,
+            ),
+        ] {
+            let m = SharedRecorder::new(EcologicalMetricsRecorder::new());
+            let mut drv = TickDriver::new(
+                Box::new(BiochemicalEnvInteraction::standard()),
+                Box::new(EcologicalSpeciesInteraction::standard()),
+                Box::new(BiomechanicsMigration::standard()),
+                Box::new(m.clone()),
+            )
+            .with_physics_config(p)
+            .with_evolution_config(e);
+            for t in 0..150 {
+                drv.tick(w, t);
+            }
+            let guard = m.lock().expect("lock");
+            let last = guard.rows().last().expect("row");
+            a_out.push(last.alpha_diversity_occupied);
+            b_out.push(last.beta_diversity);
+            g_out.push(last.gamma_diversity as f64);
+            s_out.push(last.shannon_diversity);
+            p_out.push(last.total_population);
+        }
+
+        // 2. GOE (12x8, 220 ticks)
+        let (mut gw, gp, ge) = early_earth_goe_world(12, 8, seed).expect("valid goe");
+        let gm = SharedRecorder::new(EcologicalMetricsRecorder::new());
+        let mut gdrv = TickDriver::new(
+            Box::new(BiochemicalEnvInteraction::standard()),
+            Box::new(EcologicalSpeciesInteraction::standard()),
+            Box::new(BiomechanicsMigration::standard()),
+            Box::new(gm.clone()),
+        )
+        .with_physics_config(gp)
+        .with_evolution_config(ge);
+        for t in 0..220 {
+            gdrv.tick(&mut gw, t);
+        }
+        let g_guard = gm.lock().expect("lock");
+        let glast = g_guard.rows().last().expect("row");
+        let o2 = gas_total(&glast.gas_totals, "O2");
+        let o3 = gas_total(&glast.gas_totals, "O3");
+        let mut max_oph = 0.0_f64;
+        for cell in gw.cells() {
+            for (sid, pop) in &cell.populations {
+                if pop.amount.value() > 0.0
+                    && let Ok(sp) = gw.registry().get(*sid)
+                {
+                    let eff = sp
+                        .traits
+                        .effective_core(&pop.trait_mean_offset, gw.trait_schema());
+                    max_oph = max_oph.max(
+                        eff.phototrophy_effort.clamp(0.0, 1.0) * eff.aerobic_redox.clamp(0.0, 1.0),
+                    );
+                }
+            }
+        }
+        g_o2.push(o2);
+        g_o3.push(o3);
+        g_oph.push(max_oph);
+        g_lin.push(glast.total_lineages as f64);
+        if o2 > 1.0 && max_oph > 0.1 {
+            g_emerged += 1;
+        }
+
+        // 3. Exaptation (12x8, 200 ticks)
+        let (mut ew, ep, ee) = prehistoric_exaptation_world(12, 8, seed).expect("valid exap");
+        let em = SharedRecorder::new(EcologicalMetricsRecorder::new());
+        let mut edrv = TickDriver::new(
+            Box::new(BiochemicalEnvInteraction::standard()),
+            Box::new(EcologicalSpeciesInteraction::standard()),
+            Box::new(BiomechanicsMigration::standard()),
+            Box::new(em.clone()),
+        )
+        .with_physics_config(ep)
+        .with_evolution_config(ee);
+        for t in 0..200 {
+            edrv.tick(&mut ew, t);
+        }
+        let grav = ew.params().gravity();
+        let mut het_w = 0.0;
+        let mut high_w = 0.0;
+        let mut s_int = 0.0;
+        let mut max_gl = 0.0_f64;
+        for cell in ew.cells() {
+            let rho = cell.env.pressure.air_density_kg_m3;
+            let is_high = cell.env.terrain.surface_cover.highland
+                + cell.env.terrain.surface_cover.alpine
+                > 0.3;
+            for (sid, pop) in &cell.populations {
+                let amt = pop.amount.value();
+                if amt > 0.0
+                    && let Ok(sp) = ew.registry().get(*sid)
+                {
+                    let eff = sp
+                        .traits
+                        .effective_core(&pop.trait_mean_offset, ew.trait_schema());
+                    if eff.heterotrophy_effort * eff.aerobic_redox
+                        >= eff.phototrophy_effort * eff.aerobic_redox
+                    {
+                        het_w += amt;
+                        if is_high {
+                            high_w += amt;
+                        }
+                        s_int += amt * eff.surface_exchange;
+                        max_gl = max_gl.max(eff.glide_factor(rho, grav));
+                    }
+                }
+            }
+        }
+        let norm = het_w.max(1e-9);
+        e_integ.push(s_int / norm);
+        e_glide.push(max_gl);
+        e_high.push(high_w / norm);
+        e_lin.push(ew.phylogeny().len() as f64);
+
+        // 4. Anti-demon ablation gamma=1.75 vs gamma=1.0
+        for (gamma, s_vec, d_vec) in [
+            (1.75_f64, &mut ad175_spec, &mut ad175_demon),
+            (1.00_f64, &mut ad100_spec, &mut ad100_demon),
+        ] {
+            let lean_specialist = TraitVector::default()
+                .with(CoreTrait::OptimalTemperatureK.into(), 292.0)
+                .with(CoreTrait::TemperatureToleranceK.into(), 10.0)
+                .with(CoreTrait::PhototrophyEffort.into(), 0.70)
+                .with(CoreTrait::AerobicRedox.into(), 0.90)
+                .with(CoreTrait::DefenseInvestment.into(), 0.65)
+                .with(CoreTrait::LogBodyMass.into(), -12.0);
+            let multi_demon = TraitVector::default()
+                .with(CoreTrait::OptimalTemperatureK.into(), 292.0)
+                .with(CoreTrait::TemperatureToleranceK.into(), 10.0)
+                .with(CoreTrait::ChemotrophyEffort.into(), 0.50)
+                .with(CoreTrait::PhototrophyEffort.into(), 0.60)
+                .with(CoreTrait::HeterotrophyEffort.into(), 0.50)
+                .with(CoreTrait::AerobicRedox.into(), 0.85)
+                .with(CoreTrait::DefenseInvestment.into(), 0.65)
+                .with(CoreTrait::LogBodyMass.into(), -12.0);
+            let mut allom = pbma_core::AllometricBaseParams::standard();
+            allom.allocation_convexity_gamma = gamma;
+            let mut w = WorldBuilder::new(4, 4)
+                .topology(Topology::Toroidal)
+                .day_length(0)
+                .allometry(allom)
+                .temperature_and_light(292.0, 0.9)
+                .gas(GasKey::N2, 75.0)
+                .gas(GasKey::CO2, 200.0)
+                .gas(GasKey::H2O, 200.0)
+                .gas(GasKey::H2, 200.0)
+                .gas(GasKey::O2, 10.0)
+                .organic_matter(200.0)
+                .seed_species_everywhere(Species::new("lean_specialist", lean_specialist), 20.0)
+                .seed_species_everywhere(Species::new("multi_demon", multi_demon), 20.0)
+                .build()
+                .expect("valid ablation world");
+            let phys = PlanetPhysicsConfig {
+                enabled: false,
+                ..PlanetPhysicsConfig::earth_like()
+            };
+            let m = SharedRecorder::new(EcologicalMetricsRecorder::new());
+            let mut drv = TickDriver::new(
+                Box::new(BiochemicalEnvInteraction::standard()),
+                Box::new(EcologicalSpeciesInteraction::standard()),
+                Box::new(BiomechanicsMigration::standard()),
+                Box::new(m.clone()),
+            )
+            .with_physics_config(phys)
+            .with_evolution_config(EvolutionConfig {
+                seed,
+                ..EvolutionConfig::disabled()
+            });
+            for t in 0..45 {
+                drv.tick(&mut w, t);
+            }
+            let guard = m.lock().expect("lock");
+            let last = guard.rows().last().expect("row");
+            s_vec.push(
+                last.species_populations
+                    .iter()
+                    .find(|(n, _)| n == "lean_specialist")
+                    .map_or(0.0, |(_, v)| *v),
+            );
+            d_vec.push(
+                last.species_populations
+                    .iter()
+                    .find(|(n, _)| n == "multi_demon")
+                    .map_or(0.0, |(_, v)| *v),
+            );
+        }
+    }
+
+    MultiSeedSummary {
+        seeds: seeds.clone(),
+        hyperoptimal_alpha: summarize_vec(&h_alpha),
+        hyperoptimal_beta: summarize_vec(&h_beta),
+        hyperoptimal_gamma: summarize_vec(&h_gamma),
+        hyperoptimal_shannon: summarize_vec(&h_shannon),
+        hyperoptimal_biomass: summarize_vec(&h_pop),
+        harsh_alpha: summarize_vec(&r_alpha),
+        harsh_beta: summarize_vec(&r_beta),
+        harsh_gamma: summarize_vec(&r_gamma),
+        harsh_shannon: summarize_vec(&r_shannon),
+        harsh_biomass: summarize_vec(&r_pop),
+        goe_o2: summarize_vec(&g_o2),
+        goe_o3: summarize_vec(&g_o3),
+        goe_max_oph: summarize_vec(&g_oph),
+        goe_lineages: summarize_vec(&g_lin),
+        goe_emergence_rate: g_emerged as f64 / seeds.len() as f64,
+        exaptation_integument: summarize_vec(&e_integ),
+        exaptation_max_glide: summarize_vec(&e_glide),
+        exaptation_highland_share: summarize_vec(&e_high),
+        exaptation_lineages: summarize_vec(&e_lin),
+        anti_demon_gamma175_specialist: summarize_vec(&ad175_spec),
+        anti_demon_gamma175_demon: summarize_vec(&ad175_demon),
+        anti_demon_gamma100_specialist: summarize_vec(&ad100_spec),
+        anti_demon_gamma100_demon: summarize_vec(&ad100_demon),
+    }
+}
+
+fn run_deep_time_study(out_dir: &Path) -> DeepTimeSummary {
+    let start = Instant::now();
+    let (mut world, physics, evolution) =
+        deep_time_biosphere_world(12, 8, 42).expect("valid deep-time");
+    let (mut open_world, mut open_physics, open_evolution) =
+        deep_time_biosphere_world(12, 8, 42).expect("valid open deep-time");
+    open_physics.weathering_enabled = false;
+    open_physics.h2_escape_rate = 0.0;
+
+    let metrics = SharedRecorder::new(EcologicalMetricsRecorder::new());
+    let cbor_path = out_dir.join("deep_time_5000.cbor");
+    let cbor_file = File::create(&cbor_path).expect("create deep_time cbor");
+    let cbor = SharedRecorder::new(CborTraceRecorder::with_stride(
+        BufWriter::new(cbor_file),
+        50,
+    ));
+    let multi = MultiRecorder::new()
+        .with(metrics.clone())
+        .with(cbor.clone());
+
+    let mut driver = TickDriver::new(
+        Box::new(BiochemicalEnvInteraction::standard()),
+        Box::new(EcologicalSpeciesInteraction::standard()),
+        Box::new(BiomechanicsMigration::standard()),
+        Box::new(multi),
+    )
+    .with_physics_config(physics)
+    .with_evolution_config(evolution)
+    .with_parallel(true);
+
+    let open_metrics = SharedRecorder::new(EcologicalMetricsRecorder::new());
+    let mut open_driver = TickDriver::new(
+        Box::new(BiochemicalEnvInteraction::standard()),
+        Box::new(EcologicalSpeciesInteraction::standard()),
+        Box::new(BiomechanicsMigration::standard()),
+        Box::new(open_metrics.clone()),
+    )
+    .with_physics_config(open_physics)
+    .with_evolution_config(open_evolution)
+    .with_parallel(true);
+
+    // Measure unstrided 200-tick CBOR size for storage projection comparison.
+    let tmp_unstrided = out_dir.join("_tmp_unstrided_200.cbor");
+    {
+        let (mut uw, up, ue) = deep_time_biosphere_world(12, 8, 42).expect("valid");
+        let uf = File::create(&tmp_unstrided).expect("create tmp unstrided");
+        let ucbor = SharedRecorder::new(CborTraceRecorder::new(BufWriter::new(uf)));
+        let mut udrv = TickDriver::new(
+            Box::new(BiochemicalEnvInteraction::standard()),
+            Box::new(EcologicalSpeciesInteraction::standard()),
+            Box::new(BiomechanicsMigration::standard()),
+            Box::new(ucbor.clone()),
+        )
+        .with_physics_config(up)
+        .with_evolution_config(ue);
+        for t in 0..200 {
+            udrv.tick(&mut uw, t);
+        }
+        let mut ug = ucbor.lock().expect("lock");
+        ug.write_phylogeny_for(&uw).expect("phylo");
+        ug.flush().expect("flush");
+    }
+    let cbor_unstrided_200tick_bytes = fs::metadata(&tmp_unstrided).map(|m| m.len()).unwrap_or(0);
+    let _ = fs::remove_file(&tmp_unstrided);
+
+    let mut rows = Vec::with_capacity(102);
+    let mut trait_snapshots = Vec::new();
+
+    for t in 0..5_000_u64 {
+        driver.tick(&mut world, t);
+        open_driver.tick(&mut open_world, t);
+
+        if t % 50 == 0 || t == 4_999 {
+            let guard = metrics.lock().expect("lock");
+            let last = guard.rows().last().expect("row");
+            let o_guard = open_metrics.lock().expect("lock");
+            let o_last = o_guard.rows().last().expect("open row");
+
+            let guild_sum = FunctionalGuildClassifier::summarize_world(&world);
+            let mut sum_w = 0.0;
+            let mut sum_lm = 0.0;
+            let mut sum_med = 0.0;
+            let mut sum_end = 0.0;
+            for cell in world.cells() {
+                for (sid, pop) in &cell.populations {
+                    let w = pop.amount.value();
+                    if w > 0.0
+                        && let Ok(sp) = world.registry().get(*sid)
+                    {
+                        let eff = sp
+                            .traits
+                            .effective_core(&pop.trait_mean_offset, world.trait_schema());
+                        sum_w += w;
+                        sum_lm += w * eff.log_body_mass;
+                        sum_med += w * eff.medium_affinity;
+                        sum_end += w * eff.endothermy_effort;
+                    }
+                }
+            }
+            let norm = sum_w.max(1e-9);
+            rows.push(DeepTimeRow {
+                tick: t,
+                total_pop: last.total_population,
+                gamma: last.gamma_diversity,
+                lineages: last.total_lineages,
+                o2: gas_total(&last.gas_totals, "O2"),
+                co2: gas_total(&last.gas_totals, "CO2"),
+                ch4: gas_total(&last.gas_totals, "CH4"),
+                o3: gas_total(&last.gas_totals, "O3"),
+                h2: gas_total(&last.gas_totals, "H2"),
+                mean_temp_k: last.mean_temperature_k,
+                mean_uv: last.mean_uv,
+                mean_log_mass: sum_lm / norm,
+                mean_medium_affinity: sum_med / norm,
+                mean_endothermy: sum_end / norm,
+                guild_biomass: guild_sum.biomass,
+                open_loop_co2: gas_total(&o_last.gas_totals, "CO2"),
+                open_loop_temp_k: o_last.mean_temperature_k,
+            });
+        }
+
+        if matches!(t, 0 | 500 | 1500 | 3000 | 4999) {
+            let mut points = Vec::new();
+            for node in world.phylogeny().live_nodes() {
+                let g = FunctionalGuildClassifier::classify(&node.current_traits);
+                points.push(DeepTimeTraitPoint {
+                    species: node.name.clone(),
+                    guild: format!("{g:?}"),
+                    log_body_mass: node.current_traits.core.log_body_mass,
+                    medium_affinity: node.current_traits.core.medium_affinity,
+                    endothermy_effort: node.current_traits.core.endothermy_effort,
+                    aerobic_redox: node.current_traits.core.aerobic_redox,
+                    biomass: node.current_biomass,
+                });
+            }
+            trait_snapshots.push(DeepTimeTraitSnapshot { tick: t, points });
+        }
+    }
+
+    {
+        let mut cg = cbor.lock().expect("lock cbor");
+        cg.write_phylogeny_for(&world).expect("write phylo");
+        cg.flush().expect("flush");
+    }
+    let cbor_v3_strided_bytes = fs::metadata(&cbor_path).map(|m| m.len()).unwrap_or(0);
+
+    let phylo = world.phylogeny();
+    let dmat = phylo.distance_matrix(world.trait_schema(), DistanceMetric::Hellinger, true);
+    let nj_tree = build_neighbor_joining(&dmat).ok();
+    let true_cluster_ticks = phylo
+        .to_cluster_tree(4_999, BranchLengthMode::ChronogramTicks, true)
+        .ok();
+    let true_cluster_pheno = phylo
+        .to_cluster_tree(4_999, BranchLengthMode::PhenotypicPath, true)
+        .ok();
+
+    let nj_cophenetic = nj_tree
+        .as_ref()
+        .and_then(|t| cophenetic_correlation(&dmat, t));
+    let nj_rf_norm = match (&nj_tree, &true_cluster_ticks) {
+        (Some(a), Some(b)) => robinson_foulds_distance(a, b),
+        _ => None,
+    };
+
+    DeepTimeSummary {
+        width: world.width(),
+        height: world.height(),
+        seed: 42,
+        total_ticks: 5_000,
+        elapsed_seconds: start.elapsed().as_secs_f64(),
+        cbor_v3_strided_bytes,
+        cbor_unstrided_200tick_bytes,
+        cbor_projected_5000_unstrided_bytes: cbor_unstrided_200tick_bytes * 25,
+        guild_names: FunctionalGuild::ALL
+            .iter()
+            .map(|g| format!("{g:?}"))
+            .collect(),
+        rows,
+        trait_snapshots,
+        total_lineages: phylo.len(),
+        live_lineages: phylo.live_nodes().count(),
+        true_chronogram_newick: phylo.to_newick(4_999, BranchLengthMode::ChronogramTicks),
+        true_phenotypic_newick: phylo.to_newick(4_999, BranchLengthMode::PhenotypicPath),
+        nj_hellinger_newick: nj_tree.as_ref().map_or_else(String::new, |t| t.to_newick()),
+        nj_cophenetic,
+        nj_rf_norm,
+        faith_pd_ticks: true_cluster_ticks.as_ref().map_or(0.0, |t| {
+            let lbls: Vec<&str> = dmat.labels.iter().map(String::as_str).collect();
+            faith_pd(t, &lbls)
+        }),
+        faith_pd_pheno: true_cluster_pheno.as_ref().map_or(0.0, |t| {
+            let lbls: Vec<&str> = dmat.labels.iter().map(String::as_str).collect();
+            faith_pd(t, &lbls)
+        }),
+    }
+}
+
 fn main() {
     let out_dir = Path::new("experiments/evolution_eval");
     fs::create_dir_all(out_dir).expect("create experiments/evolution_eval");
@@ -953,11 +1539,76 @@ fn main() {
     fs::write(out_dir.join("single_pass_snapshots.json"), snap_json)
         .expect("write single_pass_snapshots.json");
 
-    println!("Running Exp 5: Sequential vs rayon scaling & bit-identical check...");
+    println!(
+        "Running Exp 5: Fair sequential vs rayon scaling (evo=true & evo=false, FD & SPSA)..."
+    );
     let benchmarks = vec![
-        bench_grid("64x32 full evolution", 64, 32, 8, true),
-        bench_grid("256x128 abiotic + ecology", 256, 128, 4, false),
+        bench_grid(
+            "64x32 abiotic + ecology",
+            64,
+            32,
+            6,
+            false,
+            GradientEstimator::CentralFiniteDiff,
+        ),
+        bench_grid(
+            "64x32 full evolution (FD)",
+            64,
+            32,
+            6,
+            true,
+            GradientEstimator::CentralFiniteDiff,
+        ),
+        bench_grid(
+            "64x32 full evolution (SPSA)",
+            64,
+            32,
+            6,
+            true,
+            GradientEstimator::SpsaPerturbation,
+        ),
+        bench_grid(
+            "128x64 abiotic + ecology",
+            128,
+            64,
+            4,
+            false,
+            GradientEstimator::CentralFiniteDiff,
+        ),
+        bench_grid(
+            "128x64 full evolution (FD)",
+            128,
+            64,
+            4,
+            true,
+            GradientEstimator::CentralFiniteDiff,
+        ),
+        bench_grid(
+            "256x128 abiotic + ecology",
+            256,
+            128,
+            4,
+            false,
+            GradientEstimator::CentralFiniteDiff,
+        ),
+        bench_grid(
+            "256x128 full evolution (SPSA)",
+            256,
+            128,
+            4,
+            true,
+            GradientEstimator::SpsaPerturbation,
+        ),
     ];
+
+    println!("Running Exp 6: 10-seed statistical replication & gamma=1.0 vs 1.75 ablation...");
+    let multiseed = run_multiseed_suite();
+
+    println!("Running Exp 7: 5,000-tick deep-time biosphere simulation (closed vs open loop)...");
+    let deep_time = run_deep_time_study(out_dir);
+    let deep_json = serde_json::to_string_pretty(&deep_time).expect("serialize deep_time");
+    fs::write(out_dir.join("deep_time_summary.json"), deep_json)
+        .expect("write deep_time_summary.json");
 
     let report = SummaryReport {
         hyperoptimal,
@@ -970,6 +1621,7 @@ fn main() {
         exaptation_phylogeny_total,
         exaptation_phylogeny_live,
         benchmarks,
+        multiseed,
     };
 
     let json = serde_json::to_string_pretty(&report).expect("serialize summary");

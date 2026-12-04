@@ -1,0 +1,315 @@
+{
+  "seeds": [
+    42,
+    43,
+    44,
+    45,
+    46
+  ],
+  "reward_ablation": [
+    {
+      "mode": "RawPredictability",
+      "biomass": {
+        "mean": 1821.9943641826176,
+        "sd": 39.84331942429014
+      },
+      "homeostatic_survival": {
+        "mean": 0.9878691692673438,
+        "sd": 0.0015485010113525043
+      },
+      "predictive_info": {
+        "mean": 5.268224443487983,
+        "sd": 0.26106409983524015
+      },
+      "predictor_r2": {
+        "mean": 0.7876466608260294,
+        "sd": 0.022345385570669323
+      },
+      "shannon": {
+        "mean": 1.7894670319620622,
+        "sd": 0.0009342673621822265
+      },
+      "mean_reward": {
+        "mean": -0.00004774286590324284,
+        "sd": 2.833101619565938e-6
+      }
+    },
+    {
+      "mode": "SurvivalOnly",
+      "biomass": {
+        "mean": 1824.9273377777213,
+        "sd": 40.799897406330075
+      },
+      "homeostatic_survival": {
+        "mean": 0.9880842181081165,
+        "sd": 0.00154250360468203
+      },
+      "predictive_info": {
+        "mean": 5.319963374264178,
+        "sd": 0.25657007949724625
+      },
+      "predictor_r2": {
+        "mean": 0.7878863721673481,
+        "sd": 0.020892887106122617
+      },
+      "shannon": {
+        "mean": 1.7895371324784985,
+        "sd": 0.0009261678381033515
+      },
+      "mean_reward": {
+        "mean": 0.9880842181081165,
+        "sd": 0.00154250360468203
+      }
+    },
+    {
+      "mode": "PredictiveInformation",
+      "biomass": {
+        "mean": 1774.4430789178066,
+        "sd": 31.295360091221365
+      },
+      "homeostatic_survival": {
+        "mean": 0.983494272110622,
+        "sd": 0.0012586348055209824
+      },
+      "predictive_info": {
+        "mean": 5.3297186305913025,
+        "sd": 0.1251167943894054
+      },
+      "predictor_r2": {
+        "mean": 0.8255210767701042,
+        "sd": 0.021370651533350687
+      },
+      "shannon": {
+        "mean": 1.7891869345219735,
+        "sd": 0.0007246239319037973
+      },
+      "mean_reward": {
+        "mean": 2.8478957928175808,
+        "sd": 0.04306216467248882
+      }
+    }
+  ],
+  "algorithm_head_to_head": [
+    {
+      "algorithm": "Bilinear-NES",
+      "dim": 8,
+      "biomass": {
+        "mean": 1873.6081791554839,
+        "sd": 24.039696644665465
+      },
+      "shannon": {
+        "mean": 1.783326431235897,
+        "sd": 0.0040895254005770525
+      },
+      "predictive_info": {
+        "mean": 5.365913641765514,
+        "sd": 0.25155439398200435
+      },
+      "predictor_r2": {
+        "mean": 0.7955536671371222,
+        "sd": 0.021381601956871193
+      },
+      "homeostatic_survival": {
+        "mean": 0.9846447401596112,
+        "sd": 0.0025008290815431637
+      },
+      "us_per_cell_call": 10.750231250000002,
+      "seq_par_identical": true
+    },
+    {
+      "algorithm": "RFF-ActorCritic",
+      "dim": 8,
+      "biomass": {
+        "mean": 4518.850337403101,
+        "sd": 846.5303980112791
+      },
+      "shannon": {
+        "mean": 1.4063137486175892,
+        "sd": 0.19766208322951473
+      },
+      "predictive_info": {
+        "mean": 1.6680179675555926,
+        "sd": 0.48258745384022583
+      },
+      "predictor_r2": {
+        "mean": 0.6248985144707239,
+        "sd": 0.1412181289297121
+      },
+      "homeostatic_survival": {
+        "mean": 0.5333306853313526,
+        "sd": 0.16623315346263573
+      },
+      "us_per_cell_call": 99.02348656250001,
+      "seq_par_identical": true
+    },
+    {
+      "algorithm": "TileCoded-Q",
+      "dim": 8,
+      "biomass": {
+        "mean": 5363.064453687202,
+        "sd": 10.191445806631416
+      },
+      "shannon": {
+        "mean": 1.7917204162885654,
+        "sd": 0.000041280823708740266
+      },
+      "predictive_info": {
+        "mean": 1.8429774373898369,
+        "sd": 0.28867110078283303
+      },
+      "predictor_r2": {
+        "mean": 0.7975275397370896,
+        "sd": 0.05726231061702635
+      },
+      "homeostatic_survival": {
+        "mean": 0.7458684198428418,
+        "sd": 0.0009656653210517008
+      },
+      "us_per_cell_call": 14.750757499999997,
+      "seq_par_identical": true
+    }
+  ],
+  "dimension_sweep": [
+    {
+      "algorithm": "Bilinear-NES",
+      "dim": 4,
+      "total_biomass": 1911.6647508223664,
+      "predictive_info": 5.194780033231848,
+      "predictor_r2": 0.812141786540928,
+      "homeostatic_survival": 0.9833325418985909,
+      "seq_par_identical": true
+    },
+    {
+      "algorithm": "RFF-ActorCritic",
+      "dim": 4,
+      "total_biomass": 886.6810058033377,
+      "predictive_info": 2.2851399003731974,
+      "predictor_r2": 0.742092474216184,
+      "homeostatic_survival": 0.5554435514086663,
+      "seq_par_identical": true
+    },
+    {
+      "algorithm": "TileCoded-Q",
+      "dim": 4,
+      "total_biomass": 4664.078756614199,
+      "predictive_info": 1.7705252351156744,
+      "predictor_r2": 0.8022554773153473,
+      "homeostatic_survival": 0.8148460077299636,
+      "seq_par_identical": true
+    },
+    {
+      "algorithm": "Bilinear-NES",
+      "dim": 8,
+      "total_biomass": 1989.4232725532063,
+      "predictive_info": 5.124216437851959,
+      "predictor_r2": 0.81853872406367,
+      "homeostatic_survival": 0.9841596542333477,
+      "seq_par_identical": true
+    },
+    {
+      "algorithm": "RFF-ActorCritic",
+      "dim": 8,
+      "total_biomass": 3997.8678029449507,
+      "predictive_info": 2.9065512428955156,
+      "predictor_r2": 0.8904322197183935,
+      "homeostatic_survival": 0.6794374204402635,
+      "seq_par_identical": true
+    },
+    {
+      "algorithm": "TileCoded-Q",
+      "dim": 8,
+      "total_biomass": 4659.486481729621,
+      "predictive_info": 1.7484532584898436,
+      "predictor_r2": 0.7974722022877879,
+      "homeostatic_survival": 0.815314462047419,
+      "seq_par_identical": true
+    },
+    {
+      "algorithm": "Bilinear-NES",
+      "dim": 16,
+      "total_biomass": 1979.2157134626548,
+      "predictive_info": 5.103280798151034,
+      "predictor_r2": 0.7763048188589771,
+      "homeostatic_survival": 0.9865314937381167,
+      "seq_par_identical": true
+    },
+    {
+      "algorithm": "RFF-ActorCritic",
+      "dim": 16,
+      "total_biomass": 4109.954561423716,
+      "predictive_info": 0.44278224193829496,
+      "predictor_r2": 0.24615336090035103,
+      "homeostatic_survival": 0.5854380760835306,
+      "seq_par_identical": true
+    },
+    {
+      "algorithm": "TileCoded-Q",
+      "dim": 16,
+      "total_biomass": 4664.217930565422,
+      "predictive_info": 1.7681725419806156,
+      "predictor_r2": 0.8013117139789893,
+      "homeostatic_survival": 0.8148290189031572,
+      "seq_par_identical": true
+    }
+  ],
+  "learned_interaction_matrix": {
+    "labels": [
+      "sp_0",
+      "sp_1",
+      "sp_2",
+      "sp_3",
+      "sp_4",
+      "sp_5"
+    ],
+    "matrix": [
+      [
+        0.0,
+        -0.0063372408499934585,
+        -0.007549605815739373,
+        -0.005889256436575532,
+        -0.005505417589720841,
+        -0.00443651399759898
+      ],
+      [
+        -0.004380139043659957,
+        0.0,
+        -0.00871607136036131,
+        -0.00636898156706092,
+        -0.006852062382599541,
+        -0.00409678338228628
+      ],
+      [
+        -0.004348035170020786,
+        -0.004060704442821168,
+        0.0,
+        -0.00798468296179817,
+        -0.0041412537848136855,
+        -0.004761289795728168
+      ],
+      [
+        -0.004266504568238841,
+        -0.004503993175214942,
+        -0.0033291536289825566,
+        0.0,
+        -0.0031379442428376286,
+        -0.003869482435721696
+      ],
+      [
+        -0.005505417589720841,
+        -0.004044584801752783,
+        -0.010994521058979563,
+        -0.009509963093538104,
+        0.0,
+        -0.0038285634614568763
+      ],
+      [
+        -0.005462788065925083,
+        -0.006382384999295967,
+        -0.005707240149183841,
+        -0.006899667101216573,
+        -0.006898359900338936,
+        0.0
+      ]
+    ]
+  }
+}
