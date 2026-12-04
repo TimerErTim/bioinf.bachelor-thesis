@@ -123,7 +123,8 @@
       )
     }
 
-    // Branch edges & tips
+    // Branch edges & tips (track placed extinction labels to avoid overlaps on dense bursts)
+    #let placed-ext-lbls = ()
     #for n in nodes {
       let key = str(n.id_raw)
       let ny = my(y-map.at(key))
@@ -151,19 +152,31 @@
       if n.extinct_tick != none {
         place(
           top + left,
-          dx: xe + 2pt,
-          dy: ny - 4pt,
-          box(
-            fill: rgb(255, 255, 255, 232),
-            inset: (x: 2pt, y: 0.3pt),
-            radius: 2pt,
-            text(
-              size: lbl-size,
-              weight: "bold",
-              fill: pal-vermilion,
-            )[x (t=#n.extinct_tick)],
-          ),
+          dx: xe - 2.2pt,
+          dy: ny - 4.0pt,
+          text(size: 6.2pt, weight: "bold", fill: pal-vermilion)[×],
         )
+        let collides = placed-ext-lbls.any(p => (
+          calc.abs(xe - p.at(0)) < 36pt and calc.abs(ny - p.at(1)) < 7.5pt
+        ))
+        if not collides {
+          placed-ext-lbls.push((xe, ny))
+          place(
+            top + left,
+            dx: xe + 3.0pt,
+            dy: ny - 3.8pt,
+            box(
+              fill: rgb(255, 255, 255, 232),
+              inset: (x: 1.5pt, y: 0.2pt),
+              radius: 1.5pt,
+              text(
+                size: 5.5pt,
+                weight: "bold",
+                fill: pal-vermilion,
+              )[t=#n.extinct_tick],
+            ),
+          )
+        }
       } else if ch.len() == 0 or n.parent_raw == none {
         place(
           top + left,

@@ -10,10 +10,10 @@
 
   // Left panel: bar chart of parallel speedup across grid sizes & modes
   let bar-panel(width: 222pt, height: 175pt) = {
-    let pad-l = 104pt
-    let pad-r = 36pt
+    let pad-l = 86pt
+    let pad-r = 28pt
     let pad-t = 22pt
-    let pad-b = 24pt
+    let pad-b = 22pt
     let gw = width - pad-l - pad-r
     let gh = height - pad-t - pad-b
     let n = benches.len()
@@ -107,7 +107,7 @@
         box(width: gw)[#align(center)[#text(
           size: 7.0pt,
           fill: pal-dark,
-        )[Speedup (seq / par, 16x16 chunks)]]],
+        )[Speedup (seq / par)]]],
       )
     ]
   }

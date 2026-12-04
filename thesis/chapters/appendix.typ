@@ -19,6 +19,7 @@ The active Cargo workspace comprises four crates alongside reusable native Typst
 == Summary of Architectural Decision Records (ADR-1 to ADR-14)
 
 #{
+  show figure: set block(breakable: true)
   show: it => [#it <tbl:adr-summary>]
   show: figure.with(
     caption: [Design decisions documented in `docs/ARCHITECTURE.md` (ADR-1--ADR-6) and `docs/ADRS.md` (ADR-7--ADR-14).],
