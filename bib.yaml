@@ -520,3 +520,300 @@ src:coronavirus-pictogram:
   organization: Wikipedia
   author:
     - Nux, Maciej
+
+src:brown-2004-mte:
+  type: article
+  author:
+    - Brown, James H.
+    - Gillooly, James F.
+    - Allen, Andrew P.
+    - Savage, Van M.
+    - West, Geoffrey B.
+  date: 2004
+  title: Toward a Metabolic Theory of Ecology
+  page-range: 1771-1789
+  serial-number:
+    doi: 10.1890/03-9000
+  parent:
+    type: periodical
+    title: Ecology
+    volume: 85
+    issue: 7
+
+src:kooijman-2010-deb:
+  type: book
+  author:
+    - Kooijman, S. A. L. M.
+  date: 2010
+  title: Dynamic Energy Budget Theory for Metabolic Organisation
+  edition: 3
+  publisher: Cambridge University Press
+  location: Cambridge
+  serial-number:
+    isbn: 978-0-521-13191-9
+
+src:harfoot-2014-madingley:
+  type: article
+  author:
+    - Harfoot, Mike B. J.
+    - Newbold, Tim
+    - Tittensor, Derek P.
+    - Emmott, Stephen
+    - Hutton, Jon
+    - Lyutsarev, Vladimir
+    - Smith, Matthew J.
+    - Scharlemann, Jörn P. W.
+    - Purves, Drew W.
+  date: 2014-04
+  title: Emergent Global Patterns of Ecosystem Structure and Function from a Mechanistic General Ecosystem Model
+  page-range: e1001841
+  serial-number:
+    doi: 10.1371/journal.pbio.1001841
+  parent:
+    type: periodical
+    title: PLOS Biology
+    volume: 12
+    issue: 4
+
+src:saitou-nei-1987-nj:
+  type: article
+  author:
+    - Saitou, Naruya
+    - Nei, Masatoshi
+  date: 1987
+  title: "The Neighbor-Joining Method: A New Method for Reconstructing Phylogenetic Trees"
+  page-range: 406-425
+  serial-number:
+    doi: 10.1093/oxfordjournals.molbev.a040454
+  parent:
+    type: periodical
+    title: Molecular Biology and Evolution
+    volume: 4
+    issue: 4
+
+src:faith-1992-pd:
+  type: article
+  author:
+    - Faith, Daniel P.
+  date: 1992
+  title: Conservation Evaluation and Phylogenetic Diversity
+  page-range: 1-10
+  serial-number:
+    doi: 10.1016/0006-3207(92)91201-3
+  parent:
+    type: periodical
+    title: Biological Conservation
+    volume: 61
+    issue: 1
+
+src:felsenstein-1985-pcm:
+  type: article
+  author:
+    - Felsenstein, Joseph
+  date: 1985
+  title: Phylogenies and the Comparative Method
+  page-range: 1-15
+  serial-number:
+    doi: 10.1086/284325
+  parent:
+    type: periodical
+    title: The American Naturalist
+    volume: 125
+    issue: 1
+
+src:bhattacharyya-1943:
+  type: article
+  author:
+    - Bhattacharyya, Anil Kumar
+  date: 1943
+  title: On a Measure of Divergence Between Two Statistical Populations Defined by Their Probability Distributions
+  page-range: 99-109
+  parent:
+    type: periodical
+    title: Bulletin of the Calcutta Mathematical Society
+    volume: 35
+
+src:berseth-2021-smirl:
+  type: article
+  author:
+    - Berseth, Glen
+    - Geng, Daniel
+    - Devin, Coline
+    - Rhinehart, Nicholas
+    - Finn, Chelsea
+    - Jayaraman, Dinesh
+    - Levine, Sergey
+  date: 2021
+  title: "SMiRL: Surprise Minimizing Reinforcement Learning in Unstable Environments"
+  url: https://openreview.net/forum?id=Vv812A2o1Ow
+  parent:
+    type: proceedings
+    title: International Conference on Learning Representations (ICLR 2021)
+
+src:suri-2022-emix:
+  type: article
+  author:
+    - Suri, Karush
+    - Shi, Xiao Qi
+    - Plataniotis, Konstantinos N.
+    - Lawryshyn, Yuri
+  date: 2022
+  title: Surprise Minimizing Multi-Agent Learning with Energy-based Models
+  page-range: 6175-6189
+  parent:
+    type: proceedings
+    title: Advances in Neural Information Processing Systems 35 (NeurIPS 2022)
+
+src:jaques-2019-social-influence:
+  type: article
+  author:
+    - Jaques, Natasha
+    - Lazaridou, Angeliki
+    - Hughes, Edward
+    - Gulcehre, Caglar
+    - Ortega, Pedro A.
+    - Strouse, DJ
+    - Leibo, Joel Z.
+    - de Freitas, Nando
+  date: 2019
+  title: Social Influence as Intrinsic Motivation for Multi-Agent Deep Reinforcement Learning
+  page-range: 3040-3049
+  parent:
+    type: proceedings
+    title: Proceedings of the 36th International Conference on Machine Learning (PMLR 97)
+
+src:der-martius-2012-playful:
+  type: book
+  author:
+    - Der, Ralf
+    - Martius, Georg
+  date: 2012
+  title: "The Playful Machine: Theoretical Foundation and Practical Realization of Self-Organizing Robots"
+  publisher: Springer
+  location: Berlin
+  serial-number:
+    isbn: 978-3-642-20252-0
+
+src:ay-2008-predictive-info:
+  type: article
+  author:
+    - Ay, Nihat
+    - Bertschinger, Nils
+    - Der, Ralf
+    - Güttler, Frank
+    - Olbrich, Eckehard
+  date: 2008
+  title: Predictive Information and Explorative Behavior of Autonomous Robots
+  page-range: 329-339
+  serial-number:
+    doi: 10.1140/epjb/e2008-00175-0
+  parent:
+    type: periodical
+    title: The European Physical Journal B
+    volume: 63
+    issue: 3
+
+src:spall-1992-spsa:
+  type: article
+  author:
+    - Spall, James C.
+  date: 1992-03
+  title: Multivariate Stochastic Approximation Using a Simultaneous Perturbation Gradient Approximation
+  page-range: 332-341
+  serial-number:
+    doi: 10.1109/9.119632
+  parent:
+    type: periodical
+    title: IEEE Transactions on Automatic Control
+    volume: 37
+    issue: 3
+
+src:huey-slatkin-1976:
+  type: article
+  author:
+    - Huey, Raymond B.
+    - Slatkin, Montgomery
+  date: 1976
+  title: Cost and Benefits of Lizard Thermoregulation
+  page-range: 363-384
+  serial-number:
+    doi: 10.1086/409470
+  parent:
+    type: periodical
+    title: The Quarterly Review of Biology
+    volume: 51
+    issue: 3
+
+src:fisher-1930:
+  type: book
+  author:
+    - Fisher, Ronald A.
+  date: 1930
+  title: The Genetical Theory of Natural Selection
+  publisher: Clarendon Press
+  location: Oxford
+
+src:hinton-2015-distillation:
+  type: article
+  author:
+    - Hinton, Geoffrey
+    - Vinyals, Oriol
+    - Dean, Jeff
+  date: 2015
+  title: Distilling the Knowledge in a Neural Network
+  serial-number:
+    doi: 10.48550/arXiv.1503.02531
+  parent:
+    type: periodical
+    title: arXiv preprint
+
+src:sutton-barto-2018:
+  type: book
+  author:
+    - Sutton, Richard S.
+    - Barto, Andrew G.
+  date: 2018
+  title: "Reinforcement Learning: An Introduction"
+  edition: 2
+  publisher: MIT Press
+  location: Cambridge, MA
+  serial-number:
+    isbn: 978-0-262-03924-6
+
+src:bedau-2000-oee:
+  type: article
+  author:
+    - Bedau, Mark A.
+    - McCaskill, John S.
+    - Packard, Norman H.
+    - Rasmussen, Steen
+    - Adami, Chris
+    - Green, David G.
+    - Ikegami, Takashi
+    - Kaneko, Kunihiko
+    - Ray, Thomas S.
+  date: 2000
+  title: Open Problems in Artificial Life
+  page-range: 363-376
+  serial-number:
+    doi: 10.1162/106454600300103683
+  parent:
+    type: periodical
+    title: Artificial Life
+    volume: 6
+    issue: 4
+
+src:choi-ahn-2025-dispersal:
+  type: article
+  author:
+    - Choi, Wonhyung
+    - Ahn, Inkyung
+  date: 2025
+  title: Evolutionary Dispersal of Ecological Species via Multi-Agent Deep Reinforcement Learning
+  page-range: 101146
+  serial-number:
+    doi: 10.1016/j.ecocom.2025.101146
+  parent:
+    type: periodical
+    title: Ecological Complexity
+    volume: 64

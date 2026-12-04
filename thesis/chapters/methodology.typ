@@ -1,124 +1,153 @@
 = Methodology
 
-To investigate large-scale ecosystem dynamics without sacrificing spatial realism or reproducibility, the simulation combines a discrete planetary cellular automaton with population-level evolutionary mechanics. Rather than treating evolution as random parameter perturbation or delegating physical laws to black-box predictors, the methodology separates abiotic planetary physics, evolutionary bookkeeping, and ecological interaction ports into distinct architectural layers.
+To investigate large-scale ecosystem dynamics without sacrificing spatial realism, long-horizon physical stability, or reproducibility, the simulation combines a discrete planetary cellular automaton with continuous trait-distribution evolution and modular interaction ports. Rather than delegating physical laws to black-box predictors or hardcoding high-level biological labels, the methodology separates abiotic planetary physics, evolutionary bookkeeping, and interchangeable behavioral controllers into strictly typed architectural layers.
 
-== Design Principle: Physics of Affordances Over Hardcoded Niches
+== Design Principle: Universal Biophysical Affordances Over Hardcoded Niches
 
-Open-ended evolutionary simulations cannot hardcode high-level outcomes such as discrete `Cyanobacteria` labels or boolean `can_fly` flags. Instead, the framework models *low-level physical, chemical, and biomechanical affordances* so that macroscopic transitions emerge continuously as lineages combine traits along environmental gradients:
+Open-ended evolutionary simulations cannot hardcode taxonomic outcomes such as discrete `Cyanobacteria` labels or boolean `can_fly` flags. Instead, the framework models *low-level physical, chemical, and biomechanical affordances* across a single universal biophysical trait manifold so that macroscopic transitions emerge continuously along environmental gradients:
 
-- *Anaerobic methanogenesis to oxygenic photosynthesis (Great Oxidation Event):* Oxygenic phototrophy is represented as a continuous enzymatic pathway investment (`oxygenic_phototrophy`) that splits abundant water (`H2O`) using solar photons at high metabolic maintenance cost and intracellular oxidative stress (ROS). Only after lineages first harvest light via simpler anoxygenic pathways and invest in antioxidant repair (`oxidative_defense`) does water-splitting become net beneficial—gradually flooding the atmosphere with `O2`, forming UV-shielding ozone (`O3`), oxidizing methane (`CH4`), and opening aerobic heterotrophic niches @src:holland-2006-goe @src:lyons-2014-oxygen.
-- *Thermal insulation to aerodynamic dispersal (exaptation):* Skin coverings (`integument_area`, like proto-feathers) initially evolve to reduce heat loss in cold regions @src:gould-vrba-1982-exaptation. Once higher atmospheric `O2` enables stronger movement (`locomotor_power`) and rugged terrain or ground predators favor lighter, less armored bodies, a rising surface-area-to-weight ratio $("integument_area" dot rho_"air") slash (M dot g)$ crosses a physical gliding threshold—helping light lineages cross steep cliffs and ride local winds without any hardcoded `can_fly` rule.
+- *Anaerobic methanogenesis to oxygenic photosynthesis (Great Oxidation Event):* Phototrophic and redox capabilities evolve along continuous enzymatic investment axes (`ChemotrophyEffort`, `PhototrophyEffort`, `AerobicRedox`). Water-splitting photosynthesis becomes net beneficial only once lineages pair light harvesting with sufficient `DefenseInvestment` against intracellular reactive oxygen species (ROS), gradually flooding the atmosphere with `O2`, forming UV-shielding ozone (`O3`), oxidizing methane (`CH4`), and unlocking aerobic heterotrophic niches @src:holland-2006-goe @src:lyons-2014-oxygen.
+- *Thermal insulation to aerodynamic dispersal (exaptation):* Surface structures (`SurfaceExchange`) initially reduce heat loss in cold regions @src:gould-vrba-1982-exaptation. Once elevated atmospheric `O2` supports sustained `LocomotorPower` and rugged terrain or predation favors lighter bodies, an increasing aerodynamic loading ratio $("SurfaceExchange" dot rho_"air") slash (M dot g)$ crosses a physical gliding and flight threshold without any hardcoded `can_fly` rule.
 
 == Planetary Environment Simulation (`env <-> env`)
 
-The physical environment runs on a two-dimensional cell grid (`World`) with configurable edges (wrapping around longitude like a globe and clamping at the poles). All environment-to-environment rules are built directly into `pbma-core` under `PlanetPhysicsConfig`, reuse pre-allocated buffers with zero heap allocations during ticks, and stay bit-identical across single-threaded and `rayon` parallel runs. Each cell updates from the previous tick's frozen snapshot and its eight surrounding neighbors:
+The physical environment runs on a two-dimensional cell grid (`World`) with configurable boundary topologies (`Planetary` wrapping longitude and mirroring poles, `Toroidal`, or `Clamped`). All abiotic rules live inside `pbma-core` under `PlanetPhysicsConfig`, reuse pre-allocated buffers with zero hot-loop heap allocations, and remain bit-identical across single-threaded and `rayon` chunk-parallel execution (`CHUNK_SIZE = 16`). Each cell updates from the previous tick's frozen snapshot and its eight Moore neighbors:
 
-- *Orbital solar insolation:* Each cell receives latitude- and day/night-dependent sunlight (`light`) and top-of-atmosphere ultraviolet radiation (`toa_uv_wm2`), governed by day length and axial tilt.
-- *Atmospheric composition and Moore diffusion:* Each cell tracks explicit `Atmosphere` amounts for `O2`, `CO2`, `CH4`, `H2O`, `O3`, `N2`, and `H2`, plus optional custom gases via `CustomGasId`. Gases equalize pressure through mass-conserving 8-neighbor diffusion across `Direction` offsets, weighted by $1$ on straight edges and $1 slash sqrt(2)$ on diagonals.
-- *Derived ambient pressure and wind advection:* Local `AmbientPressure` (pressure in Pascals, air density, and scale height) derives directly from column gas amounts, molar masses, temperature, and planetary gravity. Pressure differences between neighbors, combined with latitude Coriolis deflection, produce a `WindVector` (`east_ms`, `north_ms`) that moves gases across cells while conserving total mass.
-- *Terrain geometry and geological vents:* Each cell stores an explicit `TerrainProfile` with normalized `SurfaceCover` shares (deep ocean, shallow water, lowland, highland, alpine), an `UnevennessHistogram` (flat, rolling, rugged, steep slopes), structural `shelter_cover`, and steady hydrothermal `H2`/`CO2` vent inflows that nourish early life.
-- *Ozone, UV shielding, and greenhouse balance:* Oxygen feeds into the Chapman ozone cycle (`3 O2 <-> 2 O3`) @src:chapman-1930-ozone, and the ozone column filters incoming UV exponentially via Beer–Lambert absorption into `UvState` and a readable `UvShieldingLevel`. Free `O2` also oxidizes atmospheric methane (`CH4 + 2 O2 -> CO2 + 2 H2O`), tying biological gas release directly to greenhouse warming, heat diffusion across neighbors, and breakdown of dead organic matter.
+- *Orbital solar insolation:* Latitude, day length, and axial tilt determine incident sunlight (`light`) and top-of-atmosphere ultraviolet flux (`toa_uv_wm2`).
+- *Atmospheric composition, Moore diffusion, and normalized wind advection:* Each cell tracks explicit `Atmosphere` quantities for `O2`, `CO2`, `CH4`, `H2O`, `O3`, `N2`, and `H2`, plus optional custom gases (`CustomGasId`). Gases diffuse conservatively across the 8 neighbors weighted by $1$ on cardinal edges and $1 slash sqrt(2)$ on diagonals. Local `AmbientPressure` (surface pressure $P$ in Pascals, air density $rho_"air"$, and scale height) derives from column mass, molar mass, temperature, and gravity $g$. Crucially, wind acceleration is driven by *normalized relative pressure gradients* $nabla P slash P_"center"$ combined with latitude Coriolis deflection, preventing the `±35 m/s` velocity saturation observed when scaling raw Pascal differences directly.
+- *Closed biogeochemical and thermodynamic loops:* Long deep-time runs (5,000+ ticks) require bounded atmospheric mass and temperature rather than artificial hard clamps that erase climate--biosphere feedbacks:
+  + *Temperature-dependent silicate weathering sink:* Hydrothermal `CO2` injection is balanced by a weathering and carbon-burial sink $-gamma_w ["CO"_2] exp((T - T_0) slash T_w)$, creating a self-regulating habitable steady state (while remaining toggleable via `weathering_enabled = false` for exact closed-transport verification tests).
+  + *Gravity-scaled `H2` escape and Clausius–Clapeyron `H2O` cap:* Light molecular hydrogen escapes to space proportionally to planetary thermal velocity relative to surface gravity $g$, and atmospheric water vapor is bounded by a temperature-dependent saturation curve mimicking Clausius–Clapeyron condensation.
+  + *Ozone, UV shielding, and radiative greenhouse balance:* Oxygen feeds the Chapman ozone cycle (`3 O2 <-> 2 O3`) @src:chapman-1930-ozone, whose column attenuates incoming UV exponentially via Beer–Lambert absorption (`UvState`, `UvShieldingLevel`). Free `O2` oxidizes methane (`CH4 + 2 O2 -> CO2 + 2 H2O`), tying biological gas release to greenhouse warming, thermal diffusion, and strict mortality-only recycling into `organic_matter`.
+- *Terrain geometry and proportional substrate conservation:* Each cell stores a `TerrainProfile` (`SurfaceCover`, `UnevennessHistogram`, `shelter_cover`, and hydrothermal `H2`/`CO2` vents). When multiple species draw from the same abiotic pool, cell-level demand scaling prorates consumption whenever total demand exceeds available supply, enforcing strict stoichiometric conservation regardless of species ordering.
 
-== Population Distributions and Evolutionary Mechanics
+== Universal Trait Space, Metabolic Scaling, and Evolutionary Mechanics
 
-To let populations adapt gradually, exchange genes during migration, and split into new species over time, the core evolutionary mechanics live directly in `pbma-core`.
+To bridge microbial origins, pelagic macrofauna, terrestrial colonization, and endothermic flight inside one continuous state space, the framework pairs a 13-axis biophysical trait manifold with MTE-grounded parameter reduction and quantitative-genetic dynamics.
 
-=== Population State and Trait Distributions
+=== MTE Allometric Parameter Reduction (`AllometricBaseParams`)
 
-Each cell holds a sorted list of `(SpeciesId, Population)` entries. Rather than forcing every member of a species across the whole planet to share identical traits, each local `Population` acts like a small regional group (a local distribution) storing:
-- `amount`: local biomass (`PositiveF64`),
-- `trait_mean_offset`: how far the local average shifts from the species' main traits (`TraitVector`),
-- `trait_variance`: how much trait spread exists locally to fuel natural selection (`TraitVector`), and
-- `neutral_drift`: four neutral genetic markers that drift randomly over time to track reproductive isolation (`NeutralDrift`).
-
-=== Gene Flow via Exact Gaussian-Mixture Mixing
-
-When individuals migrate into a cell that already holds the same species, the framework merges the incoming and resident groups using exact mixture statistics. For resident biomass $N_1$ (mean $mu_1$, variance $sigma_1^2$) and incoming biomass $N_2$ (mean $mu_2$, variance $sigma_2^2$, total $N = N_1 + N_2$), the combined mean and variance follow the law of total variance:
+Rather than tuning over a hundred independent constants across pathways and biomechanics, biological rates derive from eight fundamental `AllometricBaseParams` grounded in the Metabolic Theory of Ecology (MTE) @src:brown-2004-mte, Dynamic Energy Budget (DEB) theory @src:kooijman-2010-deb, and the Madingley General Ecosystem Model @src:harfoot-2014-madingley. Individual metabolic demand scales with body mass $M$ (in kg) and temperature $T$ (in K) as
 $
-  mu_"new" = frac(N_1 mu_1 + N_2 mu_2, N)
+  B(M, T) = b_0 M^(3 slash 4) exp(-frac(E_a, k_B T))
+$ <eq:mte-metabolic-rate>
+Dividing by $M$ yields mass-specific basal maintenance, generation turnover, and evolutionary rate scaling proportionally to $M^(-1 slash 4) exp(-E_a slash (k_B T))$. Thermal inertia, dispersal speed, and optimal predator--prey body-mass ratios likewise derive directly from $(M, T)$ and planetary gravity $g$, collapsing free biological constants onto physical master parameters.
+
+=== The 13 Universal Biophysical Traits and Tier 1 Threshold Gating
+
+Each species occupies a shared $RR^13$ continuous manifold (`CoreTrait`) spanning 20 orders of magnitude in body mass:
++ `LogBodyMass` ($log_(10) M in [-15, 5]$ kg, from $10^(-15)$ kg microbes to $10^5$ kg megafauna),
++ `OptimalTemperatureK` ($[180, 400]$ K),
++ `TemperatureToleranceK` ($[1.5, 60]$ K),
++ `EndothermyEffort` ($[0, 1]$, metabolic thermoregulation),
++ `ChemotrophyEffort` ($[0, 1]$, inorganic/methane/`H2` redox metabolism),
++ `PhototrophyEffort` ($[0, 1]$, solar harvesting from anoxygenic to oxygenic),
++ `HeterotrophyEffort` ($[0, 1]$, detrital uptake from fermentation to aerobic respiration),
++ `PredationEffort` ($[0, 1]$, active heterotrophic capture),
++ `AerobicRedox` ($[0, 1]$, anaerobic tolerance to obligate oxidative metabolism),
++ `DefenseInvestment` ($[0, 1]$, cell walls, ROS/UV defense, scales, and armor),
++ `SurfaceExchange` ($[0, 1]$, membrane area, gills, lungs, plumage, and wings),
++ `LocomotorPower` ($[0, 1]$, flagella, fins, limbs, and flight power), and
++ `MediumAffinity` ($[-1, 1]$, aquatic $-1$ to terrestrial/aerial $+1$).
+
+Under *Tier 1 biophysical threshold gating*, macroscopic capabilities unlock smoothly when physical prerequisites are satisfied: macrofauna (`LogBodyMass > -6`) require ambient `O2` paired with `AerobicRedox`; terrestrial life (`MediumAffinity > 0`) incurs UV damage unless ozone or `DefenseInvestment` shields it alongside gravitational support cost; and gliding/flight emerges when `SurfaceExchange * rho_air / (M * g)` and `LocomotorPower` cross aerodynamic thresholds. Dynamically spawning new unlabeled `CustomTraitId` axes during a run (*Tier 2*) is intentionally not mixed into hand-written biophysical rules because mechanistic physics cannot assign physical meaning to arbitrary unlabeled dimensions; instead, arbitrary-$D$ unlabeled `CustomTraitId` vectors are evaluated directly in the rule-free RL track below.
+
+=== Population Distributions, Exponential Integration, and Gene Flow
+
+Each cell holds a sorted list of `(SpeciesId, Population)` demes representing local Gaussian trait distributions with `amount` ($N$, biomass), `trait_mean_offset` ($Delta mu$), `trait_variance` ($sigma^2$), and four `NeutralDrift` loci. To preserve strict positivity without Euler overshoot or subnormal "zombie demes" (`1e-300`), local biomass integrates in log-space over ecological step $Delta t_"eco"$:
+$
+  N_(t+1) = N_t exp("clamp"(r dot Delta t_"eco", -2.5, 1.5))
+$ <eq:exp-biomass-update>
+where $r approx ln W$ is the net per-capita Malthusian growth rate. Any deme falling below `extinction_floor = 1e-4` is pruned cleanly. When migrating individuals join a resident deme of the same species, `merge_gene_flow` combines them using exact Gaussian-mixture statistics (law of total mean and variance):
+$
+  mu_"new" = frac(N_1 mu_1 + N_2 mu_2, N_1 + N_2)
 $
 $
-  sigma_"new"^2 = frac(N_1 (sigma_1^2 + (mu_1 - mu_"new")^2) + N_2 (sigma_2^2 + (mu_2 - mu_"new")^2), N)
+  sigma_"new"^2 = frac(N_1 (sigma_1^2 + (mu_1 - mu_"new")^2) + N_2 (sigma_2^2 + (mu_2 - mu_"new")^2), N_1 + N_2)
 $
-As a result, mixing two differently adapted groups naturally widens local trait spread, giving evolution fresh material without artificial randomness.
+Mixing differently adapted subpopulations naturally widens local standing variance without artificial noise.
 
-=== Lande–Fisher Selection and Genetic Drift
+=== Lande–Fisher Selection, Coevolutionary Gradients, and SPSA
 
-In every tick, `pbma-core` measures how small trait changes ($plus.minus epsilon$) affect growth through the `EnvironmentInteraction` port to estimate fitness slopes $partial W slash partial z_k$. Following Lande's and Price's equations @src:lande-1979 @src:price-1970, the local mean trait moves in the direction of higher fitness, scaled by current trait variance $sigma_k^2$ and the species' body-size reproduction factor $M^(-1 slash 4)$:
+Following Fisher @src:fisher-1930, Price @src:price-1970, and Lande @src:lande-1979, local trait means shift proportionally to standing variance $sigma_k^2$, the MTE rate factor $M^(-1 slash 4)$, and the gradient of the Malthusian growth rate $r approx ln W$:
 $
-  Delta mu_k prop M^(-1 slash 4) dot sigma_k^2 dot frac(partial W, partial z_k)
-$
-Small populations experience stronger random genetic drift scaling as $1 slash sqrt(N)$ on both active traits and neutral markers. Natural selection trims excess spread toward an optimum, mutations slowly refill variance, and rare random trait jumps allow lineages to cross into newly viable metabolic pathways.
+  Delta mu_k prop M^(-1 slash 4) dot sigma_k^2 dot frac(partial r, partial z_k)
+$ <eq:lande-selection>
+Standing variance $sigma_k^2$ updates via stabilizing/disruptive curvature $partial^2 r slash partial z_k^2$, mutational replenishment, and genetic drift scaling as $1 slash sqrt(N)$, alongside rare structural trait jumps. Crucially, `pbma-core` evaluates selection gradients over *both* `EnvironmentInteraction` and focal `SpeciesInteraction` (`include_species_interaction_gradient = true`), ensuring that predation, `DefenseInvestment`, and defensive `LogBodyMass` experience genuine coevolutionary selection rather than paying pure maintenance costs.
 
-=== Family Tree (Phylogeny) and Speciation Thresholds
+To keep all interaction ports black-box and pluggable without requiring hand-written Jacobians, `EvolutionConfig` supports two derivative estimators (paired with optional `microevolution_stride`):
+- *`CentralFiniteDiff`:* perturbs each active trait axis $plus.minus epsilon$, requiring $1 + 2 D$ fitness evaluations per deme for exact axis-aligned partial derivatives.
+- *`SpsaPerturbation`:* uses Spall's Simultaneous Perturbation Stochastic Approximation @src:spall-1992-spsa, perturbing all $D$ dimensions simultaneously along a random Rademacher vector $bold(Delta) in {-1, +1}^D$ with only *two* evaluations independent of dimension $D$:
+  $
+    hat(g)_k = frac(r(bold(z) + c bold(Delta)) - r(bold(z) - c bold(Delta)), 2 c Delta_k)
+  $ <eq:spsa-gradient>
 
-In this framework, a species is a branch of populations that remain genetically close enough to mix. `World` keeps a complete `PhylogeneticTree` holding every living and extinct `LineageNode` (`id`, `name`, `parent`, `children`, `spawn_tick`, `extinct_tick`, centroid traits and drift markers, and `SpeciationCause`).
+=== Speciation, Compatibility Tiers, and Distribution-Aware Phylogenetics
 
-Inspired by Dobzhansky–Muller genetic incompatibilities @src:orr-1995-incompatibilities @src:coyne-orr-2004-speciation, when a local group drifts far enough from its species center (`speciation_threshold`)—or when competing pressures split local trait variance past `disruptive_variance_threshold`—the kernel creates a new child `SpeciesId`, moves or splits the diverged group cleanly, and resets its local offset around the new centroid. Distance along the family tree branches (patristic distance) and trait differences sort any pair of species into four clear compatibility levels (`CompatibilityRegime`): `SameSpecies`, `Hybridizable`, `HorizontalGeneTransfer`, and `Isolated`.
+Inspired by Dobzhansky–Muller incompatibilities @src:orr-1995-incompatibilities @src:coyne-orr-2004-speciation, when a local deme diverges past `speciation_threshold` or disruptive variance exceeds `disruptive_variance_threshold`, the kernel splits a daughter `SpeciesId` into `PhylogeneticTree` and slowly recenters living species centroids (`centroid_recenter_rate`) so long-horizon turnover continues without freezing. `CompatibilityRegime` classifies lineage pairs into four tiers (`SameSpecies`, `Hybridizable`, `HorizontalGeneTransfer`, and `Isolated`), where both `Hybridizable` and `HorizontalGeneTransfer` are currently operationalized as microbial horizontal gene transfer (HGT) of beneficial trait offsets.
+
+Rather than recording only static birth-time centroids, each `LineageNode` maintains live biomass-weighted $(bold(mu)_s (t), bold(sigma)_s^2 (t))$, neutral drift markers, and cumulative phenotypic path length $ell_s$, and exports proper bifurcating Newick trees with selectable `BranchLengthMode` (`ChronogramTicks`, `PhenotypicPath`, `NeutralDrift`). Continuous-distribution tree inference compares three pairwise metrics across extant Gaussian populations $cal(N)(bold(mu)_a, "diag"(bold(sigma)_a^2))$:
++ *Variance-Scaled Euclidean:* centroid distance standardized by global trait variance.
++ *Bhattacharyya and Hellinger Distance:* from the closed-form diagonal Gaussian Bhattacharyya divergence $D_B$ @src:bhattacharyya-1943, the *Hellinger distance* $D_H = sqrt(1 - exp(-D_B)) in [0, 1]$ captures both mean divergence and niche-breadth overlap while satisfying all metric axioms.
++ *2-Wasserstein Distance ($W_2$):* Euclidean distance over standardized $(bold(mu), bold(sigma))$ pairs.
+
+Because mass-specific evolutionary rates scale as $M^(-1 slash 4)$ and violate a strict molecular clock, we reconstruct trees using *Neighbor-Joining (NJ)* @src:saitou-nei-1987-nj alongside *UPGMA* as an ultrametric baseline. Inferred trees are audited against the exact genealogical `PhylogeneticTree` using cophenetic correlation, normalized unrooted Robinson–Foulds distance, *Faith's Phylogenetic Diversity (PD)* @src:faith-1992-pd, and *convergent-evolution detection* @src:felsenstein-1985-pcm (pairs with small phenotypic $D_H$ despite large genealogical patristic distance).
 
 == Mandatory Evolutionary Trade-Offs (Preventing a "God Species")
 
-Without limits, evolution would quickly favor an unrealistic "Darwinian Demon" @src:law-1979-demon that runs every metabolism, shrugs off UV and oxygen, and survives every climate at zero cost. Five rules in the interaction adapters prevent this:
+Five physical constraints in the mechanistic adapters prevent unrealistic "Darwinian Demons" @src:law-1979-demon:
 
-+ *Convex proteome maintenance cost:* Following the principle of allocation @src:levins-1968 @src:stearns-1989-tradeoffs, carrying multiple metabolic enzymes and heavy defenses $w_k$ increases baseline upkeep faster than linearly:
++ *Convex proteome allocation budget:* Following the principle of allocation @src:levins-1968 @src:stearns-1989-tradeoffs, carrying multiple metabolic and functional investments $w_k$ imposes superlinear maintenance cost:
   $
     C_"maint" = sum_k alpha_k w_k^gamma, quad gamma approx 1.75 > 1
   $
-  A bloated generalist carrying idle machinery is therefore beaten by lean specialists inside any steady niche.
-+ *Area-conserving temperature curve:* Following Huey and Kingsolver @src:huey-kingsolver-1989, widening `temperature_tolerance_k` reduces peak efficiency at the optimum so the total area under the thermal curve stays bounded. Specialists dominate steady climates, while generalists survive fluctuating regions.
-+ *Limited nutrients and mass balance:* Following Liebig's law of the minimum @src:liebig-1840, growth stops when the scarcest local input (`CO2`, `H2`, `O2`, `H2O`, light, or organic matter) runs out, and dying biomass recycles back into `organic_matter`.
-+ *Oxidative stress barrier:* Water-splitting photosynthesis generates harmful intracellular reactive oxygen species (ROS), hurting growth until `oxidative_defense` is raised alongside it.
-+ *Body-mass scaling:* Following Kleiber @src:kleiber-1932 and West et al. @src:west-1997-allometry, larger `body_mass` ($M$) slows reproduction ($M^(-1 slash 4)$) and increases upkeep, while helping organisms resist cold and outmatch smaller prey.
+  so lean specialists outcompete bloated generalists in any stable niche.
++ *Area-conserving thermal performance:* Following Huey and Slatkin @src:huey-slatkin-1976 and Huey and Kingsolver @src:huey-kingsolver-1989, widening `TemperatureToleranceK` lowers peak efficiency at `OptimalTemperatureK` to conserve the area under the thermal performance curve.
++ *Stoichiometric limitation:* Per Liebig's law of the minimum @src:liebig-1840, biomass synthesis is capped by the scarcest local substrate and proportional cell demand, and dead biomass recycles into `organic_matter`.
++ *Oxidative stress barrier:* Oxygenic phototrophy creates harmful intracellular ROS until `DefenseInvestment` co-evolves alongside it.
++ *Allometric scaling:* Under MTE @src:brown-2004-mte, larger `LogBodyMass` slows turnover ($M^(-1 slash 4)$) while improving thermal inertia and predation advantage.
 
-== Measuring Species Diversity
+== Measuring Spatial and Abundance-Weighted Biodiversity
 
-As illustrated in @tbl:example-beta-gamma-alpha-calculation of @chp:ecosystem-diversities, counting pairwise differences between $n$ ecosystems grows as $vec(n, 2)$. Instead, @eq:beta-gamma-alpha-relation defines Whittaker's multiplicative turnover between mean local richness ($alpha$) and global richness ($gamma$) @src:whittaker-alpha-beta-diversity @src:whittaker-vegetation-1960, giving a single planet-wide differentiation score to test @chp:hypothesis:
+As illustrated in @tbl:example-beta-gamma-alpha-calculation of @chp:ecosystem-diversities, pairwise ecosystem comparisons scale quadratically. Instead, @eq:beta-gamma-alpha-relation defines Whittaker's multiplicative turnover @src:whittaker-alpha-beta-diversity @src:whittaker-vegetation-1960. Explicitly, a species counts toward local cell richness $alpha_c$ whenever its local biomass exceeds `extinction_floor = 1e-4`, $alpha$ is the mean richness across inhabited cells, and global richness $gamma$ counts species exceeding `extinction_floor` in at least one cell:
 $
   beta = gamma slash alpha
 $ <eq:beta-gamma-alpha-relation>
-This ratio exhibits two clear boundary regimes:
-- *Minimum differentiation ($beta = 1$):* Every local ecosystem contains essentially the same species as the global pool ($alpha = gamma$), confirming global homogenization by generalists.
-- *Maximum differentiation ($beta = N$):* $N$ isolated ecosystems share zero species in common ($gamma = alpha times N$), indicating complete regional specialization.
-
-Because presence-only richness treats a community with balanced shares identically to one where a single species accounts for 99% of all biomass, the telemetry layer also evaluates two abundance-weighted indices over global relative species shares $p_i = N_i slash sum_(j=1)^S N_j$ (for $S$ live species with $N_i > 0$):
-- *Shannon Diversity Index ($H'$)* @src:shannon-1948: measures information entropy in nats, equaling $0$ when one species dominates completely and $ln S$ when all $S$ species have equal biomass:
+This ratio spans two boundary regimes: *global homogenization* ($beta -> 1$, $alpha approx gamma$) and *complete regional specialization* ($beta -> N$ across $N$ disjoint communities). Because presence-only counts treat rare and dominant species equally, telemetry also records two abundance-weighted indices over global biomass shares $p_i = N_i slash sum_(j=1)^S N_j$:
+- *Shannon Diversity Index ($H'$)* @src:shannon-1948:
   $
     H' = -sum_(i=1)^S p_i ln p_i
   $ <eq:shannon-diversity>
-- *Gini--Simpson Diversity Index ($D_"GS"$)* @src:simpson-1949: gives the probability that two individuals sampled independently at random belong to different species, bounded in $[0, 1 - 1 slash S]$:
+- *Gini--Simpson Diversity Index ($D_"GS"$)* @src:simpson-1949:
   $
     D_"GS" = 1 - sum_(i=1)^S p_i^2
   $ <eq:simpson-diversity>
 
-== Architectural Separation of Interaction Rules and Agent Control <approaches-agent-control>
+== Architectural Separation of Interaction Rules and Adaptive Control <approaches-agent-control>
 
-Rather than routing all ecological dynamics through a single monolithic behavior hook, the refactored architecture separates organism–environment physics from organism–organism behavioral interactions behind strictly typed kernel ports:
+The refactored architecture cleanly isolates `pbma-core` (planetary physics, trait evolution, phylogeny, and strided phylogeny-separated `TRACE_FORMAT_VERSION = 3` CBOR traces) from pluggable biological interaction ports.
 
-=== `env <-> species` and Migration: Mechanistic Rule-Based Adapters
+=== Stage 1: Empirical Evaluation of Typed Decision Models (`laya-rs`) <laya-protocol>
 
-Interactions between organisms and their abiotic environment (`EnvironmentInteraction`, implemented in `pbma-sim` as `BiochemicalEnvInteraction`) and spatial dispersal (`MigrationPolicy`, implemented as `BiomechanicsMigration`) are intentionally kept *explicit and deterministic* (RQ2). Metabolism is governed directly by enzyme stoichiometry, thermal kinetics, and mass conservation, while dispersal combines overcrowding and habitat gradients with terrain traversability and continuous aerodynamic wind coupling. Keeping this boundary purely physical prevents uncontrolled mass or energy leaks and allows atmospheric outputs to be compared transparently against geochemical expectations such as the Great Oxidation Event.
+To test RQ1 and RQ3 before designing Stage 2, we evaluated non-autoregressive "System 1" typed decision models via `laya-rs` @src:laya-rs running Laya (`convaiinnovations/laya`) @src:laya (with JevK5 @src:jevk5 noted only as an earlier open-weight candidate not evaluated in this thesis) as a drop-in controller for non-evolutionary single-trait growth. Each `(cell, species)` state is serialized as a rounded JSON object (`EcoStateFeatures`: `species`, `temp_k`, `opt_temp_k`, `temp_diff_k`, `temp_z`, `light`, `pop`, `total_pop`, `crowd_ratio`, `growth_trait`) paired with a five-level ordinal `QType::Score` prompt spanning `r_0 = -0.08` (*strong decline*), `r_1 = -0.02` (*mild decline*), `r_2 = 0.00` (*equilibrium*), `r_3 = +0.08` (*moderate growth*), and `r_4 = +0.20` (*strong growth*), decoded via expectation $hat(r) = sum_(i=0)^4 p_i r_i$ and $Delta N = N dot hat(r)$.
 
-=== `species <-> species`: Pluggable Port for Future MARL Control
+We benchmarked three progressive stages against a held-out reference surface: (1) *zero-shot baseline* inference, (2) *RLCD fine-tuning* via `laya::Trainer` measuring regression $R^2$ and Expected Calibration Error (ECE) @src:guo-calibration-2017, and (3) *knowledge distillation* @src:hinton-2015-distillation into a 64-tree `smartcore` @src:smartcore Random Forest regressor @src:breiman-random-forests-2001 over 13-dimensional feature vectors (adding `tolerance_k`, `o2`, `co2`, and `crowding_thresh`). As shown in the Stage 1 benchmark, executing a 421M-parameter transformer per `(cell, species, tick)` (`~2.9 s` uncached on CPU) is prohibitive for cellular automata, yields poor zero-shot fit ($R^2 approx -0.01$) and severe miscalibration, and couples decisions to fixed English JSON field names. Consequently, `crates/pbma-laya` is retained as a Stage 1 benchmark artifact outside the active workspace.
 
-Inter-species interactions (`SpeciesInteraction`, currently implemented in `pbma-sim` as `EcologicalSpeciesInteraction` for niche-overlap competition and allometric predation) are isolated behind their own kernel port. This separation is designed explicitly as the integration boundary where future Multi-Agent Reinforcement Learning (MARL) controllers can replace hand-crafted behavioral rules without risking violations of physical mass conservation or abiotic thermodynamics.
+=== Stage 2: Non-DL Predictability-Reward RL on Arbitrary Unlabeled Traits
 
-In such decentralized MARL extensions, biological agents lack an externally specified global reward and can instead be guided by intrinsic motivation signals—such as prediction-error curiosity (exploring uncertain ecological states) and social-influence rewards (favoring actions that predictably shape the responses of co-occurring species, fostering emergent predator–prey or symbiotic roles). Crucially, the framework architecture decouples training from runtime execution: behavioral models can be trained offline and deployed behind the same port interface as fast, deterministic surrogates without modifying the simulation kernel.
+To eliminate hand-coded `EnvironmentInteraction` and `SpeciesInteraction` formulas without inheriting Stage 1's transformer latency or semantic trait-label coupling, Stage 2 introduces rule-free reinforcement learning over *arbitrary unlabeled `CustomTraitId` vectors* $bold(z)_i in RR^D$. Each agent (local species deme $i$) receives an intrinsic reward grounded in homeostatic RL @src:homeostatic-rl, surprise minimization @src:berseth-2021-smirl @src:suri-2022-emix, social influence @src:jaques-2019-social-influence, and predictive information @src:ay-2008-predictive-info @src:der-martius-2012-playful.
 
-=== Empirical Evaluation and Exclusion of Typed-Decision Neural Models (`laya-rs`) <laya-protocol>
+*Avoiding the Dark Room / Extinction Degeneracy:* Rewarding raw negative prediction error $-\|hat(bold(x))_(-i,t+1) - bold(x)_(-i,t+1)\|^2$ fails immediately: an agent maximizes predictability by driving co-occurring peers to extinction ($0 -> 0$) or freezing all ecological interaction. To prevent this trivial collapse, we enforce a minimal `ThermodynamicFloor` (bounded cell energy budget and mass-conserving trophic transfer efficiency $eta$) and combine *homeostatic survival* $u_"homeo"(N_i)$ with *Predictive Information*—the log-ratio of Welford marginal variance $sigma_("marg", j)^2$ to online Recursive Least Squares (RLS) conditional prediction-error variance $sigma_("cond", j)^2$:
+$
+  R_i(t) = w_"surv" u_"homeo"(N_i) + w_"PI" dot frac(1, 2) sum_j ln frac(sigma_("marg", j)^2 + epsilon, sigma_("cond", j)^2 + epsilon) - w_"cost" ||bold(a)_i||^2
+$ <eq:predictive-info-reward>
+Here, driving the ecosystem to a static or dead state collapses $sigma_("marg", j)^2 -> 0$ alongside $sigma_("cond", j)^2$, eliminating the predictive-information gain, whereas thriving, law-like coexistence yields high conditional predictability relative to rich marginal dynamics.
 
-To test RQ1 and RQ3 empirically before finalizing the evolutionary architecture, we evaluated small, non-autoregressive "System 1" typed-decision models—specifically JevK5 @src:jevk5 and Laya (`convaiinnovations/laya`) @src:laya executed natively in Rust via `laya-rs` @src:laya-rs—as a drop-in controller for non-evolutionary single-trait population growth. Custom RL training over the full planetary grid was skipped early on because ecological interactions lack a natural single-agent reward signal and training loops would dominate implementation effort over system dynamics.
+We implement and benchmark three pure-Rust (`#![deny(unsafe_code)]`) non-DL controllers @src:sutton-barto-2018 behind the kernel ports:
++ *`Bilinear-NES`:* Parameterizes environment coupling as $bold(e)^top W_e bold(z)_i$ and species coupling as $bold(z)_i^top W_"sym" bold(z)_j + bold(z)_i^top (A - A^top) bold(z)_j$ trained via Natural Evolution Strategies. The skew-symmetric term $A - A^top$ enforces exact antisymmetric (predator--prey / donor--recipient) conservation by construction and scales effortlessly across arbitrary unlabeled dimensions $D$.
++ *`RFF-AC`:* Maps unlabeled `(z_i, z_j, e)` inputs through deterministic Random Fourier Features $bold(phi)(bold(x)) = sqrt(2 slash M) cos(Omega bold(x) + bold(b))$ feeding a linear Actor-Critic updated online at microsecond cost.
++ *`Tile-Q`:* Applies CMAC tile-coded tabular Q-learning over permutation- and label-invariant trait geometry (`||z_i - z_j||`, dot product `z_i · z_j`, biomass ratio, and crowding) to select discrete interaction modes.
 
-To couple `laya-rs` @src:laya-rs to the baseline `PopulationBehavior` port in a compact, inspectable manner, each `(cell, species)` decision is encoded as a rounded JSON state object (`EcoStateFeatures`) containing ten domain fields: `species` (lineage name), `temp_k` (ambient temperature), `opt_temp_k` (species optimum), `temp_diff_k` ($T - T_"opt"$), `temp_z` ($|T - T_"opt"| slash T_"tol"$), `light` (normalized irradiance in $[0, 1]$), `pop` (local focal population), `total_pop` (sum of all species in the cell), `crowd_ratio` ($N slash C_"thresh"$), and `growth_trait` (intrinsic growth rate). This state is paired with a single five-level ordinal `QType::Score` question asking *"Given the local cell environment and species traits, what is the net per-capita population growth level this tick?"* over five ordered response anchors $r_0, dots, r_4$:
+=== Architectural Trade-Offs and Deferred Deep RL Roadmap (ADR-7 to ADR-14)
 
-+ Level 0 (`-0.08`): *strong decline* (severe temperature mismatch, darkness, or extreme overcrowding)
-+ Level 1 (`-0.02`): *mild decline* (suboptimal temperature or high crowding pressure)
-+ Level 2 (`0.00`): *equilibrium* (births balance deaths near carrying capacity)
-+ Level 3 (`+0.08`): *moderate growth* (favorable temperature, adequate light, moderate density)
-+ Level 4 (`+0.20`): *strong growth* (optimal temperature, high light, low crowding)
-
-Given the calibrated softmax probabilities $p_0, dots, p_4$ returned by Laya, the decoded per-capita net growth rate is the expectation $hat(r) = sum_(i=0)^4 p_i r_i$, yielding a deterministic population delta $Delta N = N dot hat(r)$. Because general-purpose checkpoints are not trained on ecological dynamics, three progressive stages are evaluated against a held-out reference surface:
-(1) *zero-shot baseline* inference,
-(2) *RLCD domain fine-tuning* via `laya::Trainer` (REINFORCE with Gaussian logit exploration and group-mean baselines maximizing a strictly proper scoring rule @src:laya-rs), measuring regression accuracy and Expected Calibration Error (ECE) @src:guo-calibration-2017, and
-(3) *classical ML distillation* into a 64-tree Random Forest regressor @src:breiman-random-forests-2001 (`smartcore` @src:smartcore) over 13-dimensional `EcoStateFeatures` vectors (adding `tolerance_k`, `o2`, `co2`, and `crowding_thresh`) to replace multi-second transformer forward passes with microsecond tree evaluation.
-
-As reported in the empirical benchmark, invoking a 421M-parameter transformer per `(cell, species, tick)` proved orders of magnitude too slow for spatial cellular automata (`~2.9 s` per uncached query on CPU) and exhibited near-zero zero-shot continuous fit ($R^2 approx -0.01$). Consequently, `crates/pbma-laya` is retained strictly as an empirical benchmark for RQ1/RQ3 and excluded from the refactored evolutionary workspace, concentrating the active simulation core on the physically grounded trait-distribution architecture described above.
+The Stage 2 design reflects a coherent set of architectural trade-offs (documented as ADR-7 through ADR-14): closing biogeochemical loops rather than imposing artificial clamps (ADR-7); incorporating `SpeciesInteraction` in Lande–Fisher gradients with selectable FD/SPSA estimators (ADR-8); deriving rates from `AllometricBaseParams` (ADR-9); adopting Tier 1 universal 13-axis gating while reserving unlabeled `CustomTraitId` axes for RL (ADR-10); using Hellinger + NJ over live trait distributions (ADR-11); separating `PhylogeneticTree` into strided `TRACE_FORMAT_VERSION = 3` CBOR frames (ADR-12); and validating predictability-reward RL via fast non-DL controllers in pure Rust (ADR-13). Full neural MARL (permutation-invariant Deep Sets or pairwise GNNs coupled with a forward world model and CTDE PPO) is deliberately deferred to future work (ADR-14), while `pbma-core` already exposes sequential `&mut` policy hooks between ticks on `TickDriver`, stateless `CellRng`, and neighbor-biomass context so GPU-accelerated neural policies can drop in without altering the kernel.

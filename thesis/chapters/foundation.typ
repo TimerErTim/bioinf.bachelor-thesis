@@ -14,9 +14,11 @@ Tierra, introduced by Thomas S. Ray @src:ray-1991-tierra, simulates self-replica
 
 Inspired by Tierra (@tierra-introduction), the Avida platform @src:ofria-wilke-2004-avida places digital organisms on a two-dimensional spatial grid where each organism executes inside its own isolated virtual CPU. Unlike Tierra's shared memory space, Avida links reproduction speed to an organism's ability to perform Boolean logic operations on numbers supplied by the environment, functioning as an analog of digital metabolism. Spatial localization prevents a single dominant mutant from instantly sweeping the entire world and allows distinct niches to coexist across the grid.
 
-=== Tangled Nature and Multi-Level Macroevolution
+=== Tangled Nature and Open-Ended Evolution
 
 While Tierra and Avida focus on self-replicating code, ecological models such as the Tangled Nature (TaNa) framework @src:christensen-2002-tana abstract organisms to bit-string genotypes whose reproduction probability depends on an interaction matrix with all currently co-occurring species. This feedback produces punctuated equilibria: long, stable ecological configurations interrupted by abrupt restructuring and extinction cascades. More recently, Latorre et al. @src:macroevolutionary-trends-2025 proposed a bottom-up multi-level framework connecting local organismal traits to macroevolutionary richness and turnover curves, reinforcing the value of mechanistic models that bridge microevolution and global patterns.
+
+A central challenge across all such systems is *open-ended evolution* (OEE)—the ability of a simulation to keep generating novel, adaptive forms over long horizons without converging to a static equilibrium @src:bedau-2000-oee. Bedau et al. @src:bedau-2000-oee distinguish bounded microevolutionary optimization from genuine evolutionary novelty and highlight the need for quantitative lineage-activity metrics and physical environmental coupling rather than fixed fitness functions.
 
 == Population-Based vs. Agent-Based Ecological Modeling
 
@@ -24,25 +26,27 @@ While Tierra and Avida focus on self-replicating code, ecological models such as
 
 Traditional mathematical ecology builds on coupled ordinary differential equations such as the Lotka–Volterra predator–prey equations @src:lotka-1925 @src:volterra-1926. By tracking only global species totals, these population-based models (PBMs) capture oscillations, carrying capacities, and equilibrium stability cleanly and cheaply. However, classical well-mixed equations ignore spatial structure, local resource depletion, and variation among subpopulations living in different climates.
 
-=== Agent-Based Modeling and Reinforcement Learning
+=== Agent-Based Modeling, Reinforcement Learning, and Distillation
 
-Agent-based modeling (ABM) resolves these limitations by representing discrete individuals on a spatial landscape, at the cost of tracking millions of entities when simulating large ecosystems. Recent ABM frameworks increasingly replace hand-crafted behavioral rules with Reinforcement Learning (RL):
+Agent-based modeling (ABM) resolves these limitations by representing discrete individuals on a spatial landscape, at the cost of tracking millions of entities when simulating large ecosystems. Recent ABM frameworks increasingly replace hand-crafted behavioral rules with Reinforcement Learning (RL) @src:sutton-barto-2018:
 
 - *Homeostatic RL* @src:homeostatic-rl formulates agent behavior around maintaining internal physiological setpoints, offering an intuitive bridge between metabolism and adaptive decision-making without external task scores.
 - *EcoTwin* @src:ecotwin-strannegard-2025 replaces hand-written animal heuristics with multi-agent reinforcement learning across alpine predator–prey–vegetation landscapes, reproducing empirical population dynamics and tipping points under heat stress and habitat degradation.
 - *PredPreyGrass* @src:predpreyggrass-madrl uses Multi-Agent Deep Reinforcement Learning (MADRL) with only sparse reproduction rewards, demonstrating that foraging, cooperation, and free-riding can emerge without explicit reward shaping.
 
+In parallel, modern machine learning explores both *knowledge distillation*—compressing slow, high-capacity teacher models into compact, fast student predictors @src:hinton-2015-distillation—and *intrinsic motivation* for multi-agent control when external rewards are missing or ill-defined. In unstable environments, Surprise Minimizing RL (SMiRL) @src:berseth-2021-smirl and its multi-agent extension EMIX @src:suri-2022-emix reward agents for keeping observations predictable relative to an online density model. Similarly, Jaques et al. @src:jaques-2019-social-influence measure *social influence* as the mutual information between one agent's action and another agent's future behavior, encouraging coordinated interactions without handcrafted rules. From dynamical-systems robotics, homeokinesis and *predictive information* @src:ay-2008-predictive-info @src:der-martius-2012-playful show that agents maximizing how well their own future state can be predicted while resisting trivial constant states self-organize into rich, responsive sensorimotor loops—preventing the degenerate "Dark Room" trap where an agent achieves zero prediction error simply by freezing or eliminating neighbors.
+
 === Reconciling Scale and Fidelity: PBMA
 
-Comparing population-based and agent-based simulations directly, Bosse et al. @src:agentbased-populationbased-2012 demonstrated that when populations are large and locally homogeneous, aggregate population models approximate the macroscopic trajectories of individual-based simulations closely while avoiding per-individual computational bottlenecks. Similarly, recent Multi-Agent Inverse Reinforcement Learning (MIRL) analyses show that aggregate dispersal and population shifts can recover the same macroscopic dynamics as individual policies. This insight motivates the *Population-Based Multi-Agent (PBMA)* representation used in this thesis: rather than simulating millions of individual organisms, each spatial cell tracks aggregated species cohorts that still interact locally with their neighbors and environment.
+Comparing population-based and agent-based simulations directly, Bosse et al. @src:agentbased-populationbased-2012 demonstrated that when populations are large and locally homogeneous, aggregate population models approximate the macroscopic trajectories of individual-based simulations closely while avoiding per-individual computational bottlenecks. Likewise, Choi and Ahn @src:choi-ahn-2025-dispersal recently showed that Multi-Agent Deep RL dispersal policies trained on local starvation signals converge to the same macroscopic spatial distributions as classical population-diffusion equations. This equivalence motivates the *Population-Based Multi-Agent (PBMA)* representation used in this thesis: rather than simulating millions of individual organisms, each spatial cell tracks aggregated species cohorts that interact locally with their neighbors and environment.
 
-== Evolutionary Theory and Physical Constraints
+== Evolutionary Theory, Metabolic Scaling, and Physical Constraints
 
 Simulating sustained biological diversification requires more than random trait mutation; without physical and energetic constraints, evolution collapses toward unrealistic optima.
 
 === Quantitative Genetics and Trait Distributions
 
-Instead of treating a species as a single static trait vector, quantitative genetics describes a local population by a trait mean and standing additive genetic variance. Following Price's covariance theorem @src:price-1970 and Lande's multivariate selection equation @src:lande-1979, the shift in a population's mean trait $overline(z)$ over one generation is proportional to its standing variance $G$ and the local fitness gradient:
+Instead of treating a species as a single static trait vector, quantitative genetics describes a local population by a trait mean and standing additive genetic variance. Grounded in Fisher's fundamental theorem and quantitative genetic theory @src:fisher-1930, Price's covariance theorem @src:price-1970, and Lande's multivariate selection equation @src:lande-1979, the shift in a population's mean trait $overline(z)$ over one generation is proportional to its standing variance $G$ and the gradient of log-fitness (the Malthusian growth rate $r approx ln W$):
 $
   Delta overline(z) = G dot frac(partial ln W, partial overline(z))
 $
@@ -53,18 +57,34 @@ Intuitively, a population can only adapt as fast as its existing variation allow
 If traits can improve without cost, selection quickly creates a *Darwinian Demon* @src:law-1979-demon—a hypothetical super-organism that reproduces maximally, survives every hazard, and thrives across all temperatures simultaneously. Real organisms are bounded by the *principle of allocation* @src:levins-1968 @src:stearns-1989-tradeoffs: finite energy and proteome capacity invested in one capability (such as stress defense or multiple metabolic pathways) cannot be spent on growth or reproduction.
 
 Two concrete physical trade-offs are especially important in spatial ecosystems:
-- *Thermal specialist–generalist trade-off:* Huey and Kingsolver @src:huey-kingsolver-1989 showed that ectotherm thermal performance curves preserve an approximately constant area under the curve. Widening the tolerable temperature range reduces peak performance at the optimum, allowing narrow specialists to outcompete broad generalists in stable climates while generalists prevail in fluctuating habitats.
+- *Thermal specialist–generalist trade-off:* Huey and Slatkin @src:huey-slatkin-1976 formalized the energetic costs and benefits of thermoregulation along environmental gradients, and Huey and Kingsolver @src:huey-kingsolver-1989 showed that ectotherm thermal performance curves preserve an approximately constant area under the curve. Widening the tolerable temperature range reduces peak performance at the optimum, allowing narrow specialists to outcompete broad generalists in stable climates while generalists prevail in fluctuating habitats.
 - *Stoichiometric limitation:* Per Liebig's law of the minimum @src:liebig-1840, biomass synthesis cannot exceed the scarcest essential substrate (such as carbon, hydrogen, electron donors, or light), enforcing strict conservation of mass between organisms and their environment.
+
+=== Metabolic Scaling, Energy Budgets, and Parameter Reduction
+
+A major risk in large mechanistic ecosystem models is parameter explosion—tuning dozens of independent constants for every taxonomic group. Two foundational metabolic theories avoid this trap by deriving vital rates from body size and temperature:
+- *Metabolic Theory of Ecology (MTE):* Building on Kleiber's $3 slash 4$-power law @src:kleiber-1932 and fractal vascular supply networks @src:west-1997-allometry, Brown et al. @src:brown-2004-mte unified individual metabolic rate across bacteria, plants, and vertebrates through a single scaling law combining body mass $M$ and absolute temperature $T$:
+  $
+    B(M, T) = b_0 M^(3 slash 4) e^(-E_a slash (k_B T))
+  $
+  where $b_0$ is a normalization constant, $E_a$ is the average activation energy of respiration, and $k_B$ is Boltzmann's constant. Dividing by $M$ yields mass-specific metabolic, mortality, and population-turnover rates proportional to $M^(-1 slash 4) e^(-E_a slash (k_B T))$: small microbes divide and evolve rapidly, whereas large organisms turn over slowly, retain heat better, and outmatch smaller prey.
+- *Dynamic Energy Budget (DEB) and General Ecosystem Models (GEM):* Kooijman's DEB theory @src:kooijman-2010-deb formalizes how organisms acquire substrates and partition assimilated energy among maintenance, growth, and reproduction under strict stoichiometric balance. Applying these universal allometric principles globally, the Madingley Model @src:harfoot-2014-madingley demonstrated that realistic trophic pyramids and biomass distributions across 14 orders of magnitude in body mass emerge from a small set of body-mass-indexed mechanistic rules rather than species-specific lookup tables.
 
 === Speciation and Genetic Incompatibilities
 
 In biological populations, new species emerge when separated groups diverge far enough that they can no longer interbreed. Under the Dobzhansky–Muller incompatibility model formalized by Orr @src:orr-1995-incompatibilities and reviewed by Coyne and Orr @src:coyne-orr-2004-speciation, mutations that work well on their own in isolated subpopulations can clash negatively when mixed back together, creating a genetic barrier as divergence grows. In a simulation, a compatibility threshold lets new species split cleanly from their parent lineage once local trait and genetic differences grow large enough.
 
-=== Exaptation and Body-Size Scaling
+=== Exaptation and Macroevolutionary Transitions
 
-Major evolutionary inventions rarely appear all at once from scratch. Gould and Vrba @src:gould-vrba-1982-exaptation coined the term *exaptation* for traits that evolve for one purpose and are later repurposed for something new—such as feathers originally helping keep small animals warm before becoming useful for gliding and flight.
+Major evolutionary inventions rarely appear all at once from scratch. Gould and Vrba @src:gould-vrba-1982-exaptation coined the term *exaptation* for traits that evolve for one purpose and are later repurposed for something new—such as insulating integument (proto-feathers) evolving for thermal regulation in small endotherms before becoming useful for aerodynamic gliding and flight.
 
-Body size also creates hard physical trade-offs. Kleiber @src:kleiber-1932 observed that total resting metabolism grows slower than body mass ($B prop M^(3 slash 4)$), and West, Brown, and Enquist @src:west-1997-allometry explained this pattern through internal branching supply networks. As a consequence, energy use and reproduction rate per unit of body mass shrink as $M^(-1 slash 4)$: small organisms multiply and adapt fast, while large organisms breed slowly but retain heat better and are harder for small predators to eat.
+== Continuous-Trait Phylogenetics and Comparative Methods
+
+Tracking macroevolution requires not only recording when lineages split, but also comparing evolutionary trees reconstructed from living traits against the true historical genealogy:
+
+- *Chronograms vs. Additive Phylograms:* A *chronogram* scales branch lengths by elapsed time (ticks), so all extant tips sit at the same distance from the root (an ultrametric tree). An *additive phylogram*, by contrast, scales branch lengths by accumulated phenotypic or genetic change. Because mass-specific evolutionary rates scale as $M^(-1 slash 4)$ @src:brown-2004-mte, lineages of different body sizes violate a strict molecular clock, making additive trees essential.
+- *Distribution-Aware Trait Distances:* When each species occupies a multivariate Gaussian trait distribution $cal(N)(bold(mu), "diag"(bold(sigma)^2))$ rather than a single point, pairwise distances must capture both centroid separation and niche-breadth overlap. The Bhattacharyya divergence $D_B$ @src:bhattacharyya-1943 yields the closed-form *Hellinger distance* $D_H = sqrt(1 - exp(-D_B)) in [0, 1]$, which satisfies all metric axioms, while the 2-Wasserstein distance $W_2$ directly compares standardized $(bold(mu), bold(sigma))$ pairs.
+- *Tree Reconstruction and Phylogenetic Diversity:* Given pairwise distances, UPGMA enforces a constant-rate ultrametric clock, whereas Saitou and Nei's *Neighbor-Joining (NJ)* algorithm @src:saitou-nei-1987-nj reconstructs unrooted additive trees accurately even when evolutionary rates vary across clades. Branching topology quality can then be audited against the true genealogy via cophenetic correlation and Robinson–Foulds distance, while macroevolutionary breadth is summarized by *Faith's Phylogenetic Diversity (PD)*—the total branch length spanning all extant taxa @src:faith-1992-pd. As Felsenstein @src:felsenstein-1985-pcm emphasized in the comparative method, species share traits through common ancestry as well as independent adaptation; comparing trait-inferred trees directly against true genealogical patristic distances makes it possible to detect true *convergent evolution* quantitatively.
 
 == Planetary Chemistry and the Great Oxidation Event
 
