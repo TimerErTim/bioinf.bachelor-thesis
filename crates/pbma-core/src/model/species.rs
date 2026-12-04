@@ -44,80 +44,72 @@ impl From<SpeciesId> for slotmap::DefaultKey {
     }
 }
 
-/// Core continuous physiological, metabolic, and biomechanical trait dimensions.
+/// Universal continuous biophysical, metabolic, and biomechanical trait dimensions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum CoreTrait {
+    /// Base-10 logarithm of individual body mass in kg (`"lbm"`, `-12.0` $\approx 1\ \mathrm{pg}$).
+    LogBodyMass,
     /// Preferred temperature in kelvin (`"ot"`).
     OptimalTemperatureK,
     /// Temperature tolerance width in kelvin (`"tt"`).
     TemperatureToleranceK,
-    /// Pigmentation / UV radiation shielding investment in `[0, 1]` (`"uvs"`).
-    UvShielding,
-    /// Antioxidant / ROS detoxification investment in `[0, 1]` (`"oxd"`).
-    OxidativeDefense,
-    /// Overcrowding dispersal threshold (`"ct"`).
-    CrowdingThreshold,
-    /// Anaerobic methanogenesis enzymatic effort in `[0, 1]` (`"mth"`).
-    MethanogenesisEffort,
-    /// Anoxygenic phototrophy enzymatic effort in `[0, 1]` (`"aph"`).
-    AnoxygenicPhototrophy,
-    /// Oxygenic water-splitting phototrophy effort in `[0, 1]` (`"oph"`).
-    OxygenicPhototrophy,
-    /// Anaerobic fermentation heterotrophy effort in `[0, 1]` (`"frm"`).
-    FermentationEffort,
-    /// Aerobic respiration heterotrophy effort in `[0, 1]` (`"aer"`).
-    AerobicRespiration,
+    /// Active metabolic thermoregulation / endothermy effort in `[0, 1]` (`"end"`).
+    EndothermyEffort,
+    /// Inorganic / lithotrophic chemotrophy effort in `[0, 1]` (`"chm"`).
+    ChemotrophyEffort,
+    /// Solar phototrophy effort in `[0, 1]` (`"pht"`).
+    PhototrophyEffort,
+    /// Organic detritus heterotrophy effort in `[0, 1]` (`"het"`).
+    HeterotrophyEffort,
     /// Active predation effort in `[0, 1]` (`"prd"`).
     PredationEffort,
-    /// Characteristic individual body mass (`"mas"`).
-    BodyMass,
-    /// Dermal / surface appendage area (insulation exaptation -> aerodynamic lift) (`"int"`).
-    IntegumentArea,
-    /// Protective armor / shell investment in `[0, 1]` (`"arm"`).
-    ArmorInvestment,
+    /// Aerobic vs. anaerobic redox coupling in `[0, 1]` (`"oxr"`).
+    AerobicRedox,
+    /// Structural, pigment/UV, and ROS/armor defense investment in `[0, 1]` (`"def"`).
+    DefenseInvestment,
+    /// Relative surface exchange / appendage area investment in `[0, 1]` (`"srf"`).
+    SurfaceExchange,
     /// Active locomotor power investment in `[0, 1]` (`"loc"`).
     LocomotorPower,
+    /// Habitat medium affinity in `[-1, 1]` (`-1` = aquatic, `+1` = terrestrial/aerial) (`"med"`).
+    MediumAffinity,
 }
 
 impl CoreTrait {
-    /// All fifteen core traits in canonical deterministic order.
-    pub const ALL: [Self; 15] = [
+    /// All thirteen universal core traits in canonical deterministic order.
+    pub const ALL: [Self; 13] = [
+        Self::LogBodyMass,
         Self::OptimalTemperatureK,
         Self::TemperatureToleranceK,
-        Self::UvShielding,
-        Self::OxidativeDefense,
-        Self::CrowdingThreshold,
-        Self::MethanogenesisEffort,
-        Self::AnoxygenicPhototrophy,
-        Self::OxygenicPhototrophy,
-        Self::FermentationEffort,
-        Self::AerobicRespiration,
+        Self::EndothermyEffort,
+        Self::ChemotrophyEffort,
+        Self::PhototrophyEffort,
+        Self::HeterotrophyEffort,
         Self::PredationEffort,
-        Self::BodyMass,
-        Self::IntegumentArea,
-        Self::ArmorInvestment,
+        Self::AerobicRedox,
+        Self::DefenseInvestment,
+        Self::SurfaceExchange,
         Self::LocomotorPower,
+        Self::MediumAffinity,
     ];
 
     /// Short canonical key used in taxon descriptors and serialized traces.
     #[must_use]
     pub const fn key(self) -> &'static str {
         match self {
+            Self::LogBodyMass => "lbm",
             Self::OptimalTemperatureK => "ot",
             Self::TemperatureToleranceK => "tt",
-            Self::UvShielding => "uvs",
-            Self::OxidativeDefense => "oxd",
-            Self::CrowdingThreshold => "ct",
-            Self::MethanogenesisEffort => "mth",
-            Self::AnoxygenicPhototrophy => "aph",
-            Self::OxygenicPhototrophy => "oph",
-            Self::FermentationEffort => "frm",
-            Self::AerobicRespiration => "aer",
+            Self::EndothermyEffort => "end",
+            Self::ChemotrophyEffort => "chm",
+            Self::PhototrophyEffort => "pht",
+            Self::HeterotrophyEffort => "het",
             Self::PredationEffort => "prd",
-            Self::BodyMass => "mas",
-            Self::IntegumentArea => "int",
-            Self::ArmorInvestment => "arm",
+            Self::AerobicRedox => "oxr",
+            Self::DefenseInvestment => "def",
+            Self::SurfaceExchange => "srf",
             Self::LocomotorPower => "loc",
+            Self::MediumAffinity => "med",
         }
     }
 
@@ -125,21 +117,19 @@ impl CoreTrait {
     #[must_use]
     pub const fn description(self) -> &'static str {
         match self {
+            Self::LogBodyMass => "Log10 body mass (kg)",
             Self::OptimalTemperatureK => "Optimal temperature (K)",
             Self::TemperatureToleranceK => "Temperature tolerance width (K)",
-            Self::UvShielding => "UV shielding investment",
-            Self::OxidativeDefense => "Oxidative/ROS defense",
-            Self::CrowdingThreshold => "Overcrowding dispersal threshold",
-            Self::MethanogenesisEffort => "Methanogenesis effort",
-            Self::AnoxygenicPhototrophy => "Anoxygenic phototrophy effort",
-            Self::OxygenicPhototrophy => "Oxygenic phototrophy effort",
-            Self::FermentationEffort => "Fermentation effort",
-            Self::AerobicRespiration => "Aerobic respiration effort",
+            Self::EndothermyEffort => "Endothermy thermoregulation effort",
+            Self::ChemotrophyEffort => "Chemotrophy effort",
+            Self::PhototrophyEffort => "Phototrophy effort",
+            Self::HeterotrophyEffort => "Heterotrophy effort",
             Self::PredationEffort => "Predation effort",
-            Self::BodyMass => "Body mass",
-            Self::IntegumentArea => "Integument surface area",
-            Self::ArmorInvestment => "Armor investment",
+            Self::AerobicRedox => "Aerobic redox coupling",
+            Self::DefenseInvestment => "Defense investment (armor/UV/ROS)",
+            Self::SurfaceExchange => "Surface exchange & appendage area",
             Self::LocomotorPower => "Locomotor power",
+            Self::MediumAffinity => "Medium affinity (-1 aquatic .. +1 terrestrial)",
         }
     }
 
@@ -147,21 +137,19 @@ impl CoreTrait {
     #[must_use]
     pub const fn default_value(self) -> f64 {
         match self {
+            Self::LogBodyMass => -12.0,
             Self::OptimalTemperatureK => 288.0,
             Self::TemperatureToleranceK => 12.0,
-            Self::UvShielding => 0.1,
-            Self::OxidativeDefense => 0.05,
-            Self::CrowdingThreshold => 80.0,
-            Self::MethanogenesisEffort => 0.0,
-            Self::AnoxygenicPhototrophy => 0.0,
-            Self::OxygenicPhototrophy => 0.0,
-            Self::FermentationEffort => 0.0,
-            Self::AerobicRespiration => 0.0,
+            Self::EndothermyEffort => 0.0,
+            Self::ChemotrophyEffort => 0.0,
+            Self::PhototrophyEffort => 0.0,
+            Self::HeterotrophyEffort => 0.0,
             Self::PredationEffort => 0.0,
-            Self::BodyMass => 1.0,
-            Self::IntegumentArea => 0.0,
-            Self::ArmorInvestment => 0.0,
-            Self::LocomotorPower => 0.0,
+            Self::AerobicRedox => 0.05,
+            Self::DefenseInvestment => 0.1,
+            Self::SurfaceExchange => 0.05,
+            Self::LocomotorPower => 0.05,
+            Self::MediumAffinity => -0.8,
         }
     }
 
@@ -169,20 +157,18 @@ impl CoreTrait {
     #[must_use]
     pub const fn bounds(self) -> (f64, f64) {
         match self {
+            Self::LogBodyMass => (-15.0, 5.0),
             Self::OptimalTemperatureK => (180.0, 400.0),
             Self::TemperatureToleranceK => (1.5, 60.0),
-            Self::CrowdingThreshold => (5.0, 500.0),
-            Self::BodyMass => (0.01, 500.0),
-            Self::IntegumentArea => (0.0, 5.0),
-            Self::UvShielding
-            | Self::OxidativeDefense
-            | Self::MethanogenesisEffort
-            | Self::AnoxygenicPhototrophy
-            | Self::OxygenicPhototrophy
-            | Self::FermentationEffort
-            | Self::AerobicRespiration
+            Self::MediumAffinity => (-1.0, 1.0),
+            Self::EndothermyEffort
+            | Self::ChemotrophyEffort
+            | Self::PhototrophyEffort
+            | Self::HeterotrophyEffort
             | Self::PredationEffort
-            | Self::ArmorInvestment
+            | Self::AerobicRedox
+            | Self::DefenseInvestment
+            | Self::SurfaceExchange
             | Self::LocomotorPower => (0.0, 1.0),
         }
     }
@@ -192,21 +178,19 @@ impl CoreTrait {
     #[must_use]
     pub const fn distance_scale(self) -> f64 {
         match self {
+            Self::LogBodyMass => 3.0,
             Self::OptimalTemperatureK => 30.0,
             Self::TemperatureToleranceK => 15.0,
-            Self::CrowdingThreshold => 100.0,
-            Self::BodyMass => 2.0,
-            Self::IntegumentArea => 2.0,
-            Self::UvShielding
-            | Self::OxidativeDefense
-            | Self::MethanogenesisEffort
-            | Self::AnoxygenicPhototrophy
-            | Self::OxygenicPhototrophy
-            | Self::FermentationEffort
-            | Self::AerobicRespiration
+            Self::EndothermyEffort
+            | Self::ChemotrophyEffort
+            | Self::PhototrophyEffort
+            | Self::HeterotrophyEffort
             | Self::PredationEffort
-            | Self::ArmorInvestment
-            | Self::LocomotorPower => 1.0,
+            | Self::AerobicRedox
+            | Self::DefenseInvestment
+            | Self::SurfaceExchange
+            | Self::LocomotorPower
+            | Self::MediumAffinity => 1.0,
         }
     }
 
@@ -216,7 +200,7 @@ impl CoreTrait {
     pub const fn is_structural_pathway(self) -> bool {
         !matches!(
             self,
-            Self::OptimalTemperatureK | Self::TemperatureToleranceK | Self::CrowdingThreshold
+            Self::OptimalTemperatureK | Self::TemperatureToleranceK
         )
     }
 
@@ -288,17 +272,17 @@ pub struct TraitDef {
 
 /// Runtime-extensible schema of species traits.
 ///
-/// Pre-populates all fifteen [`CoreTrait`] dimensions and allows downstream
+/// Pre-populates all thirteen [`CoreTrait`] dimensions and allows downstream
 /// consumers to register additional [`CustomTraitId`] dimensions without
 /// modifying `pbma-core`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TraitSchema {
-    core: [TraitDef; 15],
+    core: [TraitDef; 13],
     custom: Vec<TraitDef>,
 }
 
 impl TraitSchema {
-    /// Creates a schema pre-populated with all fifteen [`CoreTrait`]s.
+    /// Creates a schema pre-populated with all thirteen [`CoreTrait`]s.
     #[must_use]
     pub fn with_defaults() -> Self {
         Self {
@@ -339,21 +323,19 @@ impl TraitSchema {
     #[must_use]
     pub const fn get_core(&self, trait_id: CoreTrait) -> &TraitDef {
         match trait_id {
-            CoreTrait::OptimalTemperatureK => &self.core[0],
-            CoreTrait::TemperatureToleranceK => &self.core[1],
-            CoreTrait::UvShielding => &self.core[2],
-            CoreTrait::OxidativeDefense => &self.core[3],
-            CoreTrait::CrowdingThreshold => &self.core[4],
-            CoreTrait::MethanogenesisEffort => &self.core[5],
-            CoreTrait::AnoxygenicPhototrophy => &self.core[6],
-            CoreTrait::OxygenicPhototrophy => &self.core[7],
-            CoreTrait::FermentationEffort => &self.core[8],
-            CoreTrait::AerobicRespiration => &self.core[9],
-            CoreTrait::PredationEffort => &self.core[10],
-            CoreTrait::BodyMass => &self.core[11],
-            CoreTrait::IntegumentArea => &self.core[12],
-            CoreTrait::ArmorInvestment => &self.core[13],
-            CoreTrait::LocomotorPower => &self.core[14],
+            CoreTrait::LogBodyMass => &self.core[0],
+            CoreTrait::OptimalTemperatureK => &self.core[1],
+            CoreTrait::TemperatureToleranceK => &self.core[2],
+            CoreTrait::EndothermyEffort => &self.core[3],
+            CoreTrait::ChemotrophyEffort => &self.core[4],
+            CoreTrait::PhototrophyEffort => &self.core[5],
+            CoreTrait::HeterotrophyEffort => &self.core[6],
+            CoreTrait::PredationEffort => &self.core[7],
+            CoreTrait::AerobicRedox => &self.core[8],
+            CoreTrait::DefenseInvestment => &self.core[9],
+            CoreTrait::SurfaceExchange => &self.core[10],
+            CoreTrait::LocomotorPower => &self.core[11],
+            CoreTrait::MediumAffinity => &self.core[12],
         }
     }
 
@@ -432,59 +414,53 @@ impl Default for TraitSchema {
     }
 }
 
-/// Concrete named struct holding all fifteen core biological traits.
+/// Concrete named struct holding all thirteen universal core biological traits.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct CoreTraits {
+    /// Base-10 logarithm of individual body mass in kg (`-12.0` $\approx 1\ \mathrm{pg}$).
+    pub log_body_mass: f64,
     /// Preferred temperature in kelvin.
     pub optimal_temperature_k: f64,
     /// Temperature tolerance width in kelvin.
     pub temperature_tolerance_k: f64,
-    /// UV pigmentation/shielding investment in `[0, 1]`.
-    pub uv_shielding: f64,
-    /// Antioxidant/ROS detoxification investment in `[0, 1]`.
-    pub oxidative_defense: f64,
-    /// Overcrowding dispersal threshold.
-    pub crowding_threshold: f64,
-    /// Methanogenesis enzymatic investment in `[0, 1]`.
-    pub methanogenesis_effort: f64,
-    /// Anoxygenic phototrophy investment in `[0, 1]`.
-    pub anoxygenic_phototrophy: f64,
-    /// Oxygenic water-splitting phototrophy investment in `[0, 1]`.
-    pub oxygenic_phototrophy: f64,
-    /// Anaerobic fermentation investment in `[0, 1]`.
-    pub fermentation_effort: f64,
-    /// Aerobic respiration investment in `[0, 1]`.
-    pub aerobic_respiration: f64,
-    /// Predation investment in `[0, 1]`.
+    /// Metabolic thermoregulation / endothermy effort in `[0, 1]`.
+    pub endothermy_effort: f64,
+    /// Inorganic / lithotrophic chemotrophy effort in `[0, 1]`.
+    pub chemotrophy_effort: f64,
+    /// Solar phototrophy effort in `[0, 1]`.
+    pub phototrophy_effort: f64,
+    /// Organic detritus heterotrophy effort in `[0, 1]`.
+    pub heterotrophy_effort: f64,
+    /// Active predation effort in `[0, 1]`.
     pub predation_effort: f64,
-    /// Characteristic individual body mass.
-    pub body_mass: f64,
-    /// Dermal/appendage surface area (`>= 0`).
-    pub integument_area: f64,
-    /// Protective armor investment in `[0, 1]`.
-    pub armor_investment: f64,
+    /// Aerobic vs. anaerobic redox coupling in `[0, 1]`.
+    pub aerobic_redox: f64,
+    /// Structural, pigment/UV, and ROS/armor defense investment in `[0, 1]`.
+    pub defense_investment: f64,
+    /// Relative surface exchange / appendage area investment in `[0, 1]`.
+    pub surface_exchange: f64,
     /// Active locomotor power in `[0, 1]`.
     pub locomotor_power: f64,
+    /// Habitat medium affinity in `[-1, 1]` (`-1` aquatic .. `+1` terrestrial/aerial).
+    pub medium_affinity: f64,
 }
 
 impl CoreTraits {
     /// All-zero core trait struct (for offsets and variances).
     pub const ZERO: Self = Self {
+        log_body_mass: 0.0,
         optimal_temperature_k: 0.0,
         temperature_tolerance_k: 0.0,
-        uv_shielding: 0.0,
-        oxidative_defense: 0.0,
-        crowding_threshold: 0.0,
-        methanogenesis_effort: 0.0,
-        anoxygenic_phototrophy: 0.0,
-        oxygenic_phototrophy: 0.0,
-        fermentation_effort: 0.0,
-        aerobic_respiration: 0.0,
+        endothermy_effort: 0.0,
+        chemotrophy_effort: 0.0,
+        phototrophy_effort: 0.0,
+        heterotrophy_effort: 0.0,
         predation_effort: 0.0,
-        body_mass: 0.0,
-        integument_area: 0.0,
-        armor_investment: 0.0,
+        aerobic_redox: 0.0,
+        defense_investment: 0.0,
+        surface_exchange: 0.0,
         locomotor_power: 0.0,
+        medium_affinity: 0.0,
     };
 
     /// Reads one [`CoreTrait`] value.
@@ -492,21 +468,19 @@ impl CoreTraits {
     #[inline]
     pub const fn get(&self, key: CoreTrait) -> f64 {
         match key {
+            CoreTrait::LogBodyMass => self.log_body_mass,
             CoreTrait::OptimalTemperatureK => self.optimal_temperature_k,
             CoreTrait::TemperatureToleranceK => self.temperature_tolerance_k,
-            CoreTrait::UvShielding => self.uv_shielding,
-            CoreTrait::OxidativeDefense => self.oxidative_defense,
-            CoreTrait::CrowdingThreshold => self.crowding_threshold,
-            CoreTrait::MethanogenesisEffort => self.methanogenesis_effort,
-            CoreTrait::AnoxygenicPhototrophy => self.anoxygenic_phototrophy,
-            CoreTrait::OxygenicPhototrophy => self.oxygenic_phototrophy,
-            CoreTrait::FermentationEffort => self.fermentation_effort,
-            CoreTrait::AerobicRespiration => self.aerobic_respiration,
+            CoreTrait::EndothermyEffort => self.endothermy_effort,
+            CoreTrait::ChemotrophyEffort => self.chemotrophy_effort,
+            CoreTrait::PhototrophyEffort => self.phototrophy_effort,
+            CoreTrait::HeterotrophyEffort => self.heterotrophy_effort,
             CoreTrait::PredationEffort => self.predation_effort,
-            CoreTrait::BodyMass => self.body_mass,
-            CoreTrait::IntegumentArea => self.integument_area,
-            CoreTrait::ArmorInvestment => self.armor_investment,
+            CoreTrait::AerobicRedox => self.aerobic_redox,
+            CoreTrait::DefenseInvestment => self.defense_investment,
+            CoreTrait::SurfaceExchange => self.surface_exchange,
             CoreTrait::LocomotorPower => self.locomotor_power,
+            CoreTrait::MediumAffinity => self.medium_affinity,
         }
     }
 
@@ -514,33 +488,52 @@ impl CoreTraits {
     #[inline]
     pub fn set(&mut self, key: CoreTrait, value: f64) {
         match key {
+            CoreTrait::LogBodyMass => self.log_body_mass = value,
             CoreTrait::OptimalTemperatureK => self.optimal_temperature_k = value,
             CoreTrait::TemperatureToleranceK => self.temperature_tolerance_k = value,
-            CoreTrait::UvShielding => self.uv_shielding = value,
-            CoreTrait::OxidativeDefense => self.oxidative_defense = value,
-            CoreTrait::CrowdingThreshold => self.crowding_threshold = value,
-            CoreTrait::MethanogenesisEffort => self.methanogenesis_effort = value,
-            CoreTrait::AnoxygenicPhototrophy => self.anoxygenic_phototrophy = value,
-            CoreTrait::OxygenicPhototrophy => self.oxygenic_phototrophy = value,
-            CoreTrait::FermentationEffort => self.fermentation_effort = value,
-            CoreTrait::AerobicRespiration => self.aerobic_respiration = value,
+            CoreTrait::EndothermyEffort => self.endothermy_effort = value,
+            CoreTrait::ChemotrophyEffort => self.chemotrophy_effort = value,
+            CoreTrait::PhototrophyEffort => self.phototrophy_effort = value,
+            CoreTrait::HeterotrophyEffort => self.heterotrophy_effort = value,
             CoreTrait::PredationEffort => self.predation_effort = value,
-            CoreTrait::BodyMass => self.body_mass = value,
-            CoreTrait::IntegumentArea => self.integument_area = value,
-            CoreTrait::ArmorInvestment => self.armor_investment = value,
+            CoreTrait::AerobicRedox => self.aerobic_redox = value,
+            CoreTrait::DefenseInvestment => self.defense_investment = value,
+            CoreTrait::SurfaceExchange => self.surface_exchange = value,
             CoreTrait::LocomotorPower => self.locomotor_power = value,
+            CoreTrait::MediumAffinity => self.medium_affinity = value,
         }
     }
 
-    /// Continuous aerodynamic lift/glide factor in `[0, 1)` derived from
-    /// `(integument_area * air_density_kg_m3) / (body_mass * gravity_ms2)` and
-    /// `locomotor_power`.
+    /// Individual body mass in kilograms ($10^{\text{log\_body\_mass}}$).
     #[must_use]
-    pub fn aerodynamic_glide_factor(&self, air_density_kg_m3: f64, gravity_ms2: f64) -> f64 {
-        let wing_loading_inv = (self.integument_area.max(0.0) * air_density_kg_m3.max(0.0))
-            / (self.body_mass.max(0.01) * gravity_ms2.max(0.1));
+    #[inline]
+    pub fn body_mass_kg(&self) -> f64 {
+        10_f64.powf(self.log_body_mass.clamp(-15.0, 5.0))
+    }
+
+    /// MTE normalized generation/turnover rate $(M / M_0)^{-0.25}$ with
+    /// $M_0 = 10^{-12}\ \mathrm{kg}$ (`log_mass = -12.0`).
+    #[must_use]
+    #[inline]
+    pub fn allometric_generation_rate(log_mass: f64) -> f64 {
+        10_f64.powf(-0.25 * (log_mass.clamp(-15.0, 5.0) + 12.0))
+    }
+
+    /// Continuous aerodynamic lift/glide factor in `[0, 1)` derived from
+    /// `10^log_body_mass`, `surface_exchange`, `locomotor_power`, `air_density`,
+    /// `gravity`, and terrestrial/aerial gating `((medium_affinity + 0.2) / 1.2).clamp(0.0, 1.0)`.
+    #[must_use]
+    pub fn glide_factor(&self, air_density_kg_m3: f64, gravity_ms2: f64) -> f64 {
+        let aerial_gate = ((self.medium_affinity + 0.2) / 1.2).clamp(0.0, 1.0);
+        let srf = self.surface_exchange.clamp(0.0, 1.0);
+        if aerial_gate <= 0.0 || srf <= 0.0 {
+            return 0.0;
+        }
+        let mass_kg = 10_f64.powf(self.log_body_mass.clamp(-15.0, 5.0)).max(1e-15);
+        let wing_loading_inv =
+            (srf * 2.0 * air_density_kg_m3.max(0.0)) / (mass_kg * gravity_ms2.max(0.1));
         let active_power = 0.2 + 0.8 * self.locomotor_power.clamp(0.0, 1.0);
-        let x = wing_loading_inv * active_power;
+        let x = wing_loading_inv * active_power * aerial_gate;
         let x2 = x * x;
         x2 / (x2 + 1.0)
     }
@@ -549,21 +542,19 @@ impl CoreTraits {
 impl Default for CoreTraits {
     fn default() -> Self {
         Self {
+            log_body_mass: CoreTrait::LogBodyMass.default_value(),
             optimal_temperature_k: CoreTrait::OptimalTemperatureK.default_value(),
             temperature_tolerance_k: CoreTrait::TemperatureToleranceK.default_value(),
-            uv_shielding: CoreTrait::UvShielding.default_value(),
-            oxidative_defense: CoreTrait::OxidativeDefense.default_value(),
-            crowding_threshold: CoreTrait::CrowdingThreshold.default_value(),
-            methanogenesis_effort: CoreTrait::MethanogenesisEffort.default_value(),
-            anoxygenic_phototrophy: CoreTrait::AnoxygenicPhototrophy.default_value(),
-            oxygenic_phototrophy: CoreTrait::OxygenicPhototrophy.default_value(),
-            fermentation_effort: CoreTrait::FermentationEffort.default_value(),
-            aerobic_respiration: CoreTrait::AerobicRespiration.default_value(),
+            endothermy_effort: CoreTrait::EndothermyEffort.default_value(),
+            chemotrophy_effort: CoreTrait::ChemotrophyEffort.default_value(),
+            phototrophy_effort: CoreTrait::PhototrophyEffort.default_value(),
+            heterotrophy_effort: CoreTrait::HeterotrophyEffort.default_value(),
             predation_effort: CoreTrait::PredationEffort.default_value(),
-            body_mass: CoreTrait::BodyMass.default_value(),
-            integument_area: CoreTrait::IntegumentArea.default_value(),
-            armor_investment: CoreTrait::ArmorInvestment.default_value(),
+            aerobic_redox: CoreTrait::AerobicRedox.default_value(),
+            defense_investment: CoreTrait::DefenseInvestment.default_value(),
+            surface_exchange: CoreTrait::SurfaceExchange.default_value(),
             locomotor_power: CoreTrait::LocomotorPower.default_value(),
+            medium_affinity: CoreTrait::MediumAffinity.default_value(),
         }
     }
 }
@@ -600,8 +591,6 @@ impl TraitVector {
             let v = match t {
                 CoreTrait::OptimalTemperatureK => 4.0,
                 CoreTrait::TemperatureToleranceK => 1.0,
-                CoreTrait::CrowdingThreshold => 16.0,
-                CoreTrait::BodyMass => 0.02,
                 _ => 0.006 * s * s,
             };
             out.core.set(t, v);
@@ -712,12 +701,7 @@ impl TraitVector {
             let def = schema.get_core(t);
             let va = (base_a.core.get(t) + off_a.core.get(t)).clamp(def.min_value, def.max_value);
             let vb = (base_b.core.get(t) + off_b.core.get(t)).clamp(def.min_value, def.max_value);
-            let d = match t {
-                CoreTrait::BodyMass => {
-                    (va.max(0.01).ln() - vb.max(0.01).ln()) / def.distance_scale.max(1e-6)
-                }
-                _ => (va - vb) / def.distance_scale.max(1e-6),
-            };
+            let d = (va - vb) / def.distance_scale.max(1e-6);
             sq_sum += d * d;
             count += 1;
         }
@@ -755,41 +739,39 @@ impl TraitVector {
     /// ($(\sum w_k)^\gamma$) with $\gamma > 1$.
     ///
     /// Superlinear exponent `gamma` penalizes carrying multiple simultaneous
-    /// pathways, preventing a zero-cost generalist "Darwinian Demon".
+    /// active investment traits, preventing a zero-cost generalist "Darwinian Demon".
     #[must_use]
     pub fn proteome_cost(&self, gamma: f64) -> f64 {
         let g = gamma.max(1.0);
         let pathways = [
-            self.core.methanogenesis_effort.max(0.0),
-            self.core.anoxygenic_phototrophy.max(0.0),
-            self.core.oxygenic_phototrophy.max(0.0),
-            self.core.fermentation_effort.max(0.0),
-            self.core.aerobic_respiration.max(0.0),
-            self.core.predation_effort.max(0.0),
-            0.45 * self.core.uv_shielding.max(0.0),
-            0.55 * self.core.oxidative_defense.max(0.0),
-            0.65 * self.core.armor_investment.max(0.0),
-            0.65 * self.core.locomotor_power.max(0.0),
-            0.25 * self.core.integument_area.max(0.0),
+            self.core.chemotrophy_effort.clamp(0.0, 1.0),
+            self.core.phototrophy_effort.clamp(0.0, 1.0),
+            self.core.heterotrophy_effort.clamp(0.0, 1.0),
+            self.core.predation_effort.clamp(0.0, 1.0),
+            0.85 * self.core.endothermy_effort.clamp(0.0, 1.0),
+            0.25 * self.core.aerobic_redox.clamp(0.0, 1.0),
+            0.50 * self.core.defense_investment.clamp(0.0, 1.0),
+            0.40 * self.core.surface_exchange.clamp(0.0, 1.0),
+            0.65 * self.core.locomotor_power.clamp(0.0, 1.0),
         ];
         let sum_pow: f64 = pathways.iter().map(|w| w.powf(g)).sum();
         let total_sum: f64 = pathways.iter().sum();
         0.35 * sum_pow + 0.65 * total_sum.powf(g)
     }
 
-    /// Allometric generation/turnover rate $M^{-0.25}$ scaled from [`CoreTraits::body_mass`].
+    /// MTE normalized generation/turnover rate $(M / M_0)^{-0.25}$ scaled from
+    /// [`CoreTraits::log_body_mass`].
     #[must_use]
     pub fn allometric_generation_rate(&self) -> f64 {
-        self.core.body_mass.max(0.01).powf(-0.25)
+        CoreTraits::allometric_generation_rate(self.core.log_body_mass)
     }
 
     /// Continuous aerodynamic lift/glide factor in `[0, 1)` derived from
-    /// `(integument_area * air_density_kg_m3) / (body_mass * gravity_ms2)` and
-    /// `locomotor_power` (no hardcoded `can_fly` flag).
+    /// `10^log_body_mass`, `surface_exchange`, `locomotor_power`, and
+    /// `medium_affinity` (no hardcoded `can_fly` flag).
     #[must_use]
-    pub fn aerodynamic_glide_factor(&self, air_density_kg_m3: f64, gravity_ms2: f64) -> f64 {
-        self.core
-            .aerodynamic_glide_factor(air_density_kg_m3, gravity_ms2)
+    pub fn glide_factor(&self, air_density_kg_m3: f64, gravity_ms2: f64) -> f64 {
+        self.core.glide_factor(air_density_kg_m3, gravity_ms2)
     }
 
     /// Dimensionless scale-normalized RMS trait distance between `self` and `other`.
@@ -798,17 +780,8 @@ impl TraitVector {
         let mut sq_sum = 0.0;
         let mut count = 0usize;
         for t in CoreTrait::ALL {
-            let d = match t {
-                CoreTrait::BodyMass => {
-                    let a = self.core.body_mass.max(0.01);
-                    let b = other.core.body_mass.max(0.01);
-                    (a.ln() - b.ln()) / schema.get_core(t).distance_scale.max(1e-6)
-                }
-                _ => {
-                    let scale = schema.get_core(t).distance_scale.max(1e-6);
-                    (self.core.get(t) - other.core.get(t)) / scale
-                }
-            };
+            let scale = schema.get_core(t).distance_scale.max(1e-6);
+            let d = (self.core.get(t) - other.core.get(t)) / scale;
             sq_sum += d * d;
             count += 1;
         }
@@ -939,34 +912,34 @@ mod tests {
 
     #[test]
     fn proteome_cost_is_convex_for_generalists() {
-        let specialist = TraitVector::default().with(CoreTrait::OxygenicPhototrophy.into(), 0.8);
+        let specialist = TraitVector::default().with(CoreTrait::PhototrophyEffort.into(), 0.8);
         let generalist = TraitVector::default()
-            .with(CoreTrait::OxygenicPhototrophy.into(), 0.4)
-            .with(CoreTrait::MethanogenesisEffort.into(), 0.4);
+            .with(CoreTrait::PhototrophyEffort.into(), 0.4)
+            .with(CoreTrait::ChemotrophyEffort.into(), 0.4);
         assert!(specialist.proteome_cost(1.75) > generalist.proteome_cost(1.75));
-        // Double effort at same total budget costs less when split only for linear sum;
-        // carrying 2x full pathways costs much more than 2x one pathway:
         let double_generalist = TraitVector::default()
-            .with(CoreTrait::OxygenicPhototrophy.into(), 0.8)
-            .with(CoreTrait::MethanogenesisEffort.into(), 0.8);
+            .with(CoreTrait::PhototrophyEffort.into(), 0.8)
+            .with(CoreTrait::ChemotrophyEffort.into(), 0.8);
         assert!(double_generalist.proteome_cost(1.75) > 1.8 * specialist.proteome_cost(1.75));
     }
 
     #[test]
-    fn aerodynamic_glide_factor_scales_smoothly_from_exaptation_to_flight() {
-        let unfeathered = TraitVector::default();
-        assert!((unfeathered.aerodynamic_glide_factor(1.225, 9.81) - 0.0).abs() < 1e-12);
+    fn glide_factor_scales_smoothly_from_aquatic_and_walker_to_flight() {
+        let aquatic_microbe = TraitVector::default();
+        assert!((aquatic_microbe.glide_factor(1.225, 9.81) - 0.0).abs() < 1e-12);
 
-        let insulated_walker = TraitVector::default()
-            .with(CoreTrait::BodyMass.into(), 2.0)
-            .with(CoreTrait::IntegumentArea.into(), 0.25)
-            .with(CoreTrait::LocomotorPower.into(), 0.1);
+        let heavy_walker = TraitVector::default()
+            .with(CoreTrait::LogBodyMass.into(), 1.0) // 10 kg
+            .with(CoreTrait::SurfaceExchange.into(), 0.25)
+            .with(CoreTrait::LocomotorPower.into(), 0.4)
+            .with(CoreTrait::MediumAffinity.into(), 0.8);
         let small_glider = TraitVector::default()
-            .with(CoreTrait::BodyMass.into(), 0.08)
-            .with(CoreTrait::IntegumentArea.into(), 2.0)
-            .with(CoreTrait::LocomotorPower.into(), 0.9);
-        assert!(insulated_walker.aerodynamic_glide_factor(1.225, 9.81) < 0.01);
-        assert!(small_glider.aerodynamic_glide_factor(1.225, 9.81) > 0.85);
+            .with(CoreTrait::LogBodyMass.into(), -1.3) // ~50 g
+            .with(CoreTrait::SurfaceExchange.into(), 0.9)
+            .with(CoreTrait::LocomotorPower.into(), 0.9)
+            .with(CoreTrait::MediumAffinity.into(), 0.9);
+        assert!(heavy_walker.glide_factor(1.225, 9.81) < 0.01);
+        assert!(small_glider.glide_factor(1.225, 9.81) > 0.75);
     }
 
     #[test]

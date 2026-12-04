@@ -25,8 +25,9 @@ fn world_1m() -> World {
                 "bench",
                 TraitVector::default()
                     .with(CoreTrait::OptimalTemperatureK.into(), 300.0)
-                    .with(CoreTrait::OxygenicPhototrophy.into(), 0.7)
-                    .with(CoreTrait::OxidativeDefense.into(), 0.6),
+                    .with(CoreTrait::PhototrophyEffort.into(), 0.7)
+                    .with(CoreTrait::AerobicRedox.into(), 0.9)
+                    .with(CoreTrait::DefenseInvestment.into(), 0.6),
             ),
             10.0,
         )

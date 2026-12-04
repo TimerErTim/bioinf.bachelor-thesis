@@ -20,18 +20,18 @@ pub fn early_earth_goe_world(
     let methanogen = TraitVector::default()
         .with(CoreTrait::OptimalTemperatureK.into(), 295.0)
         .with(CoreTrait::TemperatureToleranceK.into(), 14.0)
-        .with(CoreTrait::MethanogenesisEffort.into(), 0.75)
-        .with(CoreTrait::OxidativeDefense.into(), 0.05)
-        .with(CoreTrait::UvShielding.into(), 0.15)
-        .with(CoreTrait::BodyMass.into(), 0.25);
+        .with(CoreTrait::ChemotrophyEffort.into(), 0.75)
+        .with(CoreTrait::AerobicRedox.into(), 0.05)
+        .with(CoreTrait::DefenseInvestment.into(), 0.15)
+        .with(CoreTrait::LogBodyMass.into(), -12.0);
 
     let anoxy_photo = TraitVector::default()
         .with(CoreTrait::OptimalTemperatureK.into(), 296.0)
         .with(CoreTrait::TemperatureToleranceK.into(), 11.0)
-        .with(CoreTrait::AnoxygenicPhototrophy.into(), 0.70)
-        .with(CoreTrait::OxidativeDefense.into(), 0.20)
-        .with(CoreTrait::UvShielding.into(), 0.35)
-        .with(CoreTrait::BodyMass.into(), 0.20);
+        .with(CoreTrait::PhototrophyEffort.into(), 0.70)
+        .with(CoreTrait::AerobicRedox.into(), 0.05)
+        .with(CoreTrait::DefenseInvestment.into(), 0.30)
+        .with(CoreTrait::LogBodyMass.into(), -12.0);
 
     let world = WorldBuilder::new(width, height)
         .topology(Topology::Planetary)
@@ -142,40 +142,41 @@ pub fn hyperoptimal_vs_harsh_worlds(
             TraitVector::default()
                 .with(CoreTrait::OptimalTemperatureK.into(), 292.0)
                 .with(CoreTrait::TemperatureToleranceK.into(), 11.0)
-                .with(CoreTrait::OxygenicPhototrophy.into(), 0.72)
-                .with(CoreTrait::OxidativeDefense.into(), 0.62)
-                .with(CoreTrait::UvShielding.into(), 0.45)
-                .with(CoreTrait::BodyMass.into(), 0.25),
+                .with(CoreTrait::PhototrophyEffort.into(), 0.72)
+                .with(CoreTrait::AerobicRedox.into(), 0.90)
+                .with(CoreTrait::DefenseInvestment.into(), 0.55)
+                .with(CoreTrait::LogBodyMass.into(), -12.0),
         ),
         (
             "thermophile_photo",
             TraitVector::default()
                 .with(CoreTrait::OptimalTemperatureK.into(), 305.0)
                 .with(CoreTrait::TemperatureToleranceK.into(), 8.0)
-                .with(CoreTrait::AnoxygenicPhototrophy.into(), 0.65)
-                .with(CoreTrait::OxidativeDefense.into(), 0.40)
-                .with(CoreTrait::UvShielding.into(), 0.40)
-                .with(CoreTrait::BodyMass.into(), 0.20),
+                .with(CoreTrait::PhototrophyEffort.into(), 0.65)
+                .with(CoreTrait::AerobicRedox.into(), 0.05)
+                .with(CoreTrait::DefenseInvestment.into(), 0.40)
+                .with(CoreTrait::LogBodyMass.into(), -12.0),
         ),
         (
             "cryophile_hetero",
             TraitVector::default()
                 .with(CoreTrait::OptimalTemperatureK.into(), 272.0)
                 .with(CoreTrait::TemperatureToleranceK.into(), 9.0)
-                .with(CoreTrait::AerobicRespiration.into(), 0.70)
-                .with(CoreTrait::OxidativeDefense.into(), 0.55)
-                .with(CoreTrait::IntegumentArea.into(), 0.65)
-                .with(CoreTrait::BodyMass.into(), 0.45),
+                .with(CoreTrait::HeterotrophyEffort.into(), 0.70)
+                .with(CoreTrait::AerobicRedox.into(), 0.90)
+                .with(CoreTrait::DefenseInvestment.into(), 0.55)
+                .with(CoreTrait::SurfaceExchange.into(), 0.35)
+                .with(CoreTrait::LogBodyMass.into(), -11.5),
         ),
         (
             "vent_methanogen",
             TraitVector::default()
                 .with(CoreTrait::OptimalTemperatureK.into(), 296.0)
                 .with(CoreTrait::TemperatureToleranceK.into(), 12.0)
-                .with(CoreTrait::MethanogenesisEffort.into(), 0.75)
-                .with(CoreTrait::OxidativeDefense.into(), 0.15)
-                .with(CoreTrait::UvShielding.into(), 0.25)
-                .with(CoreTrait::BodyMass.into(), 0.25),
+                .with(CoreTrait::ChemotrophyEffort.into(), 0.75)
+                .with(CoreTrait::AerobicRedox.into(), 0.05)
+                .with(CoreTrait::DefenseInvestment.into(), 0.20)
+                .with(CoreTrait::LogBodyMass.into(), -12.0),
         ),
     ];
 
@@ -302,36 +303,34 @@ pub fn prehistoric_exaptation_world(
     let flora = TraitVector::default()
         .with(CoreTrait::OptimalTemperatureK.into(), 289.0)
         .with(CoreTrait::TemperatureToleranceK.into(), 18.0)
-        .with(CoreTrait::OxygenicPhototrophy.into(), 0.78)
-        .with(CoreTrait::OxidativeDefense.into(), 0.65)
-        .with(CoreTrait::UvShielding.into(), 0.60)
-        .with(CoreTrait::CrowdingThreshold.into(), 140.0)
-        .with(CoreTrait::BodyMass.into(), 0.35);
+        .with(CoreTrait::PhototrophyEffort.into(), 0.78)
+        .with(CoreTrait::AerobicRedox.into(), 0.90)
+        .with(CoreTrait::DefenseInvestment.into(), 0.62)
+        .with(CoreTrait::LogBodyMass.into(), -11.5);
 
-    // Unfeathered terrestrial ancestor (`integument_area = 0.05`).
+    // Unfeathered terrestrial ancestor (`surface_exchange = 0.05`).
     let proto_saurian = TraitVector::default()
         .with(CoreTrait::OptimalTemperatureK.into(), 286.0)
         .with(CoreTrait::TemperatureToleranceK.into(), 10.0)
-        .with(CoreTrait::AerobicRespiration.into(), 0.78)
-        .with(CoreTrait::OxidativeDefense.into(), 0.55)
-        .with(CoreTrait::UvShielding.into(), 0.35)
-        .with(CoreTrait::CrowdingThreshold.into(), 55.0)
-        .with(CoreTrait::BodyMass.into(), 1.60)
-        .with(CoreTrait::IntegumentArea.into(), 0.05)
-        .with(CoreTrait::ArmorInvestment.into(), 0.25)
-        .with(CoreTrait::LocomotorPower.into(), 0.30);
+        .with(CoreTrait::HeterotrophyEffort.into(), 0.78)
+        .with(CoreTrait::AerobicRedox.into(), 0.90)
+        .with(CoreTrait::DefenseInvestment.into(), 0.40)
+        .with(CoreTrait::LogBodyMass.into(), 0.2)
+        .with(CoreTrait::SurfaceExchange.into(), 0.05)
+        .with(CoreTrait::LocomotorPower.into(), 0.30)
+        .with(CoreTrait::MediumAffinity.into(), 0.8);
 
     let apex_saurian = TraitVector::default()
         .with(CoreTrait::OptimalTemperatureK.into(), 292.0)
         .with(CoreTrait::TemperatureToleranceK.into(), 12.0)
-        .with(CoreTrait::AerobicRespiration.into(), 0.62)
+        .with(CoreTrait::HeterotrophyEffort.into(), 0.62)
+        .with(CoreTrait::AerobicRedox.into(), 0.90)
         .with(CoreTrait::PredationEffort.into(), 0.72)
-        .with(CoreTrait::OxidativeDefense.into(), 0.55)
-        .with(CoreTrait::CrowdingThreshold.into(), 35.0)
-        .with(CoreTrait::BodyMass.into(), 5.0)
-        .with(CoreTrait::ArmorInvestment.into(), 0.50)
-        .with(CoreTrait::IntegumentArea.into(), 0.05)
-        .with(CoreTrait::LocomotorPower.into(), 0.35);
+        .with(CoreTrait::DefenseInvestment.into(), 0.52)
+        .with(CoreTrait::LogBodyMass.into(), 0.7)
+        .with(CoreTrait::SurfaceExchange.into(), 0.05)
+        .with(CoreTrait::LocomotorPower.into(), 0.35)
+        .with(CoreTrait::MediumAffinity.into(), 0.8);
 
     let world = WorldBuilder::new(width, height)
         .topology(Topology::Planetary)
@@ -423,21 +422,24 @@ pub fn rugged_radiation_world(
     let proto_glider = TraitVector::default()
         .with(CoreTrait::OptimalTemperatureK.into(), 284.0)
         .with(CoreTrait::TemperatureToleranceK.into(), 10.0)
-        .with(CoreTrait::AerobicRespiration.into(), 0.70)
-        .with(CoreTrait::OxidativeDefense.into(), 0.60)
-        .with(CoreTrait::BodyMass.into(), 0.45)
-        .with(CoreTrait::IntegumentArea.into(), 0.35)
-        .with(CoreTrait::LocomotorPower.into(), 0.45);
+        .with(CoreTrait::HeterotrophyEffort.into(), 0.70)
+        .with(CoreTrait::AerobicRedox.into(), 0.90)
+        .with(CoreTrait::DefenseInvestment.into(), 0.55)
+        .with(CoreTrait::LogBodyMass.into(), -0.35)
+        .with(CoreTrait::SurfaceExchange.into(), 0.35)
+        .with(CoreTrait::LocomotorPower.into(), 0.45)
+        .with(CoreTrait::MediumAffinity.into(), 0.8);
 
     let armored_predator = TraitVector::default()
         .with(CoreTrait::OptimalTemperatureK.into(), 290.0)
         .with(CoreTrait::TemperatureToleranceK.into(), 12.0)
-        .with(CoreTrait::AerobicRespiration.into(), 0.55)
+        .with(CoreTrait::HeterotrophyEffort.into(), 0.55)
+        .with(CoreTrait::AerobicRedox.into(), 0.90)
         .with(CoreTrait::PredationEffort.into(), 0.70)
-        .with(CoreTrait::OxidativeDefense.into(), 0.50)
-        .with(CoreTrait::BodyMass.into(), 3.2)
-        .with(CoreTrait::ArmorInvestment.into(), 0.45)
-        .with(CoreTrait::LocomotorPower.into(), 0.40);
+        .with(CoreTrait::DefenseInvestment.into(), 0.50)
+        .with(CoreTrait::LogBodyMass.into(), 0.5)
+        .with(CoreTrait::LocomotorPower.into(), 0.40)
+        .with(CoreTrait::MediumAffinity.into(), 0.8);
 
     let world = WorldBuilder::new(width, height)
         .topology(Topology::Planetary)

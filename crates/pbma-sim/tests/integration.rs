@@ -132,7 +132,11 @@ fn cbor_and_metrics_are_bit_identical_between_parallel_and_sequential_full_sim()
         for t in 0..4 {
             driver.tick(&mut world, t);
         }
-        cbor.lock().unwrap().flush().unwrap();
+        {
+            let mut guard = cbor.lock().unwrap();
+            guard.write_phylogeny().unwrap();
+            guard.flush().unwrap();
+        }
 
         let bytes = cbor_buf.0.lock().unwrap().clone();
         let json = metrics.lock().unwrap().to_json_pretty().unwrap();
@@ -157,25 +161,24 @@ fn anti_god_species_lean_specialist_outcompetes_bloated_darwinian_demon() {
     let lean_specialist = TraitVector::default()
         .with(CoreTrait::OptimalTemperatureK.into(), 292.0)
         .with(CoreTrait::TemperatureToleranceK.into(), 10.0)
-        .with(CoreTrait::OxygenicPhototrophy.into(), 0.85)
-        .with(CoreTrait::OxidativeDefense.into(), 0.65)
-        .with(CoreTrait::UvShielding.into(), 0.25)
-        .with(CoreTrait::BodyMass.into(), 0.30);
+        .with(CoreTrait::PhototrophyEffort.into(), 0.85)
+        .with(CoreTrait::AerobicRedox.into(), 0.90)
+        .with(CoreTrait::DefenseInvestment.into(), 0.65)
+        .with(CoreTrait::LogBodyMass.into(), -12.0);
 
     let god_species = TraitVector::default()
         .with(CoreTrait::OptimalTemperatureK.into(), 292.0)
         .with(CoreTrait::TemperatureToleranceK.into(), 45.0)
-        .with(CoreTrait::MethanogenesisEffort.into(), 0.85)
-        .with(CoreTrait::AnoxygenicPhototrophy.into(), 0.85)
-        .with(CoreTrait::OxygenicPhototrophy.into(), 0.85)
-        .with(CoreTrait::FermentationEffort.into(), 0.85)
-        .with(CoreTrait::AerobicRespiration.into(), 0.85)
+        .with(CoreTrait::ChemotrophyEffort.into(), 0.85)
+        .with(CoreTrait::PhototrophyEffort.into(), 0.85)
+        .with(CoreTrait::HeterotrophyEffort.into(), 0.85)
+        .with(CoreTrait::EndothermyEffort.into(), 0.85)
         .with(CoreTrait::PredationEffort.into(), 0.50)
-        .with(CoreTrait::OxidativeDefense.into(), 0.90)
-        .with(CoreTrait::UvShielding.into(), 0.90)
-        .with(CoreTrait::ArmorInvestment.into(), 0.80)
+        .with(CoreTrait::AerobicRedox.into(), 0.90)
+        .with(CoreTrait::DefenseInvestment.into(), 0.90)
+        .with(CoreTrait::SurfaceExchange.into(), 0.80)
         .with(CoreTrait::LocomotorPower.into(), 0.80)
-        .with(CoreTrait::BodyMass.into(), 2.0);
+        .with(CoreTrait::LogBodyMass.into(), -11.2);
 
     let mut world = WorldBuilder::new(4, 4)
         .topology(Topology::Toroidal)
@@ -237,11 +240,11 @@ fn methanogen_to_cyanobacteria_goe_emergence() {
     let methanogen = TraitVector::default()
         .with(CoreTrait::OptimalTemperatureK.into(), 295.0)
         .with(CoreTrait::TemperatureToleranceK.into(), 12.0)
-        .with(CoreTrait::MethanogenesisEffort.into(), 0.75)
-        .with(CoreTrait::OxygenicPhototrophy.into(), 0.0)
-        .with(CoreTrait::OxidativeDefense.into(), 0.05)
-        .with(CoreTrait::UvShielding.into(), 0.25)
-        .with(CoreTrait::BodyMass.into(), 0.25);
+        .with(CoreTrait::ChemotrophyEffort.into(), 0.75)
+        .with(CoreTrait::PhototrophyEffort.into(), 0.0)
+        .with(CoreTrait::AerobicRedox.into(), 0.05)
+        .with(CoreTrait::DefenseInvestment.into(), 0.15)
+        .with(CoreTrait::LogBodyMass.into(), -12.6);
 
     let mut world = WorldBuilder::new(12, 8)
         .topology(Topology::Planetary)
@@ -249,8 +252,8 @@ fn methanogen_to_cyanobacteria_goe_emergence() {
         .latitudinal_temperature(300.0, 270.0)
         .gas(GasKey::N2, 78.0)
         .gas(GasKey::CO2, 12.0)
-        .gas(GasKey::CH4, 3.0)
-        .gas(GasKey::H2O, 4.0)
+        .gas(GasKey::CH4, 4.0)
+        .gas(GasKey::H2O, 8.0)
         .gas(GasKey::H2, 1.0)
         .gas(GasKey::O2, 0.0)
         .gas(GasKey::O3, 0.0)
@@ -283,7 +286,7 @@ fn methanogen_to_cyanobacteria_goe_emergence() {
         ..EvolutionConfig::standard()
     });
 
-    for t in 0..160 {
+    for t in 0..460 {
         driver.tick(&mut world, t);
     }
 
@@ -307,9 +310,10 @@ fn methanogen_to_cyanobacteria_goe_emergence() {
     for cell in world.cells() {
         for (sid, pop) in &cell.populations {
             if let Ok(sp) = world.registry().get(*sid) {
-                let eff_oph = (sp.traits.core.oxygenic_phototrophy
-                    + pop.trait_mean_offset.core.oxygenic_phototrophy)
-                    .clamp(0.0, 1.0);
+                let eff = sp
+                    .traits
+                    .effective_core(&pop.trait_mean_offset, world.trait_schema());
+                let eff_oph = eff.phototrophy_effort * eff.aerobic_redox.clamp(0.0, 1.0).powf(0.20);
                 max_oph = max_oph.max(eff_oph);
             }
         }
@@ -349,18 +353,18 @@ fn methanogen_to_cyanobacteria_goe_emergence() {
 #[test]
 fn unscripted_biomechanical_dispersal_overcomes_steep_terrain_via_wind_and_lift() {
     let heavy_armored = TraitVector::default()
-        .with(CoreTrait::CrowdingThreshold.into(), 40.0)
-        .with(CoreTrait::BodyMass.into(), 8.0)
-        .with(CoreTrait::ArmorInvestment.into(), 0.85)
-        .with(CoreTrait::IntegumentArea.into(), 0.0)
-        .with(CoreTrait::LocomotorPower.into(), 0.5);
+        .with(CoreTrait::LogBodyMass.into(), 0.9) // ~8 kg
+        .with(CoreTrait::DefenseInvestment.into(), 0.85)
+        .with(CoreTrait::SurfaceExchange.into(), 0.0)
+        .with(CoreTrait::LocomotorPower.into(), 0.5)
+        .with(CoreTrait::MediumAffinity.into(), 0.8);
 
     let light_glider = TraitVector::default()
-        .with(CoreTrait::CrowdingThreshold.into(), 40.0)
-        .with(CoreTrait::BodyMass.into(), 0.08)
-        .with(CoreTrait::ArmorInvestment.into(), 0.0)
-        .with(CoreTrait::IntegumentArea.into(), 2.5)
-        .with(CoreTrait::LocomotorPower.into(), 0.9);
+        .with(CoreTrait::LogBodyMass.into(), -1.1) // ~0.08 kg
+        .with(CoreTrait::DefenseInvestment.into(), 0.0)
+        .with(CoreTrait::SurfaceExchange.into(), 0.9)
+        .with(CoreTrait::LocomotorPower.into(), 0.9)
+        .with(CoreTrait::MediumAffinity.into(), 0.9);
 
     let run_lineage = |name: &str, traits: TraitVector| -> f64 {
         let mut world = WorldBuilder::new(6, 3)

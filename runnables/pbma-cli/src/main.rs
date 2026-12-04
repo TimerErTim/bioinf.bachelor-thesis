@@ -144,6 +144,9 @@ fn run(config: Config) {
             die(&format!("write cbor trace: {err}"));
         }
         guard
+            .write_phylogeny_for(&world)
+            .unwrap_or_else(|e| die(&format!("write cbor phylogeny: {e}")));
+        guard
             .flush()
             .unwrap_or_else(|e| die(&format!("flush cbor trace: {e}")));
     }

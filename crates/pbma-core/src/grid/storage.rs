@@ -6,8 +6,8 @@ use rayon::prelude::*;
 
 use crate::grid::coords::index_of;
 
-/// Chunk edge length in cells. 64x64 chunks = 4096 elements, cache-friendly.
-pub const DEFAULT_CHUNK_SIZE: usize = 64;
+/// Chunk edge length in cells. 16x16 chunks = 256 elements, enabling parallel scaling on medium grids.
+pub const DEFAULT_CHUNK_SIZE: usize = 16;
 
 /// Dense rectangular grid, chunk-first internal ordering.
 ///
@@ -345,9 +345,9 @@ mod tests {
 
     #[test]
     fn chunk_counts_round_up() {
-        let g: Grid<u8> = Grid::filled(65, 64, 0);
+        let g: Grid<u8> = Grid::filled(17, 16, 0);
         assert_eq!(g.chunk_counts(), (2, 1));
-        assert_eq!(g.chunk_bounds(1, 0), Some((64, 0, 65, 64)));
+        assert_eq!(g.chunk_bounds(1, 0), Some((16, 0, 17, 16)));
         assert_eq!(g.chunk_bounds(2, 0), None);
     }
 

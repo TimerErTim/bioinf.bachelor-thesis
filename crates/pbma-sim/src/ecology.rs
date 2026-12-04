@@ -104,7 +104,7 @@ impl SpeciesInteraction for EcologicalSpeciesInteraction {
             if pred_effort <= 0.02 || n_pops < 2 {
                 continue;
             }
-            let pred_mass = eff_i.body_mass.max(0.01);
+            let pred_mass = eff_i.body_mass_kg();
             let pred_cap = 0.25 + 0.75 * eff_i.locomotor_power.clamp(0.0, 1.0) * o2_gate;
             let mut total_gain = 0.0;
 
@@ -124,14 +124,14 @@ impl SpeciesInteraction for EcologicalSpeciesInteraction {
                     .traits
                     .effective_core(&pop_j.trait_mean_offset, cell.trait_schema);
 
-                let prey_mass = eff_j.body_mass.max(0.01);
+                let prey_mass = eff_j.body_mass_kg();
                 let ratio = pred_mass / prey_mass;
                 if ratio < 1.1 {
                     continue;
                 }
                 // Optimal predator-prey mass ratio peaks near ~5x (ln(5) ~ 1.61).
                 let mass_match = (-0.5 * ((ratio.ln() - 1.6) / 1.25).powi(2)).exp();
-                let prey_defense = (1.0 - 0.65 * eff_j.armor_investment.clamp(0.0, 1.0))
+                let prey_defense = (1.0 - 0.65 * eff_j.defense_investment.clamp(0.0, 1.0))
                     * (1.0 - 0.45 * shelter)
                     * (1.0 - 0.35 * eff_j.locomotor_power.clamp(0.0, 1.0) * o2_gate);
 
@@ -193,7 +193,7 @@ mod tests {
             .insert(Species::new(
                 "pred",
                 TraitVector::default()
-                    .with(CoreTrait::BodyMass.into(), 5.0)
+                    .with(CoreTrait::LogBodyMass.into(), 0.7) // ~5 kg
                     .with(CoreTrait::PredationEffort.into(), 0.9)
                     .with(CoreTrait::LocomotorPower.into(), 0.8),
             ))
@@ -201,15 +201,17 @@ mod tests {
         let soft_prey = reg
             .insert(Species::new(
                 "soft_prey",
-                TraitVector::default().with(CoreTrait::BodyMass.into(), 1.0),
+                TraitVector::default()
+                    .with(CoreTrait::LogBodyMass.into(), 0.0) // 1 kg
+                    .with(CoreTrait::DefenseInvestment.into(), 0.0),
             ))
             .unwrap();
         let armored_prey = reg
             .insert(Species::new(
                 "armored_prey",
                 TraitVector::default()
-                    .with(CoreTrait::BodyMass.into(), 1.0)
-                    .with(CoreTrait::ArmorInvestment.into(), 0.9),
+                    .with(CoreTrait::LogBodyMass.into(), 0.0) // 1 kg
+                    .with(CoreTrait::DefenseInvestment.into(), 0.9),
             ))
             .unwrap();
 
@@ -249,6 +251,7 @@ mod tests {
             },
             env: &env_open,
             neighbors: MooreNeighbors::uniform(&env_open),
+            neighbor_biomass: MooreNeighbors::uniform(&0.0),
             populations: &pops_soft,
             params: &params,
             gases: &gases,

@@ -58,7 +58,7 @@ impl MigrationPolicy for BiomechanicsMigration {
                 .traits
                 .effective_core(&pop.trait_mean_offset, cell.trait_schema);
 
-            let thresh = eff_core.crowding_threshold.max(1.0);
+            let thresh = 50.0;
             let crowd_frac = if amount > thresh {
                 self.overcrowding_rate * ((amount - thresh) / amount)
             } else {
@@ -67,7 +67,7 @@ impl MigrationPolicy for BiomechanicsMigration {
             let active_frac =
                 self.active_dispersal_rate * eff_core.locomotor_power.clamp(0.0, 1.0) * o2_gate;
 
-            let glide = eff_core.aerodynamic_glide_factor(air_density, gravity);
+            let glide = eff_core.glide_factor(air_density, gravity);
             let total_departing = (amount * (crowd_frac + active_frac).clamp(0.0, 0.75))
                 * (0.35 + 0.65 * (src_trav + glide * (1.0 - src_trav)));
 
@@ -148,19 +148,20 @@ mod tests {
             .insert(Species::new(
                 "walker",
                 TraitVector::default()
-                    .with(CoreTrait::CrowdingThreshold.into(), 50.0)
-                    .with(CoreTrait::BodyMass.into(), 5.0)
-                    .with(CoreTrait::LocomotorPower.into(), 0.7),
+                    .with(CoreTrait::LogBodyMass.into(), 0.7) // 5 kg
+                    .with(CoreTrait::SurfaceExchange.into(), 0.0)
+                    .with(CoreTrait::LocomotorPower.into(), 0.7)
+                    .with(CoreTrait::MediumAffinity.into(), 0.8),
             ))
             .unwrap();
         let flyer = reg
             .insert(Species::new(
                 "flyer",
                 TraitVector::default()
-                    .with(CoreTrait::CrowdingThreshold.into(), 50.0)
-                    .with(CoreTrait::BodyMass.into(), 0.08)
-                    .with(CoreTrait::IntegumentArea.into(), 2.5)
-                    .with(CoreTrait::LocomotorPower.into(), 0.9),
+                    .with(CoreTrait::LogBodyMass.into(), -1.1) // 0.08 kg
+                    .with(CoreTrait::SurfaceExchange.into(), 0.9)
+                    .with(CoreTrait::LocomotorPower.into(), 0.9)
+                    .with(CoreTrait::MediumAffinity.into(), 0.9),
             ))
             .unwrap();
 
@@ -186,6 +187,7 @@ mod tests {
             },
             env: &env,
             neighbors: MooreNeighbors::uniform(&env),
+            neighbor_biomass: MooreNeighbors::uniform(&0.0),
             populations: &pops,
             params: &params,
             gases: &gases,

@@ -48,16 +48,21 @@ pub mod builder;
 pub use builder::WorldBuilder;
 pub use environment::{PlanetPhysicsConfig, step_environment};
 pub use error::{Error, Result};
-pub use evolution::EvolutionConfig;
+pub use evolution::{EvolutionConfig, GradientEstimator};
 pub use grid::{CardinalDirection, Direction, MooreNeighbors, Topology};
 pub use model::{
-    AmbientPressure, Atmosphere, CoreGas, CoreTrait, CoreTraits, CustomGasId, CustomTraitId,
-    EnvState, GasDef, GasKey, GasRegistry, GlobalParams, Insolation, NeutralDrift, OrbitParams,
-    OrbitalState, PlanetParams, Population, PositiveF64, Species, SpeciesId, SpeciesLike,
-    SurfaceCover, TerrainProfile, TraitDef, TraitKey, TraitSchema, TraitVector,
+    AllometricBaseParams, AmbientPressure, Atmosphere, CoreGas, CoreTrait, CoreTraits, CustomGasId,
+    CustomTraitId, EnvState, GasDef, GasKey, GasRegistry, GlobalParams, Insolation, NeutralDrift,
+    OrbitParams, OrbitalState, PlanetParams, Population, PositiveF64, Species, SpeciesId,
+    SpeciesLike, SurfaceCover, TerrainProfile, TraitDef, TraitKey, TraitSchema, TraitVector,
     UnevennessHistogram, UvShieldingLevel, UvState, WindVector,
 };
-pub use phylogeny::{CompatibilityRegime, LineageNode, PhylogeneticTree, SpeciationCause};
+pub use phylogeny::{
+    BranchLengthMode, ClusterNode, ClusterTree, CompatibilityRegime, ConvergentPair,
+    DistanceMatrix, DistanceMetric, LineageNode, PhylogeneticTree, SpeciationCause,
+    build_neighbor_joining, build_upgma, cophenetic_correlation, detect_convergent_pairs, faith_pd,
+    mean_pairwise_distance, robinson_foulds_distance,
+};
 pub use recorder::{MultiRecorder, SharedRecorder};
 pub use registry::{SpeciesRegistry, SpeciesRegistryIter};
 pub use snapshot::{

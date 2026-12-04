@@ -17,6 +17,147 @@ pub const STEFAN_BOLTZMANN: f64 = 5.670_374_419e-8;
 /// Ideal gas constant in $\mathrm{J\,mol^{-1}\,K^{-1}}$.
 pub const IDEAL_GAS_CONSTANT: f64 = 8.314_462_618;
 
+/// Boltzmann constant in $\mathrm{eV\,K^{-1}}$.
+pub const BOLTZMANN_EV_PER_K: f64 = 8.617_333_262e-5;
+
+/// Reference $\log_{10}(\mathrm{body\ mass\ in\ kg})$ corresponding to a $1\ \mathrm{pg}$ microbe.
+pub const REFERENCE_LOG_BODY_MASS: f64 = -12.0;
+
+/// Fundamental Metabolic Theory of Ecology (MTE) and allocation base parameters.
+///
+/// Collapses metabolic scaling, generation turnover, thermal kinetics, trophic
+/// transfer, dispersal speed, and proteome allocation convexity onto eight
+/// interpretable physical/ecological master constants.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AllometricBaseParams {
+    /// Baseline mass-specific metabolic normalization $b_0$ at reference mass ($10^{-12}\ \mathrm{kg}$) and $T_0$.
+    pub metabolic_norm_b0: f64,
+    /// Metabolic activation energy $E_a$ in electronvolts ($\approx 0.65\ \mathrm{eV}$).
+    pub activation_energy_ev: f64,
+    /// Reference temperature $T_0$ in kelvin (`288.0 K`).
+    pub reference_temp_k: f64,
+    /// Convex proteome/resource allocation exponent $\gamma > 1$ (`1.75`).
+    pub allocation_convexity_gamma: f64,
+    /// Trophic biomass assimilation efficiency $\eta \in (0, 1]$ (`0.35`).
+    pub trophic_assimilation_eta: f64,
+    /// Optimal predator-to-prey $\log_{10}(M_{\mathrm{pred}} / M_{\mathrm{prey}})$ mass ratio (`1.0`).
+    pub predator_prey_log_ratio: f64,
+    /// Biomechanical dispersal speed allometric exponent $\beta_{\mathrm{disp}}$ (`0.25`).
+    pub dispersal_allometry_exp: f64,
+    /// Local cell carrying capacity energy/biomass baseline (`120.0`).
+    pub carrying_capacity_energy: f64,
+}
+
+impl AllometricBaseParams {
+    /// Standard MTE and allocation constants calibrated from metabolic scaling theory.
+    #[must_use]
+    pub const fn standard() -> Self {
+        Self {
+            metabolic_norm_b0: 1.0,
+            activation_energy_ev: 0.65,
+            reference_temp_k: 288.0,
+            allocation_convexity_gamma: 1.75,
+            trophic_assimilation_eta: 0.35,
+            predator_prey_log_ratio: 1.0,
+            dispersal_allometry_exp: 0.25,
+            carrying_capacity_energy: 120.0,
+        }
+    }
+
+    /// Arrhenius–Boltzmann kinetic temperature factor normalized to `1.0` at `reference_temp_k`:
+    /// $\exp\!\left(-\frac{E_a}{k_B}\left(\frac{1}{T} - \frac{1}{T_0}\right)\right)$.
+    #[must_use]
+    pub fn boltzmann_factor(&self, temp_k: f64) -> f64 {
+        let t = temp_k.max(50.0);
+        let t0 = self.reference_temp_k.max(50.0);
+        let exponent = -(self.activation_energy_ev / BOLTZMANN_EV_PER_K) * (1.0 / t - 1.0 / t0);
+        exponent.clamp(-10.0, 10.0).exp()
+    }
+
+    /// Mass- and temperature-specific metabolic rate
+    /// $b_0 (M / M_0)^{-1/4} \cdot \mathrm{boltzmann}(T)$ where $M = 10^{\log_{10} M}$.
+    #[must_use]
+    pub fn mass_specific_rate(&self, log_mass: f64, temp_k: f64) -> f64 {
+        let clamped = log_mass.clamp(-15.0, 5.0);
+        let allometry = 10_f64.powf(-0.25 * (clamped - REFERENCE_LOG_BODY_MASS));
+        self.metabolic_norm_b0 * allometry * self.boltzmann_factor(temp_k)
+    }
+
+    /// Thermal inertia factor $(M / M_0)^{1/4}$ buffering larger organisms against
+    /// rapid ambient temperature fluctuations.
+    #[must_use]
+    pub fn thermal_inertia_factor(&self, log_mass: f64) -> f64 {
+        let clamped = log_mass.clamp(-15.0, 5.0);
+        10_f64.powf(0.25 * (clamped - REFERENCE_LOG_BODY_MASS))
+    }
+
+    /// Biomechanical dispersal speed factor $(M / M_0)^{\beta_{\mathrm{disp}}}$.
+    #[must_use]
+    pub fn dispersal_speed_factor(&self, log_mass: f64) -> f64 {
+        let clamped = log_mass.clamp(-15.0, 5.0);
+        10_f64.powf(self.dispersal_allometry_exp * (clamped - REFERENCE_LOG_BODY_MASS))
+    }
+
+    /// Optimal prey $\log_{10}$ body mass for a predator of `predator_log_mass`.
+    #[must_use]
+    pub fn optimal_prey_log_mass(&self, predator_log_mass: f64) -> f64 {
+        predator_log_mass - self.predator_prey_log_ratio
+    }
+
+    /// Validates all allometric and allocation parameters.
+    ///
+    /// # Errors
+    /// Returns [`Error::InvalidParams`] if any parameter is non-finite or out of range.
+    pub fn validate(&self) -> Result<()> {
+        if !self.metabolic_norm_b0.is_finite() || self.metabolic_norm_b0 <= 0.0 {
+            return Err(Error::InvalidParams("metabolic_norm_b0 must be > 0".into()));
+        }
+        if !self.activation_energy_ev.is_finite() || self.activation_energy_ev < 0.0 {
+            return Err(Error::InvalidParams(
+                "activation_energy_ev must be >= 0".into(),
+            ));
+        }
+        if !self.reference_temp_k.is_finite() || self.reference_temp_k <= 0.0 {
+            return Err(Error::InvalidParams("reference_temp_k must be > 0".into()));
+        }
+        if !self.allocation_convexity_gamma.is_finite() || self.allocation_convexity_gamma < 1.0 {
+            return Err(Error::InvalidParams(
+                "allocation_convexity_gamma must be >= 1.0".into(),
+            ));
+        }
+        if !self.trophic_assimilation_eta.is_finite()
+            || !(0.0..=1.0).contains(&self.trophic_assimilation_eta)
+        {
+            return Err(Error::InvalidParams(
+                "trophic_assimilation_eta must be in [0, 1]".into(),
+            ));
+        }
+        if !self.predator_prey_log_ratio.is_finite() {
+            return Err(Error::InvalidParams(
+                "predator_prey_log_ratio must be finite".into(),
+            ));
+        }
+        if !self.dispersal_allometry_exp.is_finite() {
+            return Err(Error::InvalidParams(
+                "dispersal_allometry_exp must be finite".into(),
+            ));
+        }
+        if !self.carrying_capacity_energy.is_finite() || self.carrying_capacity_energy <= 0.0 {
+            return Err(Error::InvalidParams(
+                "carrying_capacity_energy must be > 0".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl Default for AllometricBaseParams {
+    fn default() -> Self {
+        Self::standard()
+    }
+}
+
 /// Physical bulk properties of the simulated planet.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct PlanetParams {
@@ -179,11 +320,14 @@ impl Default for OrbitParams {
 
 /// Parameters that are global to the world and constant during a run.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct GlobalParams {
     /// Physical bulk planetary parameters (mass -> gravity, diameter -> area).
     pub planet: PlanetParams,
     /// Orbital and rotational parameters driving insolation and seasons.
     pub orbit: OrbitParams,
+    /// Fundamental MTE and allocation base parameters.
+    pub allometry: AllometricBaseParams,
     /// Grid edge topology (clamped box, east-west planetary wrap, or torus).
     pub topology: Topology,
     /// Diffusion coefficient shared by the default gas CA.
@@ -201,6 +345,7 @@ impl GlobalParams {
         Self {
             planet: PlanetParams::earth_like(),
             orbit: OrbitParams::earth_like(),
+            allometry: AllometricBaseParams::standard(),
             topology: Topology::Planetary,
             diffusion_coefficient: 0.14,
             light_intensity: 1.0,
@@ -221,6 +366,7 @@ impl GlobalParams {
     pub fn validate(&self) -> Result<()> {
         self.planet.validate()?;
         self.orbit.validate()?;
+        self.allometry.validate()?;
         if !self.diffusion_coefficient.is_finite() || self.diffusion_coefficient < 0.0 {
             return Err(Error::InvalidParams(
                 "diffusion_coefficient must be >= 0".into(),
@@ -271,5 +417,23 @@ mod tests {
             (wide.surface_gravity() / PlanetParams::earth_like().surface_gravity() - 0.25).abs()
                 < 1e-12
         );
+    }
+
+    #[test]
+    fn allometric_base_params_scale_monotonically_across_20_orders_of_magnitude() {
+        let p = AllometricBaseParams::standard();
+        assert!((p.boltzmann_factor(288.0) - 1.0).abs() < 1e-12);
+        assert!(p.boltzmann_factor(310.0) > 1.0);
+        assert!(p.boltzmann_factor(260.0) < 1.0);
+
+        let r_bact = p.mass_specific_rate(-12.0, 288.0);
+        let r_insect = p.mass_specific_rate(-4.0, 288.0);
+        let r_mega = p.mass_specific_rate(4.0, 288.0);
+        assert!(r_bact > r_insect && r_insect > r_mega);
+        assert!((r_bact / r_mega - 1e4).abs() < 1e-6);
+
+        assert!(p.thermal_inertia_factor(4.0) > p.thermal_inertia_factor(-12.0));
+        assert!(p.dispersal_speed_factor(4.0) > p.dispersal_speed_factor(-12.0));
+        assert!((p.optimal_prey_log_mass(1.0) - 0.0).abs() < 1e-12);
     }
 }

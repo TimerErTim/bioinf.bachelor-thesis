@@ -7,17 +7,20 @@ use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
 use pbma_core::grid::coords::Topology;
+use pbma_core::grid::storage::DEFAULT_CHUNK_SIZE;
 use pbma_core::model::{
-    CoreTrait, CustomGasId, CustomTraitId, EnvState, GasDef, GasKey, GasRegistry, PlanetParams,
-    PositiveF64, Species, SpeciesId, SurfaceCover, TerrainProfile, TraitDef, TraitKey, TraitVector,
-    UnevennessHistogram, compute_ambient_pressure, radiative_equilibrium_temperature,
+    AllometricBaseParams, CoreTrait, CoreTraits, CustomGasId, CustomTraitId, EnvState, GasDef,
+    GasKey, GasRegistry, PlanetParams, PositiveF64, Species, SpeciesId, SurfaceCover,
+    TerrainProfile, TraitDef, TraitKey, TraitSchema, TraitVector, UnevennessHistogram,
+    compute_ambient_pressure, radiative_equilibrium_temperature,
 };
 use pbma_core::ports::{
     CellContext, EnvironmentInteraction, FitnessEval, Flux, MigrationPolicy, Recorder,
     SpeciesInteraction, SpeciesInteractionEffect,
 };
 use pbma_core::{
-    CardinalDirection, EvolutionConfig, PlanetPhysicsConfig, TickDriver, World, WorldBuilder,
+    CardinalDirection, CborTraceRecorder, EvolutionConfig, PlanetPhysicsConfig,
+    TRACE_FORMAT_VERSION, TickDriver, World, WorldBuilder, read_trace_cbor,
 };
 
 struct SimpleEnvInteraction;
@@ -53,10 +56,10 @@ struct CardinalMigration;
 impl MigrationPolicy for CardinalMigration {
     fn fluxes(&self, cell: &CellContext<'_>, out: &mut Vec<Flux>) {
         for (id, pop) in cell.populations {
-            let Ok(def) = cell.registry.get(*id) else {
+            let Ok(_def) = cell.registry.get(*id) else {
                 continue;
             };
-            let thresh = def.traits.core.crowding_threshold;
+            let thresh = 50.0;
             if pop.amount.value() > thresh {
                 let excess = (pop.amount.value() - thresh) * 0.25;
                 for cdir in CardinalDirection::ALL {
@@ -127,10 +130,13 @@ fn core_diffusion_and_wind_advection_conserve_gas_mass_across_all_topologies() {
             std::collections::hash_map::DefaultHasher::new(),
         ));
 
-        // Enable diffusion + wind advection while isolating abiotic chemical reactions.
+        // Enable diffusion + wind advection while isolating abiotic chemical reactions and sinks.
         let physics = PlanetPhysicsConfig {
             ozone_rate_scale: 0.0,
             methane_oxidation_rate: 0.0,
+            weathering_enabled: false,
+            h2_escape_rate: 0.0,
+            h2o_saturation_cap: 0.0,
             mineralization_rate: 0.0,
             hydrothermal_flux_enabled: false,
             ..PlanetPhysicsConfig::earth_like()
@@ -159,6 +165,7 @@ fn core_diffusion_and_wind_advection_conserve_gas_mass_across_all_topologies() {
 
 #[test]
 fn parallel_and_sequential_execution_produce_bit_identical_traces() {
+    assert_eq!(DEFAULT_CHUNK_SIZE, 16);
     let build_world = || {
         // Multi-chunk grid (>64x64) exercising parallel chunk splitting + evolution + gene flow.
         WorldBuilder::new(70, 68)
@@ -174,9 +181,7 @@ fn parallel_and_sequential_execution_produce_bit_identical_traces() {
             .seed_species(
                 Species::new(
                     "alpha",
-                    TraitVector::default()
-                        .with(CoreTrait::OptimalTemperatureK.into(), 295.0)
-                        .with(CoreTrait::CrowdingThreshold.into(), 60.0),
+                    TraitVector::default().with(CoreTrait::OptimalTemperatureK.into(), 295.0),
                 ),
                 |x, y, _, _| if (x + y) % 5 == 0 { 80.0 } else { 15.0 },
             )
@@ -212,15 +217,7 @@ fn parallel_and_sequential_execution_produce_bit_identical_traces() {
 fn planetary_migration_wraps_east_west() {
     let mut world = WorldBuilder::new(6, 3)
         .topology(Topology::Planetary)
-        .seed_species_at(
-            Species::new(
-                "migrant",
-                TraitVector::default().with(CoreTrait::CrowdingThreshold.into(), 50.0),
-            ),
-            0,
-            1,
-            250.0,
-        )
+        .seed_species_at(Species::new("migrant", TraitVector::default()), 0, 1, 250.0)
         .build()
         .unwrap();
 
@@ -383,6 +380,9 @@ fn pressure_gradient_generates_wind_toward_low_pressure_neighbors() {
         coriolis_strength: 0.0,
         ozone_rate_scale: 0.0,
         methane_oxidation_rate: 0.0,
+        weathering_enabled: false,
+        h2_escape_rate: 0.0,
+        h2o_saturation_cap: 0.0,
         mineralization_rate: 0.0,
         hydrothermal_flux_enabled: false,
         ..PlanetPhysicsConfig::earth_like()
@@ -443,6 +443,9 @@ fn methane_oxidation_consumes_ch4_o2_produces_co2_h2o_and_cools_radiative_equili
         advection_strength: 0.0,
         ozone_rate_scale: 0.0,
         methane_oxidation_rate: 0.05,
+        weathering_enabled: false,
+        h2_escape_rate: 0.0,
+        h2o_saturation_cap: 0.0,
         mineralization_rate: 0.0,
         hydrothermal_flux_enabled: false,
         ..PlanetPhysicsConfig::earth_like()
@@ -538,4 +541,370 @@ fn terrain_profile_histograms_normalize_and_order_traversability() {
     assert!(gentle.unevenness_index() < harsh.unevenness_index());
     assert!(gentle.traversability() > harsh.traversability());
     assert!(harsh.traversability() >= 0.05 && gentle.traversability() <= 1.0);
+}
+
+#[test]
+fn proportional_substrate_sharing_prevents_double_dipping_and_preserves_order_symmetry() {
+    struct GreedyCo2Consumer;
+    impl EnvironmentInteraction for GreedyCo2Consumer {
+        fn evaluate_fitness(
+            &self,
+            _species: SpeciesId,
+            _traits: &TraitVector,
+            population_amount: f64,
+            _cell: &CellContext<'_>,
+            out: &mut FitnessEval,
+        ) {
+            // Each unit biomass demands 1.0 CO2 regardless of other species.
+            out.metabolic_flux.co2_delta = -population_amount;
+            out.net_per_capita_growth = 0.2;
+        }
+    }
+
+    let mut world = WorldBuilder::new(1, 1)
+        .gas(GasKey::CO2, 10.0)
+        .seed_species_at(Species::new("sp_a", TraitVector::default()), 0, 0, 15.0)
+        .seed_species_at(Species::new("sp_b", TraitVector::default()), 0, 0, 15.0)
+        .build()
+        .unwrap();
+
+    let mut driver = TickDriver::new(
+        Box::new(GreedyCo2Consumer),
+        Box::new(NoSpeciesInteraction),
+        Box::new(NoMigration),
+        Box::new(HashRecorder {
+            hasher: Rc::new(RefCell::new(
+                std::collections::hash_map::DefaultHasher::new(),
+            )),
+        }),
+    )
+    .with_physics_config(PlanetPhysicsConfig {
+        enabled: false,
+        ..PlanetPhysicsConfig::earth_like()
+    })
+    .with_evolution_config(EvolutionConfig::disabled());
+
+    struct NoMigration;
+    impl MigrationPolicy for NoMigration {
+        fn fluxes(&self, _cell: &CellContext<'_>, _out: &mut Vec<Flux>) {}
+    }
+
+    driver.tick(&mut world, 0);
+
+    // Total CO2 demand was 30.0 against 10.0 available -> ratio = 1/3.
+    // Neither species double-dipped, CO2 is exactly 0.0, and both grew identically.
+    let co2_after = world.cell(0, 0).unwrap().env.gas(GasKey::CO2).value();
+    assert!(
+        co2_after.abs() < 1e-12,
+        "CO2 should be depleted to 0, got {co2_after}"
+    );
+    let pops = &world.cell(0, 0).unwrap().populations;
+    assert_eq!(pops.len(), 2);
+    let expected = 15.0 * (0.2_f64 / 3.0).exp();
+    assert!((pops[0].1.amount.value() - expected).abs() < 1e-10);
+    assert!((pops[1].1.amount.value() - expected).abs() < 1e-10);
+}
+
+#[test]
+fn weathering_and_h2_escape_bound_atmospheric_gases_and_winds_stay_unsaturated() {
+    let mut world = WorldBuilder::new(8, 4)
+        .topology(Topology::Planetary)
+        .day_length(0)
+        .latitudinal_temperature(302.0, 265.0)
+        .gas(GasKey::N2, 78.0)
+        .gas(GasKey::CO2, 20.0)
+        .gas(GasKey::H2, 10.0)
+        .gas(GasKey::H2O, 20.0)
+        .init_terrain(|x, _, w, _, terrain| {
+            let fx = f64::from(x) / f64::from(w.max(1));
+            *terrain = TerrainProfile {
+                hydrothermal_co2_flux: 0.04,
+                hydrothermal_h2_flux: 0.04,
+                ..TerrainProfile::flat_lowland()
+            };
+            let _ = fx;
+        })
+        .init_env(|x, _, w, _, _, _, env| {
+            let fx = f64::from(x) / f64::from(w.max(1));
+            env.set_gas(
+                GasKey::N2,
+                PositiveF64::new(78.0 + 3.0 * (fx * std::f64::consts::TAU).sin()),
+            );
+        })
+        .build()
+        .unwrap();
+
+    let mut driver = TickDriver::new(
+        Box::new(SimpleEnvInteraction),
+        Box::new(NoSpeciesInteraction),
+        Box::new(CardinalMigration),
+        Box::new(HashRecorder {
+            hasher: Rc::new(RefCell::new(
+                std::collections::hash_map::DefaultHasher::new(),
+            )),
+        }),
+    )
+    .with_physics_config(PlanetPhysicsConfig::earth_like())
+    .with_evolution_config(EvolutionConfig::disabled());
+
+    for t in 0..80 {
+        driver.tick(&mut world, t);
+    }
+
+    let mean_co2: f64 = world
+        .cells()
+        .iter()
+        .map(|c| c.env.gas(GasKey::CO2).value())
+        .sum::<f64>()
+        / world.cells().len() as f64;
+    let mean_h2: f64 = world
+        .cells()
+        .iter()
+        .map(|c| c.env.gas(GasKey::H2).value())
+        .sum::<f64>()
+        / world.cells().len() as f64;
+    let max_wind: f64 = world
+        .cells()
+        .iter()
+        .map(|c| c.env.wind.speed_ms())
+        .fold(0.0_f64, f64::max);
+
+    assert!(
+        mean_co2 < 25.0,
+        "silicate weathering should bound CO2, got {mean_co2}"
+    );
+    assert!(mean_h2 < 12.0, "H2 escape should bound H2, got {mean_h2}");
+    assert!(
+        max_wind < 25.0,
+        "normalized wind should not saturate at +-35 m/s, got {max_wind}"
+    );
+}
+
+#[test]
+fn silicate_weathering_converges_to_analytical_steady_state_equilibrium() {
+    // At T = 288 K on pure lowland (land_fraction = 1.0), temp_factor = 1.0 and land_factor = 1.0.
+    // Steady state satisfies flux = rate * CO2* => CO2* = 0.05 / 0.005 = 10.0.
+    let run_from_co2 = |initial_co2: f64| -> f64 {
+        let mut world = WorldBuilder::new(2, 2)
+            .topology(Topology::Toroidal)
+            .day_length(0)
+            .temperature_and_light(288.0, 0.5)
+            .gas(GasKey::N2, 78.0)
+            .gas(GasKey::CO2, initial_co2)
+            .init_terrain(|_, _, _, _, terrain| {
+                *terrain = TerrainProfile {
+                    hydrothermal_co2_flux: 0.05,
+                    ..TerrainProfile::flat_lowland()
+                };
+            })
+            .build()
+            .unwrap();
+
+        let physics = PlanetPhysicsConfig {
+            diffusion_rate: 0.0,
+            advection_strength: 0.0,
+            ozone_rate_scale: 0.0,
+            methane_oxidation_rate: 0.0,
+            weathering_enabled: true,
+            silicate_weathering_rate: 0.005,
+            h2_escape_rate: 0.0,
+            h2o_saturation_cap: 0.0,
+            thermal_relaxation_rate: 0.0,
+            thermal_diffusion_rate: 0.0,
+            mineralization_rate: 0.0,
+            hydrothermal_flux_enabled: true,
+            ..PlanetPhysicsConfig::earth_like()
+        };
+
+        let mut driver = TickDriver::new(
+            Box::new(SimpleEnvInteraction),
+            Box::new(NoSpeciesInteraction),
+            Box::new(CardinalMigration),
+            Box::new(HashRecorder {
+                hasher: Rc::new(RefCell::new(
+                    std::collections::hash_map::DefaultHasher::new(),
+                )),
+            }),
+        )
+        .with_physics_config(physics)
+        .with_evolution_config(EvolutionConfig::disabled());
+
+        for t in 0..1200 {
+            driver.tick(&mut world, t);
+        }
+        world.cell(0, 0).unwrap().env.gas(GasKey::CO2).value()
+    };
+
+    let from_below = run_from_co2(2.0);
+    let from_above = run_from_co2(30.0);
+    assert!(
+        (from_below - 10.0).abs() < 0.1,
+        "weathering equilibrium from below should converge to 10.0, got {from_below}"
+    );
+    assert!(
+        (from_above - 10.0).abs() < 0.1,
+        "weathering equilibrium from above should converge to 10.0, got {from_above}"
+    );
+    assert!((from_below - from_above).abs() < 0.1);
+}
+
+#[test]
+fn mte_allometric_scaling_monotonicity_and_universal_trait_bounds() {
+    assert_eq!(CoreTrait::ALL.len(), 13);
+    let params = AllometricBaseParams::standard();
+    params.validate().unwrap();
+
+    // Monotonicity across 20 orders of magnitude (-15..=+5 in log10 body mass kg).
+    let masses = [-15.0, -12.0, -8.0, -4.0, 0.0, 5.0];
+    for w in masses.windows(2) {
+        assert!(
+            params.mass_specific_rate(w[0], 288.0) > params.mass_specific_rate(w[1], 288.0),
+            "mass-specific rate must decrease monotonically with body mass"
+        );
+        assert!(
+            CoreTraits::allometric_generation_rate(w[0])
+                > CoreTraits::allometric_generation_rate(w[1]),
+            "generation rate must decrease monotonically with body mass"
+        );
+        assert!(
+            params.thermal_inertia_factor(w[0]) < params.thermal_inertia_factor(w[1]),
+            "thermal inertia must increase monotonically with body mass"
+        );
+        assert!(
+            params.dispersal_speed_factor(w[0]) < params.dispersal_speed_factor(w[1]),
+            "dispersal speed factor must increase monotonically with body mass"
+        );
+    }
+
+    // Arrhenius-Boltzmann monotonicity with temperature.
+    assert!(params.boltzmann_factor(260.0) < params.boltzmann_factor(288.0));
+    assert!(params.boltzmann_factor(288.0) < params.boltzmann_factor(320.0));
+
+    // Universal trait bounds enforced by TraitVector::clamp_valid across all 13 axes.
+    let schema = TraitSchema::with_defaults();
+    let mut low = TraitVector::default();
+    let mut high = TraitVector::default();
+    for t in CoreTrait::ALL {
+        low.core.set(t, -1_000.0);
+        high.core.set(t, 1_000.0);
+    }
+    low.clamp_valid(&schema);
+    high.clamp_valid(&schema);
+    for t in CoreTrait::ALL {
+        let (min_b, max_b) = t.bounds();
+        assert!((low.core.get(t) - min_b).abs() < 1e-12);
+        assert!((high.core.get(t) - max_b).abs() < 1e-12);
+    }
+    assert_eq!(CoreTrait::LogBodyMass.bounds(), (-15.0, 5.0));
+    assert_eq!(CoreTrait::MediumAffinity.bounds(), (-1.0, 1.0));
+}
+
+#[test]
+fn strided_cbor_v3_roundtrips_phylogeny_and_reduces_trace_size() {
+    assert_eq!(TRACE_FORMAT_VERSION, 3);
+    let mut argon = GasKey::Custom(CustomGasId(0));
+    let mut salinity = TraitKey::Custom(CustomTraitId(0));
+
+    let mut build_world = || {
+        let mut anc = TraitVector::default().with(salinity, 0.7);
+        anc.core.optimal_temperature_k = 285.0;
+        let mut world = WorldBuilder::new(4, 4)
+            .topology(Topology::Planetary)
+            .register_gas(
+                GasDef {
+                    symbol: "Ar".into(),
+                    name: "Argon".into(),
+                    molar_mass_kg: 0.039_948,
+                    greenhouse_factor: 0.0,
+                    uv_absorption: 0.0,
+                    relative_diffusivity: 0.9,
+                },
+                Some(&mut argon),
+            )
+            .register_trait(
+                TraitDef {
+                    key: "sal".into(),
+                    description: "Salinity tolerance".into(),
+                    default_value: 0.5,
+                    min_value: 0.0,
+                    max_value: 1.0,
+                    distance_scale: 1.0,
+                },
+                Some(&mut salinity),
+            )
+            .gas(argon, 1.0)
+            .temperature_and_light(312.0, 0.9)
+            .seed_species_at(Species::new("anc", anc), 1, 1, 25.0)
+            .build()
+            .unwrap();
+        // Seed diverged offset so branching speciation occurs into PhylogeneticTree.
+        world.cell_mut(1, 1).unwrap().populations[0]
+            .1
+            .trait_mean_offset
+            .core
+            .set(CoreTrait::OptimalTemperatureK, 22.0);
+        world.cell_mut(1, 1).unwrap().populations[0]
+            .1
+            .trait_mean_offset
+            .core
+            .set(CoreTrait::PhototrophyEffort, 0.75);
+        world
+    };
+
+    let mut run_with_stride = |stride: u64| -> Vec<u8> {
+        let mut world = build_world();
+        let rec = std::sync::Arc::new(std::sync::Mutex::new(CborTraceRecorder::with_stride(
+            Vec::new(),
+            stride,
+        )));
+        struct ArcCbor(std::sync::Arc<std::sync::Mutex<CborTraceRecorder<Vec<u8>>>>);
+        impl Recorder for ArcCbor {
+            fn record(&mut self, tick: u64, world: &World) {
+                self.0.lock().unwrap().record(tick, world);
+            }
+        }
+        let evo = EvolutionConfig {
+            speciation_threshold: 0.25,
+            ..EvolutionConfig::standard()
+        };
+        let mut driver = TickDriver::new(
+            Box::new(SimpleEnvInteraction),
+            Box::new(NoSpeciesInteraction),
+            Box::new(CardinalMigration),
+            Box::new(ArcCbor(std::sync::Arc::clone(&rec))),
+        )
+        .with_evolution_config(evo);
+
+        for t in 0..40 {
+            driver.tick(&mut world, t);
+        }
+        let mut guard = rec.lock().unwrap();
+        guard.write_phylogeny_for(&world).unwrap();
+        let inner = std::mem::replace(&mut *guard, CborTraceRecorder::new(Vec::new()));
+        inner.finish().unwrap()
+    };
+
+    let bytes_full = run_with_stride(1);
+    let bytes_strided = run_with_stride(10);
+    assert!(
+        bytes_strided.len() * 4 < bytes_full.len(),
+        "stride=10 ({}) should be >4x smaller than stride=1 ({})",
+        bytes_strided.len(),
+        bytes_full.len()
+    );
+
+    let trace = read_trace_cbor(bytes_strided.as_slice()).unwrap();
+    assert_eq!(trace.header.format_version, 3);
+    assert_eq!(trace.ticks.len(), 4);
+    assert_eq!(
+        trace.ticks.iter().map(|t| t.tick).collect::<Vec<_>>(),
+        vec![0, 10, 20, 30]
+    );
+    assert!(trace.header.gas_symbols.iter().any(|s| s == "Ar"));
+    assert!(trace.header.trait_keys.iter().any(|s| s == "sal"));
+    assert!(
+        trace.phylogeny.len() >= 2,
+        "TraceFrame::Phylogeny must preserve branched lineages, got {}",
+        trace.phylogeny.len()
+    );
 }

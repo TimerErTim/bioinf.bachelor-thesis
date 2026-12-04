@@ -36,7 +36,7 @@ Progress tracker for the framework. Check off items and append a dated line to t
 
 ### M4 — GUI
 
-- [x] `pbma-gui` synced to compile against `TRACE_FORMAT_VERSION = 2`
+- [x] `pbma-gui` synced to compile against `TRACE_FORMAT_VERSION = 3`
 - [ ] Live / Interactive Phylogenetic Tree View (parent-child splits, extinction endpoints, patristic branch lengths)
 - [ ] 2D Trait-Space & Niche Plots + Atmosphere/Wind/Terrain grid layers
 
@@ -45,6 +45,16 @@ Progress tracker for the framework. Check off items and append a dated line to t
 - [x] Great Oxidation Event (`early_earth_goe_world`) and Exaptation/Flight (`rugged_radiation_world`) scenario configs
 - [x] Biodiversity metrics ($\alpha/\beta/\gamma$, Shannon, Simpson, lineage count) in `EcologicalMetricsRecorder`
 - [x] Long-horizon experiment runs + thesis results chapter
+
+### M6 — Long-horizon stability, 13-axis MTE & Distance Phylogenetics (Milestone 1A)
+
+- [x] Universal 13-axis `CoreTrait` (`LogBodyMass` through `MediumAffinity`) and `AllometricBaseParams` on `GlobalParams`
+- [x] Closed biogeochemical cycles (`weathering_enabled`, `silicate_weathering_rate`, gravity-scaled `h2_escape_rate`, Clausius-Clapeyron `h2o_saturation_cap`) and normalized relative pressure-gradient wind (`wind_pressure_scale`)
+- [x] `DEFAULT_CHUNK_SIZE = 16`, proportional Phase-2 substrate sharing, clamped exponential integration + `extinction_floor`, `CellContext::neighbor_biomass`, `TickDriver` mutable/immutable port accessors
+- [x] `GradientEstimator::{CentralFiniteDiff, SpsaPerturbation}`, `SpeciesInteraction::evaluate_focal_rate` gradient inclusion, `dt_eco`/`dt_evo`/`microevolution_stride`, `centroid_recenter_rate`, sublinear patristic HGT penalty
+- [x] Live biomass-weighted `LineageNode` metrics, $O(\text{depth})$ `common_ancestor`, bifurcating `to_newick(current_tick, BranchLengthMode)`, `DistanceMetric` / NJ / UPGMA / `robinson_foulds_distance` / `faith_pd` / `detect_convergent_pairs`
+- [x] Strided CBOR v3 telemetry (`TRACE_FORMAT_VERSION = 3`, `CborTraceRecorder::with_stride`, `TraceFrame::Phylogeny`)
+- [ ] Milestone 2–3: Universal MTE `pbma-sim` adapters (`BiochemicalEnvInteraction`, `EcologicalSpeciesInteraction`, `BiomechanicsMigration`) and Predictive-Information / RL policy benchmarks
 
 ## Progress log
 
@@ -56,3 +66,4 @@ Progress tracker for the framework. Check off items and append a dated line to t
 - 2026-11-30: Trace & GUI replay batch. Added `TRACE_FORMAT_VERSION = 1` CBOR traces, `MultiRecorder`/`SharedRecorder`, `EcologicalMetricsRecorder`, and `pbma-gui`.
 - 2026-12-02: Evolutionary framework refactor. Replaced baseline closed-form adapters with core-owned planetary `env <-> env` physics (`environment.rs`), population-as-distribution (`Population`, `NeutralDrift`, exact Gaussian-mixture `merge_gene_flow`), Lande/Fisher selection & macroevolution (`evolution.rs`), `PhylogeneticTree` (`phylogeny.rs`), idiomatic domain enums/structs, `TRACE_FORMAT_VERSION = 2`, and mechanistic `pbma-sim` adapters (`BiochemicalEnvInteraction` enforcing all five anti-god-species trade-offs, `EcologicalSpeciesInteraction`, `BiomechanicsMigration`, `early_earth_goe_world`, `rugged_radiation_world`). Excluded `pbma-laya` from workspace; synced `pbma-cli`, `pbma-gui`, `docs/`, and `thesis/chapters/implementation.typ`.
 - 2026-12-02: M5 hypothesis experiments & thesis completion. Added `hyperoptimal_vs_harsh_worlds`, `prehistoric_exaptation_world`, and `eval_evolution` reproducing five scenarios (`experiments/evolution_eval/summary.json`), generated 5 SVG figures (`scripts/generate_figures.py`), fixed `bib.yaml` citations, simplified prose across chapters, and completed `results.typ`, `conclusion.typ`, `abstract.typ`, `kurzfassung.typ`, and `appendix.typ`.
+- 2026-12-04: Milestone 1A kernel & telemetry upgrade. Replaced 15-trait schema with the 13 universal biophysical `CoreTrait` axes and added `AllometricBaseParams` (`GlobalParams::allometry`); closed abiotic `CO2`/`H2`/`H2O` cycles and normalized pressure-gradient wind in `environment.rs`; lowered `DEFAULT_CHUNK_SIZE` to `16`; added Phase-2 proportional substrate sharing, exponential population integration, `SpeciesInteraction::evaluate_focal_rate` selection, `SpsaPerturbation`, `CellContext::neighbor_biomass`, and `TickDriver` port mutators; implemented distance-based phylogenetics (`BranchLengthMode`, bifurcating `to_newick`, NJ/UPGMA, cophenetic correlation, Robinson--Foulds, Faith's PD, convergence detection); bumped traces to `TRACE_FORMAT_VERSION = 3` (`CborTraceRecorder::with_stride`, `TraceFrame::Phylogeny`); and synced `pbma-sim`, `pbma-cli`, `pbma-gui`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, and `thesis/chapters/implementation.typ`.

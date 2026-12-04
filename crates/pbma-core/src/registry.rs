@@ -161,15 +161,15 @@ mod tests {
         let parent = reg.insert(species("a")).unwrap();
         let child = reg
             .spawn_variant(parent, |mut t| {
-                t.core.oxygenic_phototrophy = 0.5;
+                t.core.phototrophy_effort = 0.5;
                 t
             })
             .unwrap();
         assert_eq!(reg.get(child).unwrap().name, "a'");
         assert_eq!(reg.get(child).unwrap().parent, Some(parent));
         assert!(
-            reg.get(child).unwrap().traits.core.oxygenic_phototrophy
-                > reg.get(parent).unwrap().traits.core.oxygenic_phototrophy
+            reg.get(child).unwrap().traits.core.phototrophy_effort
+                > reg.get(parent).unwrap().traits.core.phototrophy_effort
         );
     }
 

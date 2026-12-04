@@ -29,8 +29,9 @@ pub use env::{
     SurfaceCover, TerrainProfile, UnevennessHistogram, UvShieldingLevel, UvState, WindVector,
 };
 pub use params::{
-    GRAVITATIONAL_CONSTANT, GlobalParams, IDEAL_GAS_CONSTANT, OrbitParams, PlanetParams,
-    SOLAR_CONSTANT_WM2, STEFAN_BOLTZMANN,
+    AllometricBaseParams, BOLTZMANN_EV_PER_K, GRAVITATIONAL_CONSTANT, GlobalParams,
+    IDEAL_GAS_CONSTANT, OrbitParams, PlanetParams, REFERENCE_LOG_BODY_MASS, SOLAR_CONSTANT_WM2,
+    STEFAN_BOLTZMANN,
 };
 pub use physics::{
     Insolation, OrbitalState, barometric_scale_height_m, cell_insolation, compute_ambient_pressure,

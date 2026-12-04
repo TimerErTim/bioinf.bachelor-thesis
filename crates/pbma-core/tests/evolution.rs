@@ -6,13 +6,17 @@ use pbma_core::model::{
     CoreTrait, CustomTraitId, NeutralDrift, Population, PositiveF64, Species, SpeciesId, TraitDef,
     TraitKey, TraitSchema, TraitVector,
 };
+use pbma_core::phylogeny::{
+    DistanceMatrix, DistanceMetric, build_neighbor_joining, build_upgma, cophenetic_correlation,
+    distribution_distance, faith_pd, robinson_foulds_distance,
+};
 use pbma_core::ports::{
     CellContext, EnvironmentInteraction, FitnessEval, Flux, MigrationPolicy, Recorder,
     SpeciesInteraction, SpeciesInteractionEffect,
 };
 use pbma_core::{
-    CompatibilityRegime, Direction, EvolutionConfig, PhylogeneticTree, PlanetPhysicsConfig,
-    SpeciationCause, TickDriver, World, WorldBuilder,
+    BranchLengthMode, CompatibilityRegime, Direction, EvolutionConfig, GradientEstimator,
+    PhylogeneticTree, PlanetPhysicsConfig, SpeciationCause, TickDriver, World, WorldBuilder,
 };
 
 struct ThermalGradientSelection;
@@ -29,7 +33,7 @@ impl EnvironmentInteraction for ThermalGradientSelection {
         let diff = cell.env.temperature_k - traits.core.optimal_temperature_k;
         let tol = traits.core.temperature_tolerance_k.max(1.0);
         let fit = (-0.5 * (diff / tol).powi(2)).exp();
-        let crowd = population_amount / traits.core.crowding_threshold.max(1.0);
+        let crowd = population_amount / 80.0;
         out.net_per_capita_growth = 0.25 * fit - 0.05 * crowd - 0.05;
     }
 }
@@ -118,14 +122,17 @@ fn microevolution_shifts_local_trait_offset_toward_ambient_temperature() {
         driver.tick(&mut world, t);
     }
 
-    let (_, pop) = &world.cell(0, 0).unwrap().populations[0];
-    let shift = pop
-        .trait_mean_offset
-        .core
-        .get(CoreTrait::OptimalTemperatureK);
+    let (sp_id, pop) = &world.cell(0, 0).unwrap().populations[0];
+    let sp = world.registry().get(*sp_id).unwrap();
+    let eff_ot = sp.traits.core.optimal_temperature_k
+        + pop
+            .trait_mean_offset
+            .core
+            .get(CoreTrait::OptimalTemperatureK);
+    let shift = eff_ot - 280.0;
     assert!(
         shift > 1.0,
-        "expected warm selection to increase optimal temperature offset, got {shift}"
+        "expected warm selection to increase effective optimal temperature, got {shift}"
     );
 }
 
@@ -150,7 +157,7 @@ fn divergence_branches_new_species_into_phylogenetic_tree() {
         .1
         .trait_mean_offset
         .core
-        .set(CoreTrait::OxygenicPhototrophy, 0.8);
+        .set(CoreTrait::PhototrophyEffort, 0.8);
 
     let evo = EvolutionConfig {
         speciation_threshold: 0.25,
@@ -514,7 +521,7 @@ fn phylogenetic_compatibility_regimes_and_newick_output() {
 
     // Close relative -> Hybridizable.
     let mut close_t = root_t.clone();
-    close_t.core.set(CoreTrait::UvShielding, 0.35);
+    close_t.core.set(CoreTrait::DefenseInvestment, 0.35);
     tree.register_branch(
         sid(2),
         "close".into(),
@@ -528,8 +535,8 @@ fn phylogenetic_compatibility_regimes_and_newick_output() {
 
     // Moderately diverged relative -> HorizontalGeneTransfer.
     let mut hgt_t = root_t.clone();
-    hgt_t.core.set(CoreTrait::OxygenicPhototrophy, 0.9);
-    hgt_t.core.set(CoreTrait::OxidativeDefense, 0.8);
+    hgt_t.core.set(CoreTrait::PhototrophyEffort, 0.9);
+    hgt_t.core.set(CoreTrait::DefenseInvestment, 0.8);
     hgt_t.core.set(CoreTrait::OptimalTemperatureK, 315.0);
     tree.register_branch(
         sid(3),
@@ -549,9 +556,9 @@ fn phylogenetic_compatibility_regimes_and_newick_output() {
 
     // Distantly diverged relative -> Isolated.
     let mut far_t = root_t;
-    far_t.core.set(CoreTrait::OxygenicPhototrophy, 1.0);
-    far_t.core.set(CoreTrait::BodyMass, 250.0);
-    far_t.core.set(CoreTrait::ArmorInvestment, 1.0);
+    far_t.core.set(CoreTrait::PhototrophyEffort, 1.0);
+    far_t.core.set(CoreTrait::LogBodyMass, 2.5);
+    far_t.core.set(CoreTrait::DefenseInvestment, 1.0);
     far_t.core.set(CoreTrait::OptimalTemperatureK, 370.0);
     tree.register_branch(
         sid(4),
@@ -587,13 +594,13 @@ fn phylogenetic_compatibility_regimes_and_newick_output() {
         CompatibilityRegime::Isolated
     );
 
-    let newick = tree.to_newick(60);
+    let newick = tree.to_newick(60, BranchLengthMode::ChronogramTicks);
     assert!(newick.ends_with(';'));
     assert_eq!(newick.matches('(').count(), newick.matches(')').count());
-    assert!(newick.contains("anc:60"));
-    assert!(newick.contains("close:35"));
-    assert!(newick.contains("hgt_cousin:40"));
-    assert!(newick.contains("isolated:30"));
+    assert!(newick.contains("anc:40"), "got {newick}");
+    assert!(newick.contains("close:35"), "got {newick}");
+    assert!(newick.contains("hgt_cousin:30"), "got {newick}");
+    assert!(newick.contains("isolated:30"), "got {newick}");
 }
 
 #[test]
@@ -611,7 +618,7 @@ fn allopatric_speciation_does_not_bud_repeated_clones_from_same_deme() {
             .1
             .trait_mean_offset;
         off.core.set(CoreTrait::OptimalTemperatureK, 25.0);
-        off.core.set(CoreTrait::OxygenicPhototrophy, 0.8);
+        off.core.set(CoreTrait::PhototrophyEffort, 0.8);
     }
 
     let evo = EvolutionConfig {
@@ -638,4 +645,366 @@ fn allopatric_speciation_does_not_bud_repeated_clones_from_same_deme() {
             .map(|n| (&n.name, n.spawn_tick, n.cause))
             .collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn spsa_gradient_estimator_shifts_optimal_temperature_and_species_interaction_selects_defense() {
+    // 1. SPSA shifts optimal temperature toward ambient 305 K.
+    let mut traits = TraitVector::default();
+    traits.core.optimal_temperature_k = 280.0;
+    traits.core.temperature_tolerance_k = 12.0;
+
+    let mut world = WorldBuilder::new(1, 1)
+        .temperature_and_light(305.0, 1.0)
+        .seed_species_at(Species::new("spsa_sp", traits), 0, 0, 25.0)
+        .build()
+        .unwrap();
+
+    let evo = EvolutionConfig {
+        gradient_estimator: GradientEstimator::SpsaPerturbation,
+        speciation_threshold: 50.0,
+        disruptive_variance_threshold: 50.0,
+        drift_strength: 0.0,
+        trait_jump_probability: 0.0,
+        ..EvolutionConfig::standard()
+    };
+    let mut driver = bare_driver(evo);
+    for t in 0..80 {
+        driver.tick(&mut world, t);
+    }
+    let (sp_id, pop) = &world.cell(0, 0).unwrap().populations[0];
+    let sp = world.registry().get(*sp_id).unwrap();
+    let eff_ot = sp.traits.core.optimal_temperature_k
+        + pop
+            .trait_mean_offset
+            .core
+            .get(CoreTrait::OptimalTemperatureK);
+    assert!(
+        eff_ot > 282.0,
+        "SPSA should shift optimal temperature toward 305K, got {eff_ot}"
+    );
+
+    // 2. SpeciesInteraction::evaluate_focal_rate drives DefenseInvestment upward under predation.
+    struct PredationDefenseInteraction;
+    impl SpeciesInteraction for PredationDefenseInteraction {
+        fn interact(
+            &self,
+            cell: &CellContext<'_>,
+            out_effects: &mut Vec<SpeciesInteractionEffect>,
+        ) {
+            out_effects.clear();
+            out_effects.resize(cell.populations.len(), SpeciesInteractionEffect::default());
+        }
+
+        fn evaluate_focal_rate(
+            &self,
+            _focal_idx: usize,
+            focal_traits: &TraitVector,
+            _cell: &CellContext<'_>,
+        ) -> f64 {
+            let def = focal_traits.core.defense_investment.clamp(0.0, 1.0);
+            -0.25 * (1.0 - def)
+        }
+    }
+
+    let mut prey_traits = TraitVector::default();
+    prey_traits.core.defense_investment = 0.1;
+    let mut prey_world = WorldBuilder::new(1, 1)
+        .temperature_and_light(288.0, 1.0)
+        .seed_species_at(Species::new("prey", prey_traits), 0, 0, 30.0)
+        .build()
+        .unwrap();
+
+    let mut def_driver = TickDriver::new(
+        Box::new(ThermalGradientSelection),
+        Box::new(PredationDefenseInteraction),
+        Box::new(NullMigration),
+        Box::new(SinkRecorder),
+    )
+    .with_physics_config(PlanetPhysicsConfig {
+        enabled: false,
+        ..PlanetPhysicsConfig::earth_like()
+    })
+    .with_evolution_config(EvolutionConfig {
+        include_species_interaction_gradient: true,
+        speciation_threshold: 50.0,
+        disruptive_variance_threshold: 50.0,
+        drift_strength: 0.0,
+        trait_jump_probability: 0.0,
+        ..EvolutionConfig::standard()
+    });
+
+    for t in 0..40 {
+        def_driver.tick(&mut prey_world, t);
+    }
+    let (pid, ppop) = &prey_world.cell(0, 0).unwrap().populations[0];
+    let psp = prey_world.registry().get(*pid).unwrap();
+    let eff_def = psp.traits.core.defense_investment
+        + ppop
+            .trait_mean_offset
+            .core
+            .get(CoreTrait::DefenseInvestment);
+    assert!(
+        eff_def > 0.12,
+        "SpeciesInteraction focal gradient must select for higher DefenseInvestment, got {eff_def}"
+    );
+}
+
+#[test]
+fn spsa_and_central_fd_converge_to_analytical_gaussian_optimum() {
+    let run_estimator = |estimator: GradientEstimator| -> f64 {
+        let mut traits = TraitVector::default();
+        traits.core.optimal_temperature_k = 290.0;
+        traits.core.temperature_tolerance_k = 12.0;
+
+        let mut world = WorldBuilder::new(1, 1)
+            .temperature_and_light(305.0, 1.0)
+            .seed_species_at(Species::new("opt", traits), 0, 0, 25.0)
+            .build()
+            .unwrap();
+
+        // Keep standing variance healthy on optimal_temperature_k while avoiding drift/speciation noise.
+        world.cell_mut(0, 0).unwrap().populations[0]
+            .1
+            .trait_variance
+            .core
+            .set(CoreTrait::OptimalTemperatureK, 9.0);
+
+        let evo = EvolutionConfig {
+            gradient_estimator: estimator,
+            selection_rate: 0.45,
+            mutation_variance_rate: 0.015,
+            variance_erosion_rate: 0.005,
+            drift_strength: 0.0,
+            trait_jump_probability: 0.0,
+            speciation_threshold: 100.0,
+            disruptive_variance_threshold: 100.0,
+            ..EvolutionConfig::standard()
+        };
+        let mut driver = bare_driver(evo);
+        for t in 0..250 {
+            driver.tick(&mut world, t);
+        }
+        let (sp_id, pop) = &world.cell(0, 0).unwrap().populations[0];
+        let sp = world.registry().get(*sp_id).unwrap();
+        sp.traits.core.optimal_temperature_k
+            + pop
+                .trait_mean_offset
+                .core
+                .get(CoreTrait::OptimalTemperatureK)
+    };
+
+    let fd_opt = run_estimator(GradientEstimator::CentralFiniteDiff);
+    let spsa_opt = run_estimator(GradientEstimator::SpsaPerturbation);
+    assert!(
+        (fd_opt - 305.0).abs() < 0.5,
+        "CentralFiniteDiff must converge to analytical optimum 305.0 K, got {fd_opt}"
+    );
+    assert!(
+        (spsa_opt - 305.0).abs() < 1.5,
+        "SpsaPerturbation must converge near analytical optimum 305.0 K, got {spsa_opt}"
+    );
+}
+
+#[test]
+fn hellinger_metric_axioms_nj_upgma_newick_rf_and_faith_pd() {
+    let mut schema = TraitSchema::with_defaults();
+    let custom_key = schema
+        .register(TraitDef {
+            key: "sal".into(),
+            description: "Salinity".into(),
+            default_value: 0.5,
+            min_value: 0.0,
+            max_value: 1.0,
+            distance_scale: 1.0,
+        })
+        .unwrap();
+
+    // Build 5 diverse trait distributions (varying means and variances, including custom trait).
+    let make_dist = |ot: f64, pht: f64, lbm: f64, sal: f64, var_scale: f64| {
+        let mut mean = schema.default_traits();
+        mean.core.optimal_temperature_k = ot;
+        mean.core.phototrophy_effort = pht;
+        mean.core.log_body_mass = lbm;
+        mean.set(custom_key, sal);
+
+        let mut var = TraitVector::default_standing_variance(schema.custom_len());
+        for t in CoreTrait::ALL {
+            let cur = var.core.get(t);
+            var.core.set(t, cur * var_scale);
+        }
+        var.set(custom_key, 0.02 * var_scale);
+        (mean, var)
+    };
+
+    let dists = [
+        make_dist(275.0, 0.1, -12.0, 0.1, 0.5),
+        make_dist(290.0, 0.8, -11.0, 0.4, 1.0),
+        make_dist(305.0, 0.4, -4.0, 0.7, 2.5),
+        make_dist(320.0, 0.0, 1.0, 0.9, 4.0),
+        make_dist(285.0, 0.6, -2.0, 0.2, 0.2),
+    ];
+
+    let d_h = |i: usize, j: usize| {
+        distribution_distance(
+            &dists[i].0,
+            &dists[i].1,
+            &dists[j].0,
+            &dists[j].1,
+            &schema,
+            DistanceMetric::Hellinger,
+        )
+    };
+
+    for i in 0..dists.len() {
+        assert!(d_h(i, i).abs() < 1e-12, "reflexivity failed for {i}");
+        for j in 0..dists.len() {
+            let dij = d_h(i, j);
+            let dji = d_h(j, i);
+            assert!((0.0..=1.0).contains(&dij), "Hellinger out of [0, 1]: {dij}");
+            assert!((dij - dji).abs() < 1e-12, "symmetry failed");
+            if i != j {
+                assert!(dij > 0.0, "indiscernibles failed");
+            }
+            for k in 0..dists.len() {
+                let dik = d_h(i, k);
+                let djk = d_h(j, k);
+                assert!(
+                    dik <= dij + djk + 1e-12,
+                    "triangle inequality failed for ({i},{j},{k}): {dik} > {dij} + {djk}"
+                );
+            }
+        }
+    }
+
+    // 2. Neighbor-Joining exact recovery on non-ultrametric 4-taxon additive tree.
+    let labels = vec!["A".into(), "B".into(), "C".into(), "D".into()];
+    let additive = DistanceMatrix::new(
+        labels.clone(),
+        vec![
+            0.0, 3.0, 5.0, 6.0, //
+            3.0, 0.0, 6.0, 7.0, //
+            5.0, 6.0, 0.0, 5.0, //
+            6.0, 7.0, 5.0, 0.0,
+        ],
+    )
+    .unwrap();
+    let nj = build_neighbor_joining(&additive).unwrap();
+    let nj_coph = nj.cophenetic_distances();
+    for i in 0..4 {
+        for j in 0..4 {
+            assert!((nj_coph.get(i, j) - additive.get(i, j)).abs() < 1e-9);
+        }
+    }
+    assert!((cophenetic_correlation(&additive, &nj).unwrap() - 1.0).abs() < 1e-9);
+
+    // 3. UPGMA ultrametric property: all leaves are equidistant from root.
+    let ultrametric = DistanceMatrix::new(
+        labels.clone(),
+        vec![
+            0.0, 2.0, 6.0, 6.0, //
+            2.0, 0.0, 6.0, 6.0, //
+            6.0, 6.0, 0.0, 4.0, //
+            6.0, 6.0, 4.0, 0.0,
+        ],
+    )
+    .unwrap();
+    let upgma = build_upgma(&ultrametric).unwrap();
+    let mut root_dists = Vec::new();
+    for node in &upgma.nodes {
+        if node.label.is_some() {
+            let mut cur = node.index;
+            let mut d = 0.0;
+            while let Some(p) = upgma.nodes[cur].parent {
+                let len = upgma.nodes[p]
+                    .children
+                    .iter()
+                    .find(|&&(c, _)| c == cur)
+                    .map_or(0.0, |&(_, l)| l);
+                d += len;
+                cur = p;
+            }
+            root_dists.push(d);
+        }
+    }
+    assert_eq!(root_dists.len(), 4);
+    for d in &root_dists {
+        assert!(
+            (d - root_dists[0]).abs() < 1e-9,
+            "UPGMA tree must be ultrametric, root distances: {root_dists:?}"
+        );
+    }
+    assert!((cophenetic_correlation(&ultrametric, &upgma).unwrap() - 1.0).abs() < 1e-9);
+
+    // 4. Robinson-Foulds distinguishes matching vs swapped topologies, and Faith's PD is monotonic.
+    let alt_mat = DistanceMatrix::new(
+        labels,
+        vec![
+            0.0, 6.0, 2.0, 6.0, //
+            6.0, 0.0, 6.0, 4.0, //
+            2.0, 6.0, 0.0, 6.0, //
+            6.0, 4.0, 6.0, 0.0,
+        ],
+    )
+    .unwrap();
+    let alt_upgma = build_upgma(&alt_mat).unwrap();
+    assert_eq!(robinson_foulds_distance(&upgma, &upgma), Some(0.0));
+    assert_eq!(robinson_foulds_distance(&upgma, &alt_upgma), Some(1.0));
+    assert!(faith_pd(&upgma, &["A", "B", "C", "D"]) > faith_pd(&upgma, &["A", "B"]));
+
+    // 5. Bifurcating Newick validity across all BranchLengthModes on PhylogeneticTree.
+    let mut ptree = PhylogeneticTree::new();
+    let sid = |raw: u64| SpeciesId { raw };
+    let r_t = TraitVector::default();
+    let mut c1_t = r_t.clone();
+    c1_t.core.set(CoreTrait::PhototrophyEffort, 0.7);
+    let mut c2_t = r_t.clone();
+    c2_t.core.set(CoreTrait::ChemotrophyEffort, 0.8);
+    ptree
+        .register_root(sid(1), "root".into(), 0, r_t, NeutralDrift::ZERO)
+        .unwrap();
+    ptree
+        .register_branch(
+            sid(2),
+            "c1".into(),
+            sid(1),
+            10,
+            SpeciationCause::AllopatricDrift,
+            c1_t,
+            NeutralDrift {
+                locus_a: 0.4,
+                ..NeutralDrift::ZERO
+            },
+        )
+        .unwrap();
+    ptree
+        .register_branch(
+            sid(3),
+            "c2".into(),
+            sid(1),
+            25,
+            SpeciationCause::DisruptiveSelection,
+            c2_t,
+            NeutralDrift {
+                locus_b: 0.5,
+                ..NeutralDrift::ZERO
+            },
+        )
+        .unwrap();
+    ptree.set_split_divergence(sid(2), 0.35);
+    ptree.set_split_divergence(sid(3), 0.40);
+
+    for mode in [
+        BranchLengthMode::ChronogramTicks,
+        BranchLengthMode::PhenotypicPath,
+        BranchLengthMode::NeutralDrift,
+    ] {
+        let newick = ptree.to_newick(50, mode);
+        assert!(newick.starts_with('(') && newick.ends_with(';'));
+        assert_eq!(newick.matches('(').count(), newick.matches(')').count());
+        assert_eq!(newick.matches('(').count(), newick.matches(',').count());
+        let ct = ptree.to_cluster_tree(50, mode, false).unwrap();
+        assert_eq!(ct.leaf_count, 3);
+        assert_eq!(robinson_foulds_distance(&ct, &ct), Some(0.0));
+    }
 }

@@ -1,11 +1,11 @@
-//! Normalized, compact CBOR snapshot trace format (version 2) and streaming
+//! Normalized, compact CBOR snapshot trace format (version 3) and streaming
 //! recorder/reader.
 //!
 //! Defines a versioned binary trace format (`TraceFrame` sequence encoded as
 //! CBOR) containing a single [`TraceHeader`] (including static terrain
-//! profiles) followed by one [`TickSnapshot`] per recorded tick (including live
-//! species, full live+extinct phylogenetic lineage tables, and per-cell
-//! atmosphere, wind, pressure, UV, and trait-distribution summaries).
+//! profiles), strided [`TickSnapshot`] frames (live species and per-cell
+//! atmosphere, wind, pressure, UV, and trait-distribution summaries), and a
+//! single trailing `TraceFrame::Phylogeny` frame written once at trace end.
 
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -21,7 +21,7 @@ use crate::ports::Recorder;
 use crate::{Error, Result, World};
 
 /// Current normalized CBOR trace schema version.
-pub const TRACE_FORMAT_VERSION: u16 = 2;
+pub const TRACE_FORMAT_VERSION: u16 = 3;
 
 /// Static world metadata written once at the beginning of a CBOR trace stream.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -113,6 +113,12 @@ pub struct LineageSnapshot {
     pub centroid_traits: Vec<f32>,
     /// Centroid neutral genetic loci.
     pub centroid_neutral: [f32; 4],
+    /// Final/current biomass-weighted trait mean in canonical trait order.
+    pub current_traits: Vec<f32>,
+    /// Final/current global standing variance in canonical trait order.
+    pub current_variance: Vec<f32>,
+    /// Cumulative phenotypic trait path traversed since lineage origin.
+    pub cumulative_phenotypic_path: f32,
 }
 
 /// Compact population distribution summary for one species inside one cell.
@@ -162,10 +168,37 @@ pub struct TickSnapshot {
     pub tick: u64,
     /// Live species table for this tick, sorted by [`SpeciesSnapshot::id`].
     pub species: Vec<SpeciesSnapshot>,
-    /// Complete phylogenetic tree table (live + extinct) for this tick.
-    pub lineages: Vec<LineageSnapshot>,
     /// All grid cells in row-major order (`y * width + x`).
     pub cells: Vec<CellSnapshot>,
+}
+
+/// Captures normalized [`LineageSnapshot`] records from `world`'s [`PhylogeneticTree`](crate::PhylogeneticTree).
+#[must_use]
+pub fn lineage_snapshots_from_world(world: &World) -> Vec<LineageSnapshot> {
+    world
+        .phylogeny()
+        .nodes()
+        .iter()
+        .map(|node| LineageSnapshot {
+            id: node.id.raw,
+            name: node.name.clone(),
+            parent: node.parent.map(|p| p.raw),
+            children: node.children.iter().map(|c| c.raw).collect(),
+            spawn_tick: node.spawn_tick,
+            extinct_tick: node.extinct_tick,
+            cause: node.cause,
+            centroid_traits: node.centroid_traits.to_f32_vec(world.trait_schema()),
+            centroid_neutral: [
+                node.centroid_neutral.locus_a as f32,
+                node.centroid_neutral.locus_b as f32,
+                node.centroid_neutral.locus_c as f32,
+                node.centroid_neutral.locus_d as f32,
+            ],
+            current_traits: node.current_traits.to_f32_vec(world.trait_schema()),
+            current_variance: node.current_variance.to_f32_vec(world.trait_schema()),
+            cumulative_phenotypic_path: node.cumulative_phenotypic_path as f32,
+        })
+        .collect()
 }
 
 impl TickSnapshot {
@@ -189,28 +222,6 @@ impl TickSnapshot {
             .iter()
             .enumerate()
             .map(|(idx, sp)| (sp.id, idx as u32))
-            .collect();
-
-        let lineages = world
-            .phylogeny()
-            .nodes()
-            .iter()
-            .map(|node| LineageSnapshot {
-                id: node.id.raw,
-                name: node.name.clone(),
-                parent: node.parent.map(|p| p.raw),
-                children: node.children.iter().map(|c| c.raw).collect(),
-                spawn_tick: node.spawn_tick,
-                extinct_tick: node.extinct_tick,
-                cause: node.cause,
-                centroid_traits: node.centroid_traits.to_f32_vec(world.trait_schema()),
-                centroid_neutral: [
-                    node.centroid_neutral.locus_a as f32,
-                    node.centroid_neutral.locus_b as f32,
-                    node.centroid_neutral.locus_c as f32,
-                    node.centroid_neutral.locus_d as f32,
-                ],
-            })
             .collect();
 
         let width = world.width();
@@ -262,7 +273,6 @@ impl TickSnapshot {
         Self {
             tick,
             species: live,
-            lineages,
             cells,
         }
     }
@@ -372,6 +382,8 @@ pub enum TraceFrame {
     Header(TraceHeader),
     /// Per-tick world snapshot.
     Tick(TickSnapshot),
+    /// Complete phylogenetic lineage table written once at trace completion.
+    Phylogeny(Vec<LineageSnapshot>),
 }
 
 /// Complete in-memory trace parsed from a CBOR stream.
@@ -381,39 +393,97 @@ pub struct Trace {
     pub header: TraceHeader,
     /// Ordered per-tick snapshots.
     pub ticks: Vec<TickSnapshot>,
+    /// Complete live and extinct phylogenetic lineage table.
+    pub phylogeny: Vec<LineageSnapshot>,
 }
 
 /// Streaming [`Recorder`] that writes normalized CBOR [`TraceFrame`]s to any [`Write`] sink.
 pub struct CborTraceRecorder<W: Write> {
-    writer: W,
+    writer: Option<W>,
+    stride: u64,
     header_written: bool,
+    phylogeny_written: bool,
+    latest_phylogeny: Vec<LineageSnapshot>,
     last_error: Option<Error>,
 }
 
 impl<W: Write> CborTraceRecorder<W> {
-    /// Creates a new CBOR trace recorder writing to `writer`.
+    /// Creates a new CBOR trace recorder writing every tick (`stride = 1`) to `writer`.
     #[must_use]
     pub fn new(writer: W) -> Self {
+        Self::with_stride(writer, 1)
+    }
+
+    /// Creates a strided CBOR trace recorder capturing a [`TickSnapshot`] every
+    /// `stride` ticks (`stride.max(1)`), writing `TraceFrame::Phylogeny` once at
+    /// [`Self::finish`] or drop.
+    #[must_use]
+    pub fn with_stride(writer: W, stride: u64) -> Self {
         Self {
-            writer,
+            writer: Some(writer),
+            stride: stride.max(1),
             header_written: false,
+            phylogeny_written: false,
+            latest_phylogeny: Vec::new(),
             last_error: None,
         }
+    }
+
+    /// Configured snapshot recording stride in ticks (`>= 1`).
+    #[must_use]
+    pub const fn stride(&self) -> u64 {
+        self.stride
     }
 
     /// Explicitly writes the [`TraceHeader`] for `world`.
     ///
     /// # Errors
-    /// Returns [`Error::TraceCodec`] if CBOR encoding fails.
+    /// Returns [`Error::TraceCodec`] if CBOR encoding fails or the writer was already consumed.
     pub fn write_header(&mut self, world: &World) -> Result<()> {
         if self.header_written {
             return Ok(());
         }
+        let writer = self
+            .writer
+            .as_mut()
+            .ok_or_else(|| Error::TraceCodec("trace writer already finished".into()))?;
         let frame = TraceFrame::Header(TraceHeader::from_world(world));
-        ciborium::into_writer(&frame, &mut self.writer)
-            .map_err(|e| Error::TraceCodec(e.to_string()))?;
+        ciborium::into_writer(&frame, writer).map_err(|e| Error::TraceCodec(e.to_string()))?;
         self.header_written = true;
         Ok(())
+    }
+
+    /// Emits the buffered `TraceFrame::Phylogeny` once if a header has been written.
+    ///
+    /// # Errors
+    /// Returns [`Error::TraceCodec`] if CBOR encoding fails.
+    pub fn write_phylogeny(&mut self) -> Result<()> {
+        if self.phylogeny_written || !self.header_written {
+            return Ok(());
+        }
+        let Some(writer) = self.writer.as_mut() else {
+            return Ok(());
+        };
+        let frame = TraceFrame::Phylogeny(std::mem::take(&mut self.latest_phylogeny));
+        ciborium::into_writer(&frame, writer).map_err(|e| Error::TraceCodec(e.to_string()))?;
+        self.phylogeny_written = true;
+        Ok(())
+    }
+
+    /// Emits `TraceFrame::Phylogeny` directly from `world` (useful when the final
+    /// tick did not align with `stride`) and marks phylogeny as written.
+    ///
+    /// # Errors
+    /// Returns [`Error::TraceCodec`] if CBOR encoding fails.
+    pub fn write_phylogeny_for(&mut self, world: &World) -> Result<()> {
+        if self.phylogeny_written {
+            return Ok(());
+        }
+        if !self.header_written {
+            self.write_header(world)?;
+        }
+        self.latest_phylogeny = lineage_snapshots_from_world(world);
+        self.write_phylogeny()
     }
 
     /// Flushes the underlying writer.
@@ -421,27 +491,50 @@ impl<W: Write> CborTraceRecorder<W> {
     /// # Errors
     /// Returns [`Error::Io`] on underlying flush failure.
     pub fn flush(&mut self) -> Result<()> {
-        self.writer.flush()?;
+        if let Some(writer) = self.writer.as_mut() {
+            writer.flush()?;
+        }
         Ok(())
     }
 
-    /// Consumes the recorder and returns the inner writer after flushing.
+    /// Writes trailing `TraceFrame::Phylogeny` (if not yet written), flushes, and
+    /// returns the inner writer.
     ///
     /// # Errors
-    /// Returns [`Error::Io`] if flushing fails, or the first recorded error if
-    /// an earlier tick failed to write.
+    /// Returns [`Error::Io`] or [`Error::TraceCodec`] on failure, or the first
+    /// error encountered during [`Recorder::record`].
     pub fn finish(mut self) -> Result<W> {
         if let Some(err) = self.last_error.take() {
             return Err(err);
         }
-        self.writer.flush()?;
-        Ok(self.writer)
+        self.write_phylogeny()?;
+        let mut writer = self
+            .writer
+            .take()
+            .ok_or_else(|| Error::TraceCodec("trace writer already finished".into()))?;
+        writer.flush()?;
+        Ok(writer)
     }
 
     /// Returns the first encoding or I/O error encountered during [`Recorder::record`], if any.
     #[must_use]
     pub const fn last_error(&self) -> Option<&Error> {
         self.last_error.as_ref()
+    }
+}
+
+impl<W: Write> Drop for CborTraceRecorder<W> {
+    fn drop(&mut self) {
+        if self.writer.is_some()
+            && self.header_written
+            && !self.phylogeny_written
+            && self.last_error.is_none()
+        {
+            let _ = self.write_phylogeny();
+            if let Some(writer) = self.writer.as_mut() {
+                let _ = writer.flush();
+            }
+        }
     }
 }
 
@@ -456,8 +549,15 @@ impl<W: Write> Recorder for CborTraceRecorder<W> {
             self.last_error = Some(e);
             return;
         }
+        if !tick.is_multiple_of(self.stride) {
+            return;
+        }
+        self.latest_phylogeny = lineage_snapshots_from_world(world);
+        let Some(writer) = self.writer.as_mut() else {
+            return;
+        };
         let frame = TraceFrame::Tick(TickSnapshot::from_world(tick, world));
-        if let Err(e) = ciborium::into_writer(&frame, &mut self.writer) {
+        if let Err(e) = ciborium::into_writer(&frame, writer) {
             self.last_error = Some(Error::TraceCodec(e.to_string()));
         }
     }
@@ -474,6 +574,10 @@ pub fn write_trace_cbor<W: Write>(mut writer: W, trace: &Trace) -> Result<()> {
         ciborium::into_writer(&TraceFrame::Tick(tick.clone()), &mut writer)
             .map_err(|e| Error::TraceCodec(e.to_string()))?;
     }
+    if !trace.phylogeny.is_empty() {
+        ciborium::into_writer(&TraceFrame::Phylogeny(trace.phylogeny.clone()), &mut writer)
+            .map_err(|e| Error::TraceCodec(e.to_string()))?;
+    }
     writer.flush()?;
     Ok(())
 }
@@ -486,6 +590,7 @@ pub fn write_trace_cbor<W: Write>(mut writer: W, trace: &Trace) -> Result<()> {
 pub fn read_trace_cbor<R: Read>(mut reader: R) -> Result<Trace> {
     let mut header: Option<TraceHeader> = None;
     let mut ticks = Vec::new();
+    let mut phylogeny = Vec::new();
 
     loop {
         match ciborium::from_reader::<TraceFrame, _>(&mut reader) {
@@ -509,6 +614,14 @@ pub fn read_trace_cbor<R: Read>(mut reader: R) -> Result<Trace> {
                 }
                 ticks.push(t);
             }
+            Ok(TraceFrame::Phylogeny(p)) => {
+                if header.is_none() {
+                    return Err(Error::TraceCodec(
+                        "phylogeny frame appeared before header frame".into(),
+                    ));
+                }
+                phylogeny = p;
+            }
             Err(ciborium::de::Error::Io(io_err))
                 if io_err.kind() == std::io::ErrorKind::UnexpectedEof =>
             {
@@ -520,7 +633,11 @@ pub fn read_trace_cbor<R: Read>(mut reader: R) -> Result<Trace> {
 
     let header =
         header.ok_or_else(|| Error::TraceCodec("empty trace stream (no header)".into()))?;
-    Ok(Trace { header, ticks })
+    Ok(Trace {
+        header,
+        ticks,
+        phylogeny,
+    })
 }
 
 /// Reads a CBOR trace from a file on disk.
@@ -568,7 +685,15 @@ mod tests {
         assert_eq!(trace.header.height, 2);
         assert_eq!(trace.header.terrain.len(), 6);
         assert_eq!(trace.ticks.len(), 2);
-        assert_eq!(trace.ticks[0].lineages.len(), 2);
+        assert_eq!(trace.phylogeny.len(), 2);
+        assert_eq!(
+            trace.phylogeny[0].current_traits.len(),
+            trace.header.trait_keys.len()
+        );
+        assert_eq!(
+            trace.phylogeny[0].current_variance.len(),
+            trace.header.trait_keys.len()
+        );
 
         let o2_idx = trace
             .header
@@ -585,6 +710,24 @@ mod tests {
         assert_eq!(gamma, 2);
         assert!((alpha - 1.0).abs() < 1e-12);
         assert!((beta - 2.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn strided_cbor_recorder_skips_intermediate_ticks_and_writes_phylogeny_once() {
+        let world = WorldBuilder::new(2, 2)
+            .seed_species_at(Species::new("sp", TraitVector::default()), 0, 0, 10.0)
+            .build()
+            .unwrap();
+
+        let mut rec = CborTraceRecorder::with_stride(Vec::new(), 5);
+        for t in 0..12 {
+            rec.record(t, &world);
+        }
+        let bytes = rec.finish().unwrap();
+        let trace = read_trace_cbor(bytes.as_slice()).unwrap();
+        let recorded_ticks: Vec<u64> = trace.ticks.iter().map(|t| t.tick).collect();
+        assert_eq!(recorded_ticks, vec![0, 5, 10]);
+        assert_eq!(trace.phylogeny.len(), 1);
     }
 
     #[test]

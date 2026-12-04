@@ -34,6 +34,8 @@ pub struct CellContext<'a> {
     pub env: &'a EnvState,
     /// Named Moore neighborhood views resolved under [`GlobalParams::topology`].
     pub neighbors: MooreNeighbors<'a, EnvState>,
+    /// Total biomass summed across all species in each Moore neighbor cell.
+    pub neighbor_biomass: MooreNeighbors<'a, f64>,
     /// Populations present in this cell, sorted ascending by [`SpeciesId::raw`].
     pub populations: &'a [(SpeciesId, Population)],
     /// Global planetary and orbital parameters, constant for the run.
@@ -132,6 +134,25 @@ impl MetabolicFlux {
         }
     }
 
+    /// Scales metabolic gas fluxes and organic-matter consumption (`< 0`) by `scale`,
+    /// preserving positive detritus deposition (`> 0`) from basal turnover/mortality.
+    pub fn scale_consumption(&mut self, scale: f64) {
+        let s = scale.clamp(0.0, 1.0);
+        self.o2_delta *= s;
+        self.co2_delta *= s;
+        self.ch4_delta *= s;
+        self.h2o_delta *= s;
+        self.o3_delta *= s;
+        self.n2_delta *= s;
+        self.h2_delta *= s;
+        if self.organic_matter_delta < 0.0 {
+            self.organic_matter_delta *= s;
+        }
+        for (_, delta) in &mut self.custom_gas_deltas {
+            *delta *= s;
+        }
+    }
+
     /// Applies this metabolic flux to a back-buffer [`EnvState`], saturating at zero.
     pub fn apply_to(&self, env: &mut EnvState) {
         use crate::model::PositiveF64;
@@ -219,6 +240,22 @@ pub trait SpeciesInteraction: Send + Sync {
     /// Computes interaction effects aligned with `cell.populations` into
     /// `out_effects` (cleared and populated with one entry per population).
     fn interact(&self, cell: &CellContext<'_>, out_effects: &mut Vec<SpeciesInteractionEffect>);
+
+    /// Zero-allocation focal per-capita interaction fitness rate evaluated at
+    /// hypothetical `focal_traits` for population index `focal_idx` inside `cell`.
+    ///
+    /// Used by microevolution (`step_cell_microevolution`) when
+    /// `EvolutionConfig::include_species_interaction_gradient` is enabled so
+    /// predation, defense, and interspecific competition exert direct selection
+    /// gradients without breaking black-box port encapsulation.
+    fn evaluate_focal_rate(
+        &self,
+        _focal_idx: usize,
+        _focal_traits: &TraitVector,
+        _cell: &CellContext<'_>,
+    ) -> f64 {
+        0.0
+    }
 }
 
 /// A migration flux: individuals moving from one cell to a neighbor in [`Direction`].

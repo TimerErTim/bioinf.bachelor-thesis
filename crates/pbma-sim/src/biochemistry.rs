@@ -69,9 +69,9 @@ impl EnvironmentInteraction for BiochemicalEnvInteraction {
         // Saturating Michaelis-Menten light response (handles diurnal-mean light ~0.32).
         let light_sat = light / (light + 0.14);
 
-        // 1. Area-conserving thermal efficiency + integument insulation exaptation.
+        // 1. Area-conserving thermal efficiency + surface insulation exaptation.
         let tol = traits.core.temperature_tolerance_k.max(1.5);
-        let insul = traits.core.integument_area.clamp(0.0, 5.0);
+        let insul = traits.core.surface_exchange.clamp(0.0, 1.0) * 2.5;
         let effective_tol = tol * (1.0 + 0.25 * insul);
         let peak_efficiency = (REFERENCE_TOLERANCE_K / tol).powf(0.55).min(1.55);
         let delta_t = cell.env.temperature_k - traits.core.optimal_temperature_k;
@@ -82,12 +82,16 @@ impl EnvironmentInteraction for BiochemicalEnvInteraction {
             0.0
         };
 
-        // 2. Convex proteome cost + structural burdens (armor, O2-gated locomotion).
+        // 2. Convex proteome cost + structural burdens (macro-armor, O2-gated locomotion, mass).
         let proteome_cost = traits.proteome_cost(PROTEOME_GAMMA);
-        let armor = traits.core.armor_investment.clamp(0.0, 1.0);
+        let defense = traits.core.defense_investment.clamp(0.0, 1.0);
+        let armor = if traits.core.log_body_mass > -4.0 {
+            defense
+        } else {
+            0.0
+        };
         let loco = traits.core.locomotor_power.clamp(0.0, 1.0);
-        let mass = traits.core.body_mass.max(0.01);
-        let mass_burden = 0.008 * mass.ln().max(0.0);
+        let mass_burden = 0.004 * (traits.core.log_body_mass - (-12.0)).max(0.0);
         let maintenance = self.maintenance_scale
             * (0.012
                 + 0.095 * proteome_cost
@@ -96,15 +100,18 @@ impl EnvironmentInteraction for BiochemicalEnvInteraction {
                 + mass_burden);
 
         // 3. Stoichiometric metabolic pathways capped by local substrates & ribosome dilution.
-        let oxd = traits.core.oxidative_defense.clamp(0.0, 1.0);
-        let mth = traits.core.methanogenesis_effort.clamp(0.0, 1.0);
-        let aph = traits.core.anoxygenic_phototrophy.clamp(0.0, 1.0);
-        let oph = traits.core.oxygenic_phototrophy.clamp(0.0, 1.0);
-        let frm = traits.core.fermentation_effort.clamp(0.0, 1.0);
-        let aer = traits.core.aerobic_respiration.clamp(0.0, 1.0);
+        let oxd = defense;
+        let oxr = traits.core.aerobic_redox.clamp(0.0, 1.0);
+        let chm = traits.core.chemotrophy_effort.clamp(0.0, 1.0);
+        let pht = traits.core.phototrophy_effort.clamp(0.0, 1.0);
+        let het = traits.core.heterotrophy_effort.clamp(0.0, 1.0);
         let prd = traits.core.predation_effort.clamp(0.0, 1.0);
-        let ribosome_dilution =
-            1.0 / (1.0 + 0.35 * (mth + aph + oph + frm + aer + prd - 1.0).max(0.0));
+        let mth = chm * (1.0 - ((oxr - 0.25).max(0.0) / 0.75));
+        let aph = pht * (1.0 - oxr);
+        let oph = pht * oxr.powf(0.20);
+        let frm = het * (1.0 - oxr);
+        let aer = het * oxr;
+        let ribosome_dilution = 1.0 / (1.0 + 0.35 * (chm + pht + het + prd - 1.0).max(0.0));
         let mut gross_energy = 0.0;
 
         // 3a. Methanogenesis: CO2 + 4 H2 -> CH4 + 2 H2O (O2-inhibited).
@@ -163,9 +170,11 @@ impl EnvironmentInteraction for BiochemicalEnvInteraction {
 
         // 3e. Aerobic respiration: OM + O2 -> CO2 + H2O (high yield + O2-gated locomotion bonus).
         if aer > 0.0 {
-            let o2_forage_bonus = 1.0 + 0.25 * loco * (o2 / (o2 + 0.5));
+            let o2_mm = o2 / (o2 + 0.5);
+            let o2_forage_bonus = 1.0 + 0.25 * loco * o2_mm;
             let cap = om.min(o2);
-            let demand = 0.105 * aer * ribosome_dilution * o2_forage_bonus * thermal_fit * eff_pop;
+            let demand =
+                0.105 * aer * ribosome_dilution * o2_mm * o2_forage_bonus * thermal_fit * eff_pop;
             let uptake = demand.min(0.45 * cap);
             gross_energy += 4.2 * (uptake / eff_pop);
             if pop > 0.0 && uptake > 0.0 {
@@ -188,14 +197,11 @@ impl EnvironmentInteraction for BiochemicalEnvInteraction {
         let ambient_ros = 0.045 * o2 / (0.25 + o2) + 0.025 * uv_norm * water_attenuation;
         let ros_penalty = (internal_ros + ambient_ros) * (1.0 - 0.88 * oxd);
 
-        let uv_damage = 0.055
-            * uv_norm
-            * water_attenuation
-            * (1.0 - 0.88 * traits.core.uv_shielding.clamp(0.0, 1.0));
+        let uv_damage = 0.055 * uv_norm * water_attenuation * (1.0 - 0.88 * defense);
 
         // 5. Allometric body-mass scaling & local crowding stress.
         let gen_rate = traits.allometric_generation_rate();
-        let crowd_stress = 0.045 * (pop / traits.core.crowding_threshold.max(5.0));
+        let crowd_stress = 0.045 * (pop / 80.0);
 
         let net_rate = gen_rate
             * (gross_energy - maintenance - chill_stress - ros_penalty - uv_damage - crowd_stress);
@@ -204,8 +210,8 @@ impl EnvironmentInteraction for BiochemicalEnvInteraction {
         // Return steady-state turnover and mortality biomass to organic_matter.
         if pop > 0.0 {
             let turnover =
-                (maintenance + chill_stress + ros_penalty + uv_damage) * gen_rate * pop * 0.45;
-            let net_death = (-net_rate).max(0.0) * pop * 0.55;
+                (maintenance + chill_stress + ros_penalty + uv_damage) * gen_rate * pop * 0.03;
+            let net_death = (-net_rate).max(0.0) * pop * 0.45;
             out.metabolic_flux.organic_matter_delta += turnover + net_death;
         }
     }
@@ -244,6 +250,7 @@ mod tests {
             },
             env,
             neighbors: MooreNeighbors::uniform(env),
+            neighbor_biomass: MooreNeighbors::uniform(&0.0),
             populations: &[],
             params,
             gases,
@@ -269,14 +276,14 @@ mod tests {
         let phylo = PhylogeneticTree::new();
 
         let spec = TraitVector::default()
-            .with(CoreTrait::OxygenicPhototrophy.into(), 0.85)
-            .with(CoreTrait::OxidativeDefense.into(), 0.70);
+            .with(CoreTrait::PhototrophyEffort.into(), 0.85)
+            .with(CoreTrait::AerobicRedox.into(), 0.90)
+            .with(CoreTrait::DefenseInvestment.into(), 0.70);
         let demon = spec
             .clone()
-            .with(CoreTrait::MethanogenesisEffort.into(), 0.8)
-            .with(CoreTrait::AnoxygenicPhototrophy.into(), 0.8)
-            .with(CoreTrait::FermentationEffort.into(), 0.8)
-            .with(CoreTrait::AerobicRespiration.into(), 0.8)
+            .with(CoreTrait::ChemotrophyEffort.into(), 0.8)
+            .with(CoreTrait::HeterotrophyEffort.into(), 0.8)
+            .with(CoreTrait::EndothermyEffort.into(), 0.8)
             .with(CoreTrait::PredationEffort.into(), 0.8);
 
         let id_s = reg.insert(Species::new("spec", spec.clone())).unwrap();
@@ -310,11 +317,12 @@ mod tests {
         let phylo = PhylogeneticTree::new();
 
         let undefended = TraitVector::default()
-            .with(CoreTrait::OxygenicPhototrophy.into(), 0.8)
-            .with(CoreTrait::OxidativeDefense.into(), 0.0);
+            .with(CoreTrait::PhototrophyEffort.into(), 0.8)
+            .with(CoreTrait::AerobicRedox.into(), 0.95)
+            .with(CoreTrait::DefenseInvestment.into(), 0.0);
         let defended = undefended
             .clone()
-            .with(CoreTrait::OxidativeDefense.into(), 0.8);
+            .with(CoreTrait::DefenseInvestment.into(), 0.8);
 
         let id_u = reg
             .insert(Species::new("undef", undefended.clone()))

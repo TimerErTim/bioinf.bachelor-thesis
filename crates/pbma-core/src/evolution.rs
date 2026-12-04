@@ -1,8 +1,9 @@
 //! Kernel-owned microevolution (Lande/Fisher selection, genetic & neutral drift,
 //! standing variance dynamics, rare structural jumps) and macroevolution
-//! (allopatric/disruptive speciation, microbial HGT, extinct lineage pruning).
+//! (allopatric/disruptive speciation, microbial HGT, live lineage distribution
+//! updates, centroid recentering, and extinct lineage pruning).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -12,15 +13,41 @@ use crate::model::{
     TraitVector,
 };
 use crate::phylogeny::{CompatibilityRegime, SpeciationCause};
-use crate::ports::{CellContext, EnvironmentInteraction, FitnessEval};
+use crate::ports::{CellContext, EnvironmentInteraction, FitnessEval, SpeciesInteraction};
+
+/// Method used to estimate local trait fitness gradients during microevolution.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum GradientEstimator {
+    /// Deterministic axis-aligned central finite differences (`2 * D` evaluations).
+    #[default]
+    CentralFiniteDiff,
+    /// Simultaneous Perturbation Stochastic Approximation (Spall 1992; 2 antithetic
+    /// Rademacher evaluations independent of trait dimension `D`).
+    SpsaPerturbation,
+}
 
 /// Configuration controlling kernel-owned microevolution and macroevolution.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct EvolutionConfig {
     /// Master toggle for microevolution and macroevolution (`true` by default).
     pub enabled: bool,
     /// Master seed for deterministic per-cell RNG streams.
     pub seed: u64,
+    /// Ecological population integration timescale $\Delta t_{\mathrm{eco}}$.
+    pub dt_eco: f64,
+    /// Evolutionary selection and drift timescale $\Delta t_{\mathrm{evo}}$.
+    pub dt_evo: f64,
+    /// Run microevolution every `microevolution_stride` ticks (`1` = every tick).
+    pub microevolution_stride: u64,
+    /// Local biomass threshold below which demes are pruned to zero.
+    pub extinction_floor: f64,
+    /// Whether `SpeciesInteraction::evaluate_focal_rate` is included in selection gradients.
+    pub include_species_interaction_gradient: bool,
+    /// Rate at which each live species' global centroid recenters toward its global mean.
+    pub centroid_recenter_rate: f64,
+    /// Fitness gradient estimator (`CentralFiniteDiff` or `SpsaPerturbation`).
+    pub gradient_estimator: GradientEstimator,
     /// Lande/Fisher selection response multiplier.
     pub selection_rate: f64,
     /// Per-tick mutational replenishment of standing variance (relative to `scale^2`).
@@ -62,6 +89,13 @@ impl EvolutionConfig {
         Self {
             enabled: true,
             seed: 42,
+            dt_eco: 1.0,
+            dt_evo: 1.0,
+            microevolution_stride: 1,
+            extinction_floor: 1e-4,
+            include_species_interaction_gradient: true,
+            centroid_recenter_rate: 0.05,
+            gradient_estimator: GradientEstimator::CentralFiniteDiff,
             selection_rate: 0.30,
             mutation_variance_rate: 0.0025,
             variance_erosion_rate: 0.025,
@@ -77,7 +111,7 @@ impl EvolutionConfig {
             hgt_transfer_fraction: 0.12,
             hybridization_threshold: 0.50,
             hgt_threshold: 1.35,
-            max_live_species: 24,
+            max_live_species: 48,
         }
     }
 
@@ -140,18 +174,51 @@ impl CellRng {
 /// Scratch buffers reused per chunk so microevolution makes zero heap allocations.
 pub(crate) struct MicroEvolutionScratch {
     pub(crate) perturbed: TraitVector,
+    pub(crate) perturbed_minus: TraitVector,
     pub(crate) eval_plus: FitnessEval,
     pub(crate) eval_minus: FitnessEval,
+    pub(crate) spsa_core_plus: [f64; 13],
+    pub(crate) spsa_core_minus: [f64; 13],
+    pub(crate) spsa_custom_plus: Vec<f64>,
+    pub(crate) spsa_custom_minus: Vec<f64>,
 }
 
 impl MicroEvolutionScratch {
     pub(crate) fn new() -> Self {
         Self {
             perturbed: TraitVector::default(),
+            perturbed_minus: TraitVector::default(),
             eval_plus: FitnessEval::default(),
             eval_minus: FitnessEval::default(),
+            spsa_core_plus: [0.0; 13],
+            spsa_core_minus: [0.0; 13],
+            spsa_custom_plus: Vec::new(),
+            spsa_custom_minus: Vec::new(),
         }
     }
+}
+
+#[inline]
+#[allow(clippy::too_many_arguments)]
+fn eval_total_fitness(
+    species: SpeciesId,
+    focal_idx: usize,
+    traits: &TraitVector,
+    n: f64,
+    cell: &CellContext<'_>,
+    env_interaction: &dyn EnvironmentInteraction,
+    species_interaction: &dyn SpeciesInteraction,
+    include_species_grad: bool,
+    eval_out: &mut FitnessEval,
+) -> f64 {
+    eval_out.clear();
+    env_interaction.evaluate_fitness(species, traits, n, cell, eval_out);
+    let sp_rate = if include_species_grad {
+        species_interaction.evaluate_focal_rate(focal_idx, traits, cell)
+    } else {
+        0.0
+    };
+    eval_out.net_per_capita_growth + sp_rate
 }
 
 /// Evaluates one cell-species deme's Lande/Fisher selection gradient, genetic &
@@ -161,12 +228,14 @@ impl MicroEvolutionScratch {
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn step_cell_microevolution(
     species: SpeciesId,
+    focal_idx: usize,
     centroid: &TraitVector,
     front_pop: &Population,
     effective_traits: &TraitVector,
     baseline_fitness: f64,
     cell: &CellContext<'_>,
     env_interaction: &dyn EnvironmentInteraction,
+    species_interaction: &dyn SpeciesInteraction,
     config: &EvolutionConfig,
     scratch: &mut MicroEvolutionScratch,
     out_pop: &mut Population,
@@ -176,161 +245,353 @@ pub(crate) fn step_cell_microevolution(
         return;
     }
 
-    let gen_rate = effective_traits.allometric_generation_rate();
+    let gen_rate = effective_traits.allometric_generation_rate() * config.dt_evo.max(0.0);
     let drift_inv_sqrt_n = config.drift_strength / n.max(1.0).sqrt();
     let mut rng = CellRng::seeded(config.seed, cell.tick, cell.x, cell.y, species.raw);
+    let custom_len = cell.trait_schema.custom_len();
 
     scratch.perturbed.copy_from(effective_traits);
 
-    // 1. Lande/Fisher selection + drift + variance dynamics across core traits.
-    for t in CoreTrait::ALL {
-        let def = cell.trait_schema.get_core(t);
-        let scale = def.distance_scale.max(1e-6);
-        let var = front_pop.trait_variance.core.get(t).max(0.0);
-        let base_val = effective_traits.core.get(t);
-        let eps = 0.01 * scale;
+    match config.gradient_estimator {
+        GradientEstimator::CentralFiniteDiff => {
+            // 1a. Core traits via exact central finite differences.
+            for t in CoreTrait::ALL {
+                let def = cell.trait_schema.get_core(t);
+                let scale = def.distance_scale.max(1e-6);
+                let var = front_pop.trait_variance.core.get(t).max(0.0);
+                let base_val = effective_traits.core.get(t);
+                let eps = 0.01 * scale;
 
-        let (grad, curv) = if var > 1e-12 {
-            let plus_val = (base_val + eps).clamp(def.min_value, def.max_value);
-            let minus_val = (base_val - eps).clamp(def.min_value, def.max_value);
-            let span = plus_val - minus_val;
-            if span > 1e-12 {
-                scratch.perturbed.core.set(t, plus_val);
-                scratch.eval_plus.clear();
-                env_interaction.evaluate_fitness(
+                let (grad, curv) = if var > 1e-12 {
+                    let plus_val = (base_val + eps).clamp(def.min_value, def.max_value);
+                    let minus_val = (base_val - eps).clamp(def.min_value, def.max_value);
+                    let span = plus_val - minus_val;
+                    if span > 1e-12 {
+                        scratch.perturbed.core.set(t, plus_val);
+                        let w_p = eval_total_fitness(
+                            species,
+                            focal_idx,
+                            &scratch.perturbed,
+                            n,
+                            cell,
+                            env_interaction,
+                            species_interaction,
+                            config.include_species_interaction_gradient,
+                            &mut scratch.eval_plus,
+                        );
+
+                        scratch.perturbed.core.set(t, minus_val);
+                        let w_m = eval_total_fitness(
+                            species,
+                            focal_idx,
+                            &scratch.perturbed,
+                            n,
+                            cell,
+                            env_interaction,
+                            species_interaction,
+                            config.include_species_interaction_gradient,
+                            &mut scratch.eval_minus,
+                        );
+
+                        scratch.perturbed.core.set(t, base_val);
+
+                        let g = (w_p - w_m) / span;
+                        let symmetric =
+                            ((plus_val - base_val) - (base_val - minus_val)).abs() <= 1e-12;
+                        let c = if symmetric {
+                            let half_eps = 0.5 * span;
+                            (w_p + w_m - 2.0 * baseline_fitness) / (half_eps * half_eps)
+                        } else {
+                            0.0
+                        };
+                        (g, c)
+                    } else {
+                        (0.0, 0.0)
+                    }
+                } else {
+                    (0.0, 0.0)
+                };
+
+                let delta_sel = (config.selection_rate * var * grad * gen_rate)
+                    .clamp(-0.25 * scale, 0.25 * scale);
+                let delta_drift = drift_inv_sqrt_n * var.sqrt() * rng.next_centered();
+
+                let next_eff =
+                    (base_val + delta_sel + delta_drift).clamp(def.min_value, def.max_value);
+                out_pop
+                    .trait_mean_offset
+                    .core
+                    .set(t, next_eff - centroid.core.get(t));
+
+                let curv_scaled = (curv * scale * scale).clamp(-2.0, 2.0);
+                let var_change = if curv_scaled > 0.0 {
+                    var * (0.04 * curv_scaled * gen_rate)
+                } else {
+                    -var * (config.variance_erosion_rate * (-curv_scaled).min(1.0) * gen_rate)
+                };
+                let mut_input = config.mutation_variance_rate * scale * scale * gen_rate;
+                let min_var = 1e-6 * scale * scale;
+                let max_var = 0.55 * scale * scale;
+                out_pop
+                    .trait_variance
+                    .core
+                    .set(t, (var + var_change + mut_input).clamp(min_var, max_var));
+            }
+
+            // 1b. Custom traits via exact central finite differences (zero alloc).
+            if custom_len > 0 {
+                out_pop.trait_mean_offset.custom.resize(custom_len, 0.0);
+                out_pop.trait_variance.custom.resize(custom_len, 0.0);
+                for i in 0..custom_len {
+                    let key = TraitKey::Custom(CustomTraitId(i as u16));
+                    let Ok(def) = cell.trait_schema.get(key) else {
+                        continue;
+                    };
+                    let scale = def.distance_scale.max(1e-6);
+                    let var = front_pop
+                        .trait_variance
+                        .custom
+                        .get(i)
+                        .copied()
+                        .unwrap_or(0.0)
+                        .max(0.0);
+                    let base_val = effective_traits
+                        .custom
+                        .get(i)
+                        .copied()
+                        .unwrap_or(def.default_value);
+                    let eps = 0.01 * scale;
+
+                    let grad = if var > 1e-12 {
+                        let plus_val = (base_val + eps).clamp(def.min_value, def.max_value);
+                        let minus_val = (base_val - eps).clamp(def.min_value, def.max_value);
+                        let span = plus_val - minus_val;
+                        if span > 1e-12 {
+                            scratch.perturbed.set(key, plus_val);
+                            let w_p = eval_total_fitness(
+                                species,
+                                focal_idx,
+                                &scratch.perturbed,
+                                n,
+                                cell,
+                                env_interaction,
+                                species_interaction,
+                                config.include_species_interaction_gradient,
+                                &mut scratch.eval_plus,
+                            );
+                            scratch.perturbed.set(key, minus_val);
+                            let w_m = eval_total_fitness(
+                                species,
+                                focal_idx,
+                                &scratch.perturbed,
+                                n,
+                                cell,
+                                env_interaction,
+                                species_interaction,
+                                config.include_species_interaction_gradient,
+                                &mut scratch.eval_minus,
+                            );
+                            scratch.perturbed.set(key, base_val);
+                            (w_p - w_m) / span
+                        } else {
+                            0.0
+                        }
+                    } else {
+                        0.0
+                    };
+
+                    let delta_sel = (config.selection_rate * var * grad * gen_rate)
+                        .clamp(-0.25 * scale, 0.25 * scale);
+                    let delta_drift = drift_inv_sqrt_n * var.sqrt() * rng.next_centered();
+                    let centroid_val = centroid.custom.get(i).copied().unwrap_or(def.default_value);
+                    let next_eff =
+                        (base_val + delta_sel + delta_drift).clamp(def.min_value, def.max_value);
+                    out_pop.trait_mean_offset.custom[i] = next_eff - centroid_val;
+
+                    let mut_input = config.mutation_variance_rate * scale * scale * gen_rate;
+                    let eroded = var * (1.0 - config.variance_erosion_rate * gen_rate);
+                    out_pop.trait_variance.custom[i] =
+                        (eroded + mut_input).clamp(1e-6 * scale * scale, 0.55 * scale * scale);
+                }
+            }
+        }
+        GradientEstimator::SpsaPerturbation => {
+            // 1. Sample deterministic Rademacher (+/-1) perturbation vector across all active traits.
+            scratch.perturbed_minus.copy_from(effective_traits);
+            scratch.spsa_custom_plus.resize(custom_len, 0.0);
+            scratch.spsa_custom_minus.resize(custom_len, 0.0);
+
+            let mut active_dims = 0usize;
+            for (idx, t) in CoreTrait::ALL.into_iter().enumerate() {
+                let def = cell.trait_schema.get_core(t);
+                let scale = def.distance_scale.max(1e-6);
+                let var = front_pop.trait_variance.core.get(t).max(0.0);
+                let base_val = effective_traits.core.get(t);
+                if var > 1e-12 {
+                    let sign = if rng.next_f64() < 0.5 { -1.0 } else { 1.0 };
+                    let eps = 0.01 * scale * sign;
+                    let p_val = (base_val + eps).clamp(def.min_value, def.max_value);
+                    let m_val = (base_val - eps).clamp(def.min_value, def.max_value);
+                    scratch.spsa_core_plus[idx] = p_val;
+                    scratch.spsa_core_minus[idx] = m_val;
+                    scratch.perturbed.core.set(t, p_val);
+                    scratch.perturbed_minus.core.set(t, m_val);
+                    if (p_val - m_val).abs() > 1e-12 {
+                        active_dims += 1;
+                    }
+                } else {
+                    scratch.spsa_core_plus[idx] = base_val;
+                    scratch.spsa_core_minus[idx] = base_val;
+                }
+            }
+
+            for i in 0..custom_len {
+                let key = TraitKey::Custom(CustomTraitId(i as u16));
+                let Ok(def) = cell.trait_schema.get(key) else {
+                    continue;
+                };
+                let scale = def.distance_scale.max(1e-6);
+                let var = front_pop
+                    .trait_variance
+                    .custom
+                    .get(i)
+                    .copied()
+                    .unwrap_or(0.0)
+                    .max(0.0);
+                let base_val = effective_traits
+                    .custom
+                    .get(i)
+                    .copied()
+                    .unwrap_or(def.default_value);
+                if var > 1e-12 {
+                    let sign = if rng.next_f64() < 0.5 { -1.0 } else { 1.0 };
+                    let eps = 0.01 * scale * sign;
+                    let p_val = (base_val + eps).clamp(def.min_value, def.max_value);
+                    let m_val = (base_val - eps).clamp(def.min_value, def.max_value);
+                    scratch.spsa_custom_plus[i] = p_val;
+                    scratch.spsa_custom_minus[i] = m_val;
+                    scratch.perturbed.set(key, p_val);
+                    scratch.perturbed_minus.set(key, m_val);
+                    if (p_val - m_val).abs() > 1e-12 {
+                        active_dims += 1;
+                    }
+                } else {
+                    scratch.spsa_custom_plus[i] = base_val;
+                    scratch.spsa_custom_minus[i] = base_val;
+                }
+            }
+
+            // 2. Evaluate exactly 2 perturbed points (+delta, -delta) and combine with baseline.
+            let (w_p, w_m) = if active_dims > 0 {
+                let wp = eval_total_fitness(
                     species,
+                    focal_idx,
                     &scratch.perturbed,
                     n,
                     cell,
+                    env_interaction,
+                    species_interaction,
+                    config.include_species_interaction_gradient,
                     &mut scratch.eval_plus,
                 );
-
-                scratch.perturbed.core.set(t, minus_val);
-                scratch.eval_minus.clear();
-                env_interaction.evaluate_fitness(
+                let wm = eval_total_fitness(
                     species,
-                    &scratch.perturbed,
+                    focal_idx,
+                    &scratch.perturbed_minus,
                     n,
                     cell,
+                    env_interaction,
+                    species_interaction,
+                    config.include_species_interaction_gradient,
                     &mut scratch.eval_minus,
                 );
+                (wp, wm)
+            } else {
+                (baseline_fitness, baseline_fitness)
+            };
 
-                scratch.perturbed.core.set(t, base_val);
+            let dw = w_p - w_m;
+            let curv_num = w_p + w_m - 2.0 * baseline_fitness;
+            let dim_denom = active_dims.max(1) as f64;
 
-                let w_p = scratch.eval_plus.net_per_capita_growth;
-                let w_m = scratch.eval_minus.net_per_capita_growth;
-                let g = (w_p - w_m) / span;
-                let symmetric = ((plus_val - base_val) - (base_val - minus_val)).abs() <= 1e-12;
-                let c = if symmetric {
-                    let half_eps = 0.5 * span;
-                    (w_p + w_m - 2.0 * baseline_fitness) / (half_eps * half_eps)
+            for (idx, t) in CoreTrait::ALL.into_iter().enumerate() {
+                let def = cell.trait_schema.get_core(t);
+                let scale = def.distance_scale.max(1e-6);
+                let var = front_pop.trait_variance.core.get(t).max(0.0);
+                let base_val = effective_traits.core.get(t);
+                let span = scratch.spsa_core_plus[idx] - scratch.spsa_core_minus[idx];
+                let (grad, curv) = if var > 1e-12 && span.abs() > 1e-12 {
+                    let eps_mag = 0.01 * scale;
+                    (dw / span, curv_num / (eps_mag * eps_mag * dim_denom))
                 } else {
-                    0.0
+                    (0.0, 0.0)
                 };
-                (g, c)
-            } else {
-                (0.0, 0.0)
-            }
-        } else {
-            (0.0, 0.0)
-        };
 
-        let delta_sel =
-            (config.selection_rate * var * grad * gen_rate).clamp(-0.25 * scale, 0.25 * scale);
-        let delta_drift = drift_inv_sqrt_n * var.sqrt() * rng.next_centered();
+                let delta_sel = (config.selection_rate * var * grad * gen_rate)
+                    .clamp(-0.25 * scale, 0.25 * scale);
+                let delta_drift = drift_inv_sqrt_n * var.sqrt() * rng.next_centered();
+                let next_eff =
+                    (base_val + delta_sel + delta_drift).clamp(def.min_value, def.max_value);
+                out_pop
+                    .trait_mean_offset
+                    .core
+                    .set(t, next_eff - centroid.core.get(t));
 
-        let next_eff = (base_val + delta_sel + delta_drift).clamp(def.min_value, def.max_value);
-        out_pop
-            .trait_mean_offset
-            .core
-            .set(t, next_eff - centroid.core.get(t));
-
-        // Disruptive curvature expands variance; stabilizing curvature erodes it.
-        let curv_scaled = (curv * scale * scale).clamp(-2.0, 2.0);
-        let var_change = if curv_scaled > 0.0 {
-            var * (0.04 * curv_scaled * gen_rate)
-        } else {
-            -var * (config.variance_erosion_rate * (-curv_scaled).min(1.0) * gen_rate)
-        };
-        let mut_input = config.mutation_variance_rate * scale * scale * gen_rate;
-        let min_var = 1e-6 * scale * scale;
-        let max_var = 0.55 * scale * scale;
-        out_pop
-            .trait_variance
-            .core
-            .set(t, (var + var_change + mut_input).clamp(min_var, max_var));
-    }
-
-    // 2. Same Lande/Fisher selection + variance dynamics for custom traits (zero alloc).
-    let custom_len = cell.trait_schema.custom_len();
-    if custom_len > 0 {
-        out_pop.trait_mean_offset.custom.resize(custom_len, 0.0);
-        out_pop.trait_variance.custom.resize(custom_len, 0.0);
-        for i in 0..custom_len {
-            let key = TraitKey::Custom(CustomTraitId(i as u16));
-            let Ok(def) = cell.trait_schema.get(key) else {
-                continue;
-            };
-            let scale = def.distance_scale.max(1e-6);
-            let var = front_pop
-                .trait_variance
-                .custom
-                .get(i)
-                .copied()
-                .unwrap_or(0.0)
-                .max(0.0);
-            let base_val = effective_traits
-                .custom
-                .get(i)
-                .copied()
-                .unwrap_or(def.default_value);
-            let eps = 0.01 * scale;
-
-            let grad = if var > 1e-12 {
-                let plus_val = (base_val + eps).clamp(def.min_value, def.max_value);
-                let minus_val = (base_val - eps).clamp(def.min_value, def.max_value);
-                let span = plus_val - minus_val;
-                if span > 1e-12 {
-                    scratch.perturbed.set(key, plus_val);
-                    scratch.eval_plus.clear();
-                    env_interaction.evaluate_fitness(
-                        species,
-                        &scratch.perturbed,
-                        n,
-                        cell,
-                        &mut scratch.eval_plus,
-                    );
-                    scratch.perturbed.set(key, minus_val);
-                    scratch.eval_minus.clear();
-                    env_interaction.evaluate_fitness(
-                        species,
-                        &scratch.perturbed,
-                        n,
-                        cell,
-                        &mut scratch.eval_minus,
-                    );
-                    scratch.perturbed.set(key, base_val);
-                    (scratch.eval_plus.net_per_capita_growth
-                        - scratch.eval_minus.net_per_capita_growth)
-                        / span
+                let curv_scaled = (curv * scale * scale).clamp(-2.0, 2.0);
+                let var_change = if curv_scaled > 0.0 {
+                    var * (0.04 * curv_scaled * gen_rate)
                 } else {
-                    0.0
+                    -var * (config.variance_erosion_rate * (-curv_scaled).min(1.0) * gen_rate)
+                };
+                let mut_input = config.mutation_variance_rate * scale * scale * gen_rate;
+                out_pop.trait_variance.core.set(
+                    t,
+                    (var + var_change + mut_input)
+                        .clamp(1e-6 * scale * scale, 0.55 * scale * scale),
+                );
+            }
+
+            if custom_len > 0 {
+                out_pop.trait_mean_offset.custom.resize(custom_len, 0.0);
+                out_pop.trait_variance.custom.resize(custom_len, 0.0);
+                for i in 0..custom_len {
+                    let key = TraitKey::Custom(CustomTraitId(i as u16));
+                    let Ok(def) = cell.trait_schema.get(key) else {
+                        continue;
+                    };
+                    let scale = def.distance_scale.max(1e-6);
+                    let var = front_pop
+                        .trait_variance
+                        .custom
+                        .get(i)
+                        .copied()
+                        .unwrap_or(0.0)
+                        .max(0.0);
+                    let base_val = effective_traits
+                        .custom
+                        .get(i)
+                        .copied()
+                        .unwrap_or(def.default_value);
+                    let span = scratch.spsa_custom_plus[i] - scratch.spsa_custom_minus[i];
+                    let grad = if var > 1e-12 && span.abs() > 1e-12 {
+                        dw / span
+                    } else {
+                        0.0
+                    };
+                    let delta_sel = (config.selection_rate * var * grad * gen_rate)
+                        .clamp(-0.25 * scale, 0.25 * scale);
+                    let delta_drift = drift_inv_sqrt_n * var.sqrt() * rng.next_centered();
+                    let centroid_val = centroid.custom.get(i).copied().unwrap_or(def.default_value);
+                    let next_eff =
+                        (base_val + delta_sel + delta_drift).clamp(def.min_value, def.max_value);
+                    out_pop.trait_mean_offset.custom[i] = next_eff - centroid_val;
+
+                    let mut_input = config.mutation_variance_rate * scale * scale * gen_rate;
+                    let eroded = var * (1.0 - config.variance_erosion_rate * gen_rate);
+                    out_pop.trait_variance.custom[i] =
+                        (eroded + mut_input).clamp(1e-6 * scale * scale, 0.55 * scale * scale);
                 }
-            } else {
-                0.0
-            };
-
-            let delta_sel =
-                (config.selection_rate * var * grad * gen_rate).clamp(-0.25 * scale, 0.25 * scale);
-            let delta_drift = drift_inv_sqrt_n * var.sqrt() * rng.next_centered();
-            let centroid_val = centroid.custom.get(i).copied().unwrap_or(def.default_value);
-            let next_eff = (base_val + delta_sel + delta_drift).clamp(def.min_value, def.max_value);
-            out_pop.trait_mean_offset.custom[i] = next_eff - centroid_val;
-
-            let mut_input = config.mutation_variance_rate * scale * scale * gen_rate;
-            let eroded = var * (1.0 - config.variance_erosion_rate * gen_rate);
-            out_pop.trait_variance.custom[i] =
-                (eroded + mut_input).clamp(1e-6 * scale * scale, 0.55 * scale * scale);
+            }
         }
     }
 
@@ -378,10 +639,34 @@ pub(crate) fn step_cell_microevolution(
     }
 }
 
+struct LiveSpeciesAccumulator {
+    id: SpeciesId,
+    total_biomass: f64,
+    weighted_mean: TraitVector,
+    weighted_var_within: TraitVector,
+    weighted_neutral: NeutralDrift,
+    total_variance: TraitVector,
+}
+
+impl LiveSpeciesAccumulator {
+    fn new(id: SpeciesId, custom_len: usize) -> Self {
+        Self {
+            id,
+            total_biomass: 0.0,
+            weighted_mean: TraitVector::zeroed(custom_len),
+            weighted_var_within: TraitVector::zeroed(custom_len),
+            weighted_neutral: NeutralDrift::ZERO,
+            total_variance: TraitVector::zeroed(custom_len),
+        }
+    }
+}
+
 /// Runs post-swap macroevolution in canonical `(y, x, species_id)` order:
 /// 1. Allopatric / disruptive speciation splits into `SpeciesRegistry` & `PhylogeneticTree`.
 /// 2. Microbial horizontal gene transfer (HGT) between compatible co-occurring demes.
 /// 3. Extinction pruning updating `PhylogeneticTree::mark_extinct` and `SpeciesRegistry`.
+/// 4. Global biomass-weighted trait mean/variance updates on `PhylogeneticTree` and
+///    gentle `centroid_recenter_rate` recentering on live `Species`.
 pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &EvolutionConfig) {
     if !config.enabled {
         return;
@@ -408,6 +693,7 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
     let custom_len = world.trait_schema.custom_len();
     let mut candidate_ids = Vec::new();
     let mut spawned_this_tick: Vec<(SpeciesId, SpeciesId, TraitVector, NeutralDrift)> = Vec::new();
+    let mut effective_scratch = TraitVector::zeroed(custom_len);
 
     for y in 0..height {
         for x in 0..width {
@@ -418,61 +704,67 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
                 }
             }
             for &parent_id in &candidate_ids {
-                let Some(pop_snapshot) = world
-                    .grid()
-                    .get(x, y)
-                    .and_then(|c| c.populations.iter().find(|(id, _)| *id == parent_id))
-                    .map(|(_, p)| p.clone())
-                else {
-                    continue;
-                };
-                if pop_snapshot.amount.value() < config.min_speciation_biomass {
-                    continue;
-                }
-                let Ok(parent_def) = world.registry.get(parent_id) else {
-                    continue;
-                };
-                let mut effective = parent_def.traits.clone();
-                parent_def.traits.add_offset_into(
-                    &pop_snapshot.trait_mean_offset,
-                    &world.trait_schema,
-                    &mut effective,
-                );
-                let parent_neutral = world
-                    .phylogeny
-                    .get(parent_id)
-                    .map_or(NeutralDrift::ZERO, |n| n.centroid_neutral);
-
-                let pheno_dist =
-                    effective.weighted_distance(&parent_def.traits, &world.trait_schema);
-                let neutral_dist = pop_snapshot.neutral_drift.distance(&parent_neutral);
-                let total_dist = pheno_dist + 0.5 * neutral_dist;
-
-                let mut max_var_ratio = 0.0_f64;
-                let mut disruptive_trait = CoreTrait::OptimalTemperatureK;
-                for t in CoreTrait::ALL {
-                    let s = world.trait_schema.get_core(t).distance_scale.max(1e-6);
-                    let ratio = pop_snapshot.trait_variance.core.get(t) / (s * s);
-                    if ratio > max_var_ratio {
-                        max_var_ratio = ratio;
-                        disruptive_trait = t;
+                let trigger = {
+                    let Some(pop_ref) = world
+                        .grid()
+                        .get(x, y)
+                        .and_then(|c| c.populations.iter().find(|(id, _)| *id == parent_id))
+                        .map(|(_, p)| p)
+                    else {
+                        continue;
+                    };
+                    if pop_ref.amount.value() < config.min_speciation_biomass {
+                        continue;
                     }
-                }
+                    let Ok(parent_def) = world.registry.get(parent_id) else {
+                        continue;
+                    };
+                    parent_def.traits.add_offset_into(
+                        &pop_ref.trait_mean_offset,
+                        &world.trait_schema,
+                        &mut effective_scratch,
+                    );
+                    let parent_neutral = world
+                        .phylogeny
+                        .get(parent_id)
+                        .map_or(NeutralDrift::ZERO, |n| n.centroid_neutral);
 
-                let cause = if total_dist >= config.speciation_threshold {
-                    Some(SpeciationCause::AllopatricDrift)
-                } else if max_var_ratio >= config.disruptive_variance_threshold {
-                    Some(SpeciationCause::DisruptiveSelection)
-                } else {
-                    None
+                    let pheno_dist = effective_scratch
+                        .weighted_distance(&parent_def.traits, &world.trait_schema);
+                    let neutral_dist = pop_ref.neutral_drift.distance(&parent_neutral);
+                    let total_dist = pheno_dist + 0.5 * neutral_dist;
+
+                    let mut max_var_ratio = 0.0_f64;
+                    let mut disruptive_trait = CoreTrait::OptimalTemperatureK;
+                    for t in CoreTrait::ALL {
+                        let s = world.trait_schema.get_core(t).distance_scale.max(1e-6);
+                        let ratio = pop_ref.trait_variance.core.get(t) / (s * s);
+                        if ratio > max_var_ratio {
+                            max_var_ratio = ratio;
+                            disruptive_trait = t;
+                        }
+                    }
+
+                    let cause = if total_dist >= config.speciation_threshold {
+                        Some(SpeciationCause::AllopatricDrift)
+                    } else if max_var_ratio >= config.disruptive_variance_threshold {
+                        Some(SpeciationCause::DisruptiveSelection)
+                    } else {
+                        None
+                    };
+
+                    cause.map(|c| (c, disruptive_trait, pop_ref.clone()))
                 };
 
-                let Some(cause) = cause else {
+                let Some((cause, disruptive_trait, pop_snapshot)) = trigger else {
+                    continue;
+                };
+                let Ok(parent_def) = world.registry.get(parent_id) else {
                     continue;
                 };
 
                 // Build daughter centroid and split variance symmetrically on disruptive split.
-                let mut daughter_centroid = effective.clone();
+                let mut daughter_centroid = effective_scratch.clone();
                 let mut daughter_var = pop_snapshot.trait_variance.clone();
                 let disj_scale = world.trait_schema.get_core(disruptive_trait).distance_scale;
                 let max_post_split_var =
@@ -510,10 +802,10 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
                         let mut off = TraitVector::zeroed(custom_len);
                         for t in CoreTrait::ALL {
                             off.core
-                                .set(t, effective.core.get(t) - sib_centroid.core.get(t));
+                                .set(t, effective_scratch.core.get(t) - sib_centroid.core.get(t));
                         }
                         for (i, slot) in off.custom.iter_mut().enumerate() {
-                            let ev = effective.custom.get(i).copied().unwrap_or(0.0);
+                            let ev = effective_scratch.custom.get(i).copied().unwrap_or(0.0);
                             let sv = sib_centroid.custom.get(i).copied().unwrap_or(0.0);
                             *slot = ev - sv;
                         }
@@ -529,6 +821,18 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
                             .next()
                             .unwrap_or(&parent_def.name);
                         let child_name = format!("{parent_prefix}_s{seq}");
+                        let split_div = world.phylogeny.get(parent_id).map_or_else(
+                            || {
+                                parent_def
+                                    .traits
+                                    .weighted_distance(&daughter_centroid, &world.trait_schema)
+                            },
+                            |pnode| {
+                                pnode
+                                    .current_traits
+                                    .weighted_distance(&daughter_centroid, &world.trait_schema)
+                            },
+                        );
                         let child_species = Species::variant(
                             child_name.clone(),
                             daughter_centroid.clone(),
@@ -554,6 +858,7 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
                             world.registry.remove(new_id);
                             continue;
                         }
+                        world.phylogeny.set_split_divergence(new_id, split_div);
                         spawned_this_tick.push((
                             parent_id,
                             new_id,
@@ -568,7 +873,6 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
                 if let Some(cell) = world.grid_mut().get_mut(x, y) {
                     let child_amt = match cause {
                         SpeciationCause::AllopatricDrift | SpeciationCause::TraitJump => {
-                            // Transfer the entire diverged local deme to child_id and reset its offset.
                             cell.populations.retain(|(id, _)| *id != parent_id);
                             PositiveF64::new(total_amt)
                         }
@@ -627,13 +931,14 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
     // 2. Microbial Horizontal Gene Transfer (HGT) across compatible co-occurring demes.
     if config.hgt_probability > 0.0 && config.hgt_transfer_fraction > 0.0 {
         const HGT_TRAITS: [CoreTrait; 6] = [
-            CoreTrait::OxidativeDefense,
-            CoreTrait::UvShielding,
-            CoreTrait::AnoxygenicPhototrophy,
-            CoreTrait::OxygenicPhototrophy,
-            CoreTrait::MethanogenesisEffort,
-            CoreTrait::AerobicRespiration,
+            CoreTrait::DefenseInvestment,
+            CoreTrait::ChemotrophyEffort,
+            CoreTrait::PhototrophyEffort,
+            CoreTrait::HeterotrophyEffort,
+            CoreTrait::AerobicRedox,
+            CoreTrait::SurfaceExchange,
         ];
+        let mut eff_b = TraitVector::zeroed(custom_len);
         for y in 0..height {
             for x in 0..width {
                 let pop_count = world.grid().get(x, y).map_or(0, |c| c.populations.len());
@@ -654,7 +959,7 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
                 let idx_b =
                     (idx_a + 1 + ((rng.next_f64() * (pop_count - 1) as f64) as usize)) % pop_count;
 
-                let (recip_id, donor_eff) = {
+                let Some(recip_id) = ({
                     let Some(cell) = world.grid().get(x, y) else {
                         continue;
                     };
@@ -665,19 +970,19 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
                     else {
                         continue;
                     };
-                    let mut eff_a = def_a.traits.clone();
                     def_a.traits.add_offset_into(
                         &pop_a.trait_mean_offset,
                         &world.trait_schema,
-                        &mut eff_a,
+                        &mut effective_scratch,
                     );
-                    let mut eff_b = def_b.traits.clone();
                     def_b.traits.add_offset_into(
                         &pop_b.trait_mean_offset,
                         &world.trait_schema,
                         &mut eff_b,
                     );
-                    if eff_a.core.body_mass > 2.5 || eff_b.core.body_mass > 2.5 {
+                    if effective_scratch.core.log_body_mass > -4.0
+                        || eff_b.core.log_body_mass > -4.0
+                    {
                         continue;
                     }
                     let regime = world.phylogeny.compatibility(
@@ -695,7 +1000,9 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
                     ) {
                         continue;
                     }
-                    (*id_b, eff_a)
+                    Some(*id_b)
+                }) else {
+                    continue;
                 };
 
                 let trait_pick = HGT_TRAITS
@@ -706,7 +1013,7 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
                 let recip_centroid = recip_def.traits.core.get(trait_pick);
                 let def = world.trait_schema.get_core(trait_pick);
                 let (min_val, max_val) = (def.min_value, def.max_value);
-                let donor_val = donor_eff.core.get(trait_pick);
+                let donor_val = effective_scratch.core.get(trait_pick);
                 if let Some(cell) = world.grid_mut().get_mut(x, y)
                     && let Some((_, recip_pop)) =
                         cell.populations.iter_mut().find(|(id, _)| *id == recip_id)
@@ -742,5 +1049,197 @@ pub(crate) fn step_macroevolution(tick: u64, world: &mut World, config: &Evoluti
     for id in extinct {
         world.phylogeny.mark_extinct(id, tick);
         world.registry.remove(id);
+    }
+
+    // 4. Update live lineages' biomass-weighted mean/variance on PhylogeneticTree
+    //    and gently recenter global species centroids without altering effective traits.
+    let mut accumulators: BTreeMap<u64, LiveSpeciesAccumulator> = BTreeMap::new();
+    for (id, _) in world.registry.iter() {
+        accumulators.insert(id.raw, LiveSpeciesAccumulator::new(id, custom_len));
+    }
+
+    // Pass 1: accumulate biomass-weighted global trait mean, within-cell variance, and neutral drift.
+    for cell in world.cells() {
+        for (sid, pop) in &cell.populations {
+            let amt = pop.amount.value();
+            if amt <= 0.0 {
+                continue;
+            }
+            let Ok(sp_def) = world.registry.get(*sid) else {
+                continue;
+            };
+            let Some(acc) = accumulators.get_mut(&sid.raw) else {
+                continue;
+            };
+            sp_def.traits.add_offset_into(
+                &pop.trait_mean_offset,
+                &world.trait_schema,
+                &mut effective_scratch,
+            );
+            acc.total_biomass += amt;
+            for t in CoreTrait::ALL {
+                let m = effective_scratch.core.get(t);
+                let v = pop.trait_variance.core.get(t).max(0.0);
+                acc.weighted_mean
+                    .core
+                    .set(t, acc.weighted_mean.core.get(t) + amt * m);
+                acc.weighted_var_within
+                    .core
+                    .set(t, acc.weighted_var_within.core.get(t) + amt * v);
+            }
+            for i in 0..custom_len {
+                let m = effective_scratch.custom.get(i).copied().unwrap_or(0.0);
+                let v = pop
+                    .trait_variance
+                    .custom
+                    .get(i)
+                    .copied()
+                    .unwrap_or(0.0)
+                    .max(0.0);
+                acc.weighted_mean.custom[i] += amt * m;
+                acc.weighted_var_within.custom[i] += amt * v;
+            }
+            acc.weighted_neutral.locus_a += amt * pop.neutral_drift.locus_a;
+            acc.weighted_neutral.locus_b += amt * pop.neutral_drift.locus_b;
+            acc.weighted_neutral.locus_c += amt * pop.neutral_drift.locus_c;
+            acc.weighted_neutral.locus_d += amt * pop.neutral_drift.locus_d;
+        }
+    }
+
+    for acc in accumulators.values_mut() {
+        if acc.total_biomass > 0.0 {
+            let inv = 1.0 / acc.total_biomass;
+            for t in CoreTrait::ALL {
+                acc.weighted_mean
+                    .core
+                    .set(t, acc.weighted_mean.core.get(t) * inv);
+                acc.weighted_var_within
+                    .core
+                    .set(t, acc.weighted_var_within.core.get(t) * inv);
+            }
+            for i in 0..custom_len {
+                acc.weighted_mean.custom[i] *= inv;
+                acc.weighted_var_within.custom[i] *= inv;
+            }
+            acc.weighted_neutral.locus_a *= inv;
+            acc.weighted_neutral.locus_b *= inv;
+            acc.weighted_neutral.locus_c *= inv;
+            acc.weighted_neutral.locus_d *= inv;
+        }
+    }
+
+    // Pass 2: compute between-cell variance contribution (law of total variance).
+    for cell in world.cells() {
+        for (sid, pop) in &cell.populations {
+            let amt = pop.amount.value();
+            if amt <= 0.0 {
+                continue;
+            }
+            let Ok(sp_def) = world.registry.get(*sid) else {
+                continue;
+            };
+            let Some(acc) = accumulators.get_mut(&sid.raw) else {
+                continue;
+            };
+            if acc.total_biomass <= 0.0 {
+                continue;
+            }
+            sp_def.traits.add_offset_into(
+                &pop.trait_mean_offset,
+                &world.trait_schema,
+                &mut effective_scratch,
+            );
+            let w = amt / acc.total_biomass;
+            for t in CoreTrait::ALL {
+                let d = effective_scratch.core.get(t) - acc.weighted_mean.core.get(t);
+                acc.total_variance
+                    .core
+                    .set(t, acc.total_variance.core.get(t) + w * d * d);
+            }
+            for i in 0..custom_len {
+                let d = effective_scratch.custom.get(i).copied().unwrap_or(0.0)
+                    - acc.weighted_mean.custom[i];
+                acc.total_variance.custom[i] += w * d * d;
+            }
+        }
+    }
+
+    for acc in accumulators.values_mut() {
+        if acc.total_biomass > 0.0 {
+            for t in CoreTrait::ALL {
+                let tot =
+                    (acc.weighted_var_within.core.get(t) + acc.total_variance.core.get(t)).max(0.0);
+                acc.total_variance.core.set(t, tot);
+            }
+            for i in 0..custom_len {
+                acc.total_variance.custom[i] =
+                    (acc.weighted_var_within.custom[i] + acc.total_variance.custom[i]).max(0.0);
+            }
+            world.phylogeny.update_live_state(
+                acc.id,
+                &acc.weighted_mean,
+                &acc.total_variance,
+                acc.weighted_neutral,
+                acc.total_biomass,
+                &world.trait_schema,
+            );
+        }
+    }
+
+    // Gentle centroid recentering preserving effective traits (`centroid + offset`).
+    let recenter = config.centroid_recenter_rate.clamp(0.0, 1.0);
+    if recenter > 0.0 {
+        let mut centroid_deltas: BTreeMap<u64, TraitVector> = BTreeMap::new();
+        for acc in accumulators.values() {
+            if acc.total_biomass <= 0.0 {
+                continue;
+            }
+            if let Ok(sp) = world.registry.get_mut(acc.id) {
+                let mut delta_vec = TraitVector::zeroed(custom_len);
+                for t in CoreTrait::ALL {
+                    let def = world.trait_schema.get_core(t);
+                    let old_c = sp.traits.core.get(t);
+                    let target = acc.weighted_mean.core.get(t);
+                    let new_c =
+                        (old_c + recenter * (target - old_c)).clamp(def.min_value, def.max_value);
+                    sp.traits.core.set(t, new_c);
+                    delta_vec.core.set(t, new_c - old_c);
+                }
+                if custom_len > 0 {
+                    sp.traits.custom.resize(custom_len, 0.0);
+                    for i in 0..custom_len {
+                        let key = TraitKey::Custom(CustomTraitId(i as u16));
+                        let old_c = sp.traits.custom[i];
+                        let target = acc.weighted_mean.custom[i];
+                        let new_c = match world.trait_schema.get(key) {
+                            Ok(def) => (old_c + recenter * (target - old_c))
+                                .clamp(def.min_value, def.max_value),
+                            Err(_) => old_c + recenter * (target - old_c),
+                        };
+                        sp.traits.custom[i] = new_c;
+                        delta_vec.custom[i] = new_c - old_c;
+                    }
+                }
+                centroid_deltas.insert(acc.id.raw, delta_vec);
+            }
+        }
+
+        for cell in world.cells_mut() {
+            for (sid, pop) in &mut cell.populations {
+                if let Some(delta_vec) = centroid_deltas.get(&sid.raw) {
+                    for t in CoreTrait::ALL {
+                        let cur = pop.trait_mean_offset.core.get(t);
+                        pop.trait_mean_offset
+                            .core
+                            .set(t, cur - delta_vec.core.get(t));
+                    }
+                    for (i, d) in delta_vec.custom.iter().enumerate() {
+                        if i < pop.trait_mean_offset.custom.len() {
+                            pop.trait_mean_offset.custom[i] -= *d;
+                        }
+                    }
+                }
+            }
+        }
     }
 }

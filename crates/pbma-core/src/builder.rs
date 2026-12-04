@@ -3,8 +3,8 @@
 
 use crate::grid::coords::{Topology, lat_lon_rad};
 use crate::model::{
-    EnvState, GasDef, GasKey, GasRegistry, GlobalParams, Population, PositiveF64, Species,
-    SpeciesId, TerrainProfile, TraitDef, TraitKey, TraitSchema,
+    AllometricBaseParams, EnvState, GasDef, GasKey, GasRegistry, GlobalParams, Population,
+    PositiveF64, Species, SpeciesId, TerrainProfile, TraitDef, TraitKey, TraitSchema,
 };
 use crate::{Error, Result, World};
 
@@ -82,6 +82,13 @@ impl WorldBuilder {
     #[must_use]
     pub fn day_length(mut self, day_length_ticks: u32) -> Self {
         self.params.orbit.day_length_ticks = day_length_ticks;
+        self
+    }
+
+    /// Sets fundamental MTE and allocation base parameters ([`AllometricBaseParams`]).
+    #[must_use]
+    pub fn allometry(mut self, allometry: AllometricBaseParams) -> Self {
+        self.params.allometry = allometry;
         self
     }
 

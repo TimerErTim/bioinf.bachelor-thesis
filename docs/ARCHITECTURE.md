@@ -5,27 +5,29 @@ Framework for the bachelor thesis "A population-based multi-agent approach for s
 ## Domain model
 
 - World = 2D grid of cells. Each cell holds an `EnvState` (`Atmosphere` with `O2`, `CO2`, `CH4`, `H2O`, `O3`, `N2`, `H2` + custom gases, `organic_matter`, `temperature_k`, `light`, `UvState`, `AmbientPressure`, `WindVector`, and `TerrainProfile`) and a sorted list of local species demes `(SpeciesId, Population)`.
-- One agent == one local species deme in one cell, represented as a Gaussian trait distribution (`amount`, `trait_mean_offset`, `trait_variance`, `NeutralDrift`) anchored to the species' global centroid in `SpeciesRegistry`.
-- Planetary `env <-> env` physics, population trait distributions, Gaussian-mixture gene flow, Lande/Fisher selection, and phylogenetic branching (`PhylogeneticTree`) are built directly into `pbma-core`.
-- Biological coupling (`env <-> species` via `EnvironmentInteraction`, `species <-> species` via `SpeciesInteraction`, and dispersal via `MigrationPolicy`) sits behind clean pluggable ports implemented in `pbma-sim`.
+- One agent == one local species deme in one cell, represented as a Gaussian trait distribution (`amount`, `trait_mean_offset`, `trait_variance`, `NeutralDrift`) over a universal 13-axis biophysical `CoreTrait` space (`LogBodyMass` through `MediumAffinity`, extensible via `CustomTraitId`) anchored to the species' global centroid in `SpeciesRegistry` and scaled by `AllometricBaseParams` on `GlobalParams`.
+- Planetary `env <-> env` physics (including silicate weathering, gravity-scaled $\text{H}_2$ escape, Clausius-Clapeyron $\text{H}_2\text{O}$ condensation, and normalized pressure-gradient wind), proportional substrate sharing, exponential population integration, population trait distributions, Gaussian-mixture gene flow, Lande/Fisher + SPSA selection (`CentralFiniteDiff` / `SpsaPerturbation`) incorporating `SpeciesInteraction::evaluate_focal_rate`, and distribution-aware distance phylogenetics (`PhylogeneticTree`, `Hellinger`/`Wasserstein2`/`VarianceScaledEuclidean`, `NeighborJoining`/`UPGMA`) are built directly into `pbma-core`.
+- Biological coupling (`env <-> species` via `EnvironmentInteraction`, `species <-> species` via `SpeciesInteraction`, and dispersal via `MigrationPolicy` with `CellContext::neighbor_biomass`) sits behind clean pluggable ports implemented in `pbma-sim` (with sequential between-tick `&mut` accessors on `TickDriver` for future/non-DL RL controllers).
 
 ## Crate layout
 
 ```
 crates/
-  pbma-core    kernel: domain types/enums, chunked DoubleBuffer<Cell>, planetary
-               env <-> env physics, micro/macroevolution, PhylogeneticTree,
-               SpeciesRegistry, World, TickDriver, CBOR v2 snapshot traces, ports
+  pbma-core    kernel: 13-axis domain types/enums, AllometricBaseParams,
+               16x16 chunked DoubleBuffer<Cell>, closed-loop planetary
+               env <-> env physics, micro/macroevolution (FD & SPSA),
+               distance-based PhylogeneticTree (NJ/UPGMA, Hellinger/W2),
+               SpeciesRegistry, World, TickDriver, strided CBOR v3 traces, ports
   pbma-sim     experimental adapters: BiochemicalEnvInteraction,
                EcologicalSpeciesInteraction, BiomechanicsMigration,
-               experiments (early_earth_goe_world, rugged_radiation_world),
+               experiments (early_earth_goe_world, rugged_radiation_world, ...),
                EcologicalMetricsRecorder, SplitMixRng
 runnables/
   pbma-cli     headless runner: scenario/config -> tick loop -> CSV/CBOR
-  pbma-gui     offline replay inspector consuming pbma-core TRACE_FORMAT_VERSION = 2
+  pbma-gui     offline replay inspector consuming pbma-core TRACE_FORMAT_VERSION = 3
 ```
 
-(`crates/pbma-laya` is excluded from the Cargo workspace per `docs/EVOLUTION_DESIGN.md`.)
+(`crates/pbma-laya` is excluded from the Cargo workspace per `docs/EVOLUTION_DESIGN.md` and `Cargo.toml`.)
 
 Dependency direction (hexagonal / ports & adapters):
 
@@ -77,22 +79,22 @@ Ports in `pbma-core::ports`:
 
 | Port | Purpose |
 | --- | --- |
-| `EnvironmentInteraction` | `env <-> species` fitness (`net_per_capita_growth`) and stoichiometric `MetabolicFlux` (`BiochemicalEnvInteraction`) |
-| `SpeciesInteraction` | `species <-> species` competition/predation/MARL hook reading `&PhylogeneticTree` (`EcologicalSpeciesInteraction`) |
-| `MigrationPolicy` | Emits directional `Flux`es over Moore `Direction`s (`BiomechanicsMigration`), mixed by core `merge_gene_flow` |
+| `EnvironmentInteraction` | `env <-> species` fitness (`net_per_capita_growth`) and stoichiometric `MetabolicFlux`, proportioned by core against `front` substrate availability |
+| `SpeciesInteraction` | `species <-> species` competition/predation/MARL hook reading `&PhylogeneticTree`, plus zero-alloc `evaluate_focal_rate` for selection gradients |
+| `MigrationPolicy` | Emits directional `Flux`es over Moore `Direction`s (observing `CellContext::neighbor_biomass`), mixed by core `merge_gene_flow` |
 | `Rng` | Deterministic, seedable randomness for external consumers |
-| `Recorder` | Consumer-defined telemetry / CBOR snapshot recording against immutable `&World` |
+| `Recorder` | Consumer-defined telemetry / CBOR v3 snapshot recording against immutable `&World` |
 
 ### Idiomatic domain enums & concrete structs
 
-- Domain enums replace `const usize` index aliases: `CoreGas`, `GasKey`, `CoreTrait`, `TraitKey`, `Direction`, `CardinalDirection`, `UvShieldingLevel`, `CompatibilityRegime`, `SpeciationCause`.
-- Concrete named structs replace magic arrays: `Atmosphere`, `CoreTraits`, `TraitVector`, `SurfaceCover`, `UnevennessHistogram`, `TerrainProfile`, `WindVector`, `AmbientPressure`, `UvState`, `MooreNeighbors<'a, T>`, `NeutralDrift`.
+- Domain enums replace `const usize` index aliases: `CoreGas`, `GasKey`, `CoreTrait` (13 universal axes), `TraitKey`, `Direction`, `CardinalDirection`, `UvShieldingLevel`, `CompatibilityRegime`, `SpeciationCause`, `GradientEstimator`, `BranchLengthMode`, `DistanceMetric`.
+- Concrete named structs replace magic arrays: `Atmosphere`, `CoreTraits`, `TraitVector`, `AllometricBaseParams`, `SurfaceCover`, `UnevennessHistogram`, `TerrainProfile`, `WindVector`, `AmbientPressure`, `UvState`, `MooreNeighbors<'a, T>`, `NeutralDrift`, `DistanceMatrix`, `ClusterTree`.
 - Downstream runtime extensibility is preserved via `CustomGasId`, `CustomTraitId`, `GasRegistry`, `TraitSchema`, `GasKey`, and `TraitKey`.
 
 ### Species registry & phylogenetic tree
 
 - `SpeciesRegistry` wraps `SlotMap<DefaultKey, Species>` with generational `SpeciesId` keys so stale keys are detected immediately upon extinction.
-- `PhylogeneticTree` retains both live and extinct `LineageNode` records (`id`, `name`, `parent`, `children`, `spawn_tick`, `extinct_tick`, `SpeciationCause`, `centroid_traits`, `centroid_neutral`) in deterministic insertion order, supporting `common_ancestor`, `patristic_distance`, `trait_distance`, `compatibility` (`CompatibilityRegime`), and `to_newick`.
+- `PhylogeneticTree` retains both live and extinct `LineageNode` records (birth-time centroids, live biomass-weighted `current_traits` and `current_variance`, `cumulative_phenotypic_path`, `split_divergence`) in deterministic insertion order, supporting $O(\mathrm{depth})$ `common_ancestor`, `patristic_distance`, `trait_distance`, sublinearly bounded `compatibility` (`CompatibilityRegime`), bifurcating `to_newick(current_tick, mode)`, distribution metrics (`Hellinger`, `Wasserstein2`, `VarianceScaledEuclidean`), `build_neighbor_joining`, `build_upgma`, `cophenetic_correlation`, `robinson_foulds_distance`, `faith_pd`, `mean_pairwise_distance`, and `detect_convergent_pairs`.
 
 ### Determinism & zero-allocation hot loop
 
@@ -104,9 +106,9 @@ Ports in `pbma-core::ports`:
 
 ## Grid and parallel execution
 
-- `Grid<T, CHUNK_SIZE>` in `pbma-core::grid`: chunk-first dense storage (`64x64` chunks by default) supporting zero-copy disjoint mutable chunk iteration (`for_each_chunk_mut`, `par_for_each_chunk_mut`) with `#![deny(unsafe_code)]`.
+- `Grid<T, CHUNK_SIZE>` in `pbma-core::grid`: chunk-first dense storage (`16x16` chunks by default via `DEFAULT_CHUNK_SIZE = 16`, enabling parallel scaling on `32x32` and `64x32` grids) supporting zero-copy disjoint mutable chunk iteration (`for_each_chunk_mut`, `par_for_each_chunk_mut`) with `#![deny(unsafe_code)]`.
 - Topologies (`Clamped`, `Planetary`, `Toroidal`): `resolve_neighbor` mirrors wall-crossing edges on `Clamped` and planetary poles so both diffusion and face-centered wind advection conserve gas mass exactly.
-- `WorldBuilder`: fluent validated scenario construction with terrain/vent initializers, custom gases/traits, and species seeding.
+- `WorldBuilder`: fluent validated scenario construction with terrain/vent initializers, `allometry(AllometricBaseParams)`, custom gases/traits, and species seeding.
 
 ## Decision log (ADR-style)
 
@@ -114,5 +116,6 @@ Ports in `pbma-core::ports`:
 - ADR-2: generational slotmap for live `SpeciesRegistry`, dense chunked grid for cells, deterministic `Vec` + `BTreeMap` for `PhylogeneticTree`.
 - ADR-3: core owns planetary `env <-> env` physics, population distributions, gene flow, selection, and phylogeny; adapters own `EnvironmentInteraction`, `SpeciesInteraction`, and `MigrationPolicy`.
 - ADR-4: determinism-first parallelism (pre-allocated `ChunkScratch` buffers, canonical chunk reduction, keyed `CellRng`).
-- ADR-5: versioned CBOR snapshots (`TRACE_FORMAT_VERSION = 2`) with static terrain in header and lineage/trait summaries per tick.
+- ADR-5: versioned strided CBOR snapshots (`TRACE_FORMAT_VERSION = 3`) with static terrain in header, strided ticks, and a single trailing `TraceFrame::Phylogeny`.
 - ADR-6: exclude `pbma-laya` from the workspace; reserve `SpeciesInteraction` as a clean hook for future MARL controllers.
+- ADR-7 through ADR-14: closed biogeochemical loops, normalized relative pressure-gradient wind, `CHUNK_SIZE = 16`, proportional substrate sharing, exponential integration, `SpeciesInteraction` focal gradient + `SpsaPerturbation`, `AllometricBaseParams` MTE reduction, 13 universal traits, distance-based phylogenetics (`Hellinger` + `NJ`/`UPGMA`), CBOR v3 traces, non-DL Predictive-Information RL, and deferred Deep RL ports (see [ADRS.md](./ADRS.md)).

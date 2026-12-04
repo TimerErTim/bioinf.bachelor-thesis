@@ -19,6 +19,7 @@ use crate::ports::CellContext;
 
 /// Configuration for the core planetary `env <-> env` physics step.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct PlanetPhysicsConfig {
     /// Master toggle for core abiotic physics (`true` in normal planetary runs).
     pub enabled: bool,
@@ -28,6 +29,8 @@ pub struct PlanetPhysicsConfig {
     pub advection_strength: f64,
     /// Pressure gradient to wind velocity conversion scale ($\mathrm{m\,s^{-1}}$ per $\mathrm{kPa}$).
     pub pressure_wind_coupling: f64,
+    /// Wind velocity scale applied to normalized relative pressure gradient $\Delta P / P_{\mathrm{center}}$.
+    pub wind_pressure_scale: f64,
     /// Latitude-dependent Coriolis deflection strength.
     pub coriolis_strength: f64,
     /// Wind inertia retention factor in `[0, 1]`.
@@ -36,6 +39,14 @@ pub struct PlanetPhysicsConfig {
     pub ozone_rate_scale: f64,
     /// Atmospheric methane oxidation rate ($\mathrm{CH_4 + 2 O_2 \to CO_2 + 2 H_2O}$).
     pub methane_oxidation_rate: f64,
+    /// Whether temperature-sensitive silicate weathering draws down excess $\mathrm{CO_2}$.
+    pub weathering_enabled: bool,
+    /// Baseline silicate weathering $\mathrm{CO_2}$ sink rate at `288 K`.
+    pub silicate_weathering_rate: f64,
+    /// Hydrodynamic / Jeans $\mathrm{H_2}$ escape rate scaled by $g_\oplus / g$.
+    pub h2_escape_rate: f64,
+    /// Clausius-Clapeyron $\mathrm{H_2O}$ saturation ceiling at `288 K` (`<= 0` disables rainout).
+    pub h2o_saturation_cap: f64,
     /// Thermal relaxation rate toward local radiative greenhouse equilibrium.
     pub thermal_relaxation_rate: f64,
     /// Moore-weighted neighbor thermal diffusion rate.
@@ -57,10 +68,15 @@ impl PlanetPhysicsConfig {
             diffusion_rate: 0.11,
             advection_strength: 0.025,
             pressure_wind_coupling: 0.004,
+            wind_pressure_scale: 80.0,
             coriolis_strength: 0.25,
             wind_damping: 0.60,
             ozone_rate_scale: 0.15,
             methane_oxidation_rate: 0.025,
+            weathering_enabled: true,
+            silicate_weathering_rate: 0.0025,
+            h2_escape_rate: 0.004,
+            h2o_saturation_cap: 8.0,
             thermal_relaxation_rate: 0.15,
             thermal_diffusion_rate: 0.05,
             mineralization_rate: 0.008,
@@ -174,6 +190,50 @@ pub fn step_environment(cell: &CellContext<'_>, config: &PlanetPhysicsConfig, ou
         }
     }
 
+    // 5b. Temperature-sensitive silicate weathering CO2 sink (carbonate-silicate thermostat).
+    if config.weathering_enabled && config.silicate_weathering_rate > 0.0 {
+        let co2 = out.atmosphere.co2.value();
+        if co2 > 0.0 {
+            let temp_factor = ((cell.env.temperature_k - 288.0) / 15.0)
+                .clamp(-4.0, 4.0)
+                .exp();
+            let land_factor = 0.15 + 0.85 * cell.env.terrain.land_fraction();
+            let sink =
+                (config.silicate_weathering_rate * co2 * temp_factor * land_factor).min(co2 * 0.5);
+            if sink > 0.0 {
+                out.atmosphere.add_delta(GasKey::CO2, -sink);
+            }
+        }
+    }
+
+    // 5c. Gravity-scaled atmospheric H2 escape.
+    if config.h2_escape_rate > 0.0 {
+        let h2 = out.atmosphere.h2.value();
+        if h2 > 0.0 {
+            let gravity = cell.params.gravity();
+            let grav_scale = (9.806_65 / gravity.max(0.5)).clamp(0.1, 10.0);
+            let escaped = (config.h2_escape_rate * grav_scale * h2).min(h2 * 0.5);
+            if escaped > 0.0 {
+                out.atmosphere.add_delta(GasKey::H2, -escaped);
+            }
+        }
+    }
+
+    // 5d. Clausius-Clapeyron temperature-dependent H2O condensation ceiling with rainout relaxation.
+    if config.h2o_saturation_cap > 0.0 {
+        let h2o = out.atmosphere.h2o.value();
+        let temp_c = (cell.env.temperature_k - 273.15).clamp(-60.0, 80.0);
+        let cc_scale = ((17.625 * temp_c) / (243.04 + temp_c)
+            - (17.625 * 14.85) / (243.04 + 14.85))
+            .exp()
+            .clamp(0.05, 8.0);
+        let ceiling = config.h2o_saturation_cap * cc_scale;
+        if h2o > ceiling {
+            let rainout = 0.25 * (h2o - ceiling);
+            out.atmosphere.add_delta(GasKey::H2O, -rainout);
+        }
+    }
+
     // 6. Chapman ozone cycle & Beer-Lambert UV shielding.
     let o2_cur = out.atmosphere.o2.value();
     let o3_cur = out.atmosphere.o3.value();
@@ -232,11 +292,14 @@ fn derive_wind(
     let north_p = cell.neighbors.get(Direction::North).pressure.total_pa;
     let south_p = cell.neighbors.get(Direction::South).pressure.total_pa;
 
-    let dp_dx = 0.5 * (east_p - west_p);
-    let dp_dy = 0.5 * (north_p - south_p);
+    let p_center = cell.env.pressure.total_pa.max(1.0);
+    let rel_dp_dx = (0.5 * (east_p - west_p)) / p_center;
+    let rel_dp_dy = (0.5 * (north_p - south_p)) / p_center;
 
-    let ax = -dp_dx * config.pressure_wind_coupling;
-    let ay = -dp_dy * config.pressure_wind_coupling;
+    let coupling_ratio = (config.pressure_wind_coupling / 0.004).max(0.0);
+    let scale = config.wind_pressure_scale.max(0.0) * coupling_ratio;
+    let ax = -rel_dp_dx * scale;
+    let ay = -rel_dp_dy * scale;
 
     let damping = config.wind_damping.clamp(0.0, 0.95);
     let mut east_ms = cell.env.wind.east_ms * damping + ax;

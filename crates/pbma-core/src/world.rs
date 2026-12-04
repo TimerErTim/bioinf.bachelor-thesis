@@ -217,11 +217,28 @@ impl World {
     }
 }
 
+/// Pre-allocated per-deme evaluation slot reused across cells.
+struct DemeEvalScratch {
+    effective_traits: TraitVector,
+    fitness_eval: FitnessEval,
+    valid: bool,
+}
+
+impl DemeEvalScratch {
+    fn new() -> Self {
+        Self {
+            effective_traits: TraitVector::default(),
+            fitness_eval: FitnessEval::default(),
+            valid: false,
+        }
+    }
+}
+
 /// Pre-allocated per-chunk scratch buffers keeping the tick hot loop allocation-free.
 struct ChunkScratch {
     fluxes: Vec<Flux>,
-    fitness_eval: FitnessEval,
-    effective_traits: TraitVector,
+    deme_evals: Vec<DemeEvalScratch>,
+    custom_gas_demands: Vec<f64>,
     effects: Vec<SpeciesInteractionEffect>,
     micro: MicroEvolutionScratch,
 }
@@ -230,8 +247,8 @@ impl ChunkScratch {
     fn new() -> Self {
         Self {
             fluxes: Vec::new(),
-            fitness_eval: FitnessEval::default(),
-            effective_traits: TraitVector::default(),
+            deme_evals: Vec::new(),
+            custom_gas_demands: Vec::new(),
             effects: Vec::new(),
             micro: MicroEvolutionScratch::new(),
         }
@@ -313,6 +330,39 @@ impl TickDriver {
     pub fn with_parallel(mut self, parallel: bool) -> Self {
         self.parallel = parallel;
         self
+    }
+
+    /// Immutable reference to the `env <-> species` interaction adapter.
+    #[must_use]
+    pub fn env_interaction(&self) -> &dyn EnvironmentInteraction {
+        &*self.env_interaction
+    }
+
+    /// Mutable reference to the `env <-> species` interaction adapter for between-tick updates.
+    pub fn env_interaction_mut(&mut self) -> &mut dyn EnvironmentInteraction {
+        &mut *self.env_interaction
+    }
+
+    /// Immutable reference to the `species <-> species` interaction adapter.
+    #[must_use]
+    pub fn species_interaction(&self) -> &dyn SpeciesInteraction {
+        &*self.species_interaction
+    }
+
+    /// Mutable reference to the `species <-> species` interaction adapter for between-tick updates.
+    pub fn species_interaction_mut(&mut self) -> &mut dyn SpeciesInteraction {
+        &mut *self.species_interaction
+    }
+
+    /// Immutable reference to the migration policy adapter.
+    #[must_use]
+    pub fn migration(&self) -> &dyn MigrationPolicy {
+        &*self.migration
+    }
+
+    /// Mutable reference to the migration policy adapter for between-tick updates.
+    pub fn migration_mut(&mut self) -> &mut dyn MigrationPolicy {
+        &mut *self.migration
     }
 
     /// Runs one complete simulation tick against `world`:
@@ -516,9 +566,11 @@ impl TickDriver {
             }
         }
 
-        // Clean extinct local demes and publish back -> front.
+        // Clean extinct / sub-floor local demes and publish back -> front.
+        let floor = self.evolution_config.extinction_floor.max(0.0);
         for cell in back_mut.as_mut_slice() {
-            cell.populations.retain(|(_, p)| p.amount.value() > 0.0);
+            cell.populations
+                .retain(|(_, p)| p.amount.value() > 0.0 && p.amount.value() >= floor);
         }
         world.cells.swap();
 
@@ -572,6 +624,24 @@ fn process_chunk(
             let insolation = cell_insolation(lat, lon, orbital, params);
             let neighbors =
                 resolve_neighbors(front, x as usize, y as usize, w_usize, h_usize, topology);
+            let mut nb_biomass = [0.0_f64; 8];
+            for (di, dir) in Direction::ALL.into_iter().enumerate() {
+                let (nx, ny) =
+                    resolve_direction(x as usize, y as usize, dir, w_usize, h_usize, topology);
+                if let Some(nc) = front.get(nx, ny) {
+                    nb_biomass[di] = nc.populations.iter().map(|(_, p)| p.amount.value()).sum();
+                }
+            }
+            let neighbor_biomass = MooreNeighbors {
+                north: &nb_biomass[0],
+                north_east: &nb_biomass[1],
+                east: &nb_biomass[2],
+                south_east: &nb_biomass[3],
+                south: &nb_biomass[4],
+                south_west: &nb_biomass[5],
+                west: &nb_biomass[6],
+                north_west: &nb_biomass[7],
+            };
 
             let ctx = CellContext {
                 x,
@@ -584,6 +654,7 @@ fn process_chunk(
                 insolation,
                 env: &front_cell.env,
                 neighbors,
+                neighbor_biomass,
                 populations: &front_cell.populations,
                 params,
                 gases,
@@ -598,44 +669,173 @@ fn process_chunk(
             // Sync population buffer slots without heap reallocation when sizes match.
             sync_populations(&mut back_cell.populations, &front_cell.populations);
 
-            // Phase 2: pluggable env <-> species interaction + core microevolution.
+            // Phase 2a: evaluate all local species' baseline FitnessEval + MetabolicFlux
+            // into pre-allocated ChunkScratch buffers and sum substrate demands.
+            let n_pops = front_cell.populations.len();
+            if scratch.deme_evals.len() < n_pops {
+                scratch.deme_evals.resize_with(n_pops, DemeEvalScratch::new);
+            }
+            let custom_gas_len = gases.custom_len();
+            if scratch.custom_gas_demands.len() != custom_gas_len {
+                scratch.custom_gas_demands.resize(custom_gas_len, 0.0);
+            }
+            scratch.custom_gas_demands.fill(0.0);
+
+            let mut demand_core = [0.0_f64; 7];
+            let mut demand_om = 0.0_f64;
+
             for (idx, (species_id, front_pop)) in front_cell.populations.iter().enumerate() {
+                let slot = &mut scratch.deme_evals[idx];
                 let Ok(species_def) = registry.get(*species_id) else {
+                    slot.valid = false;
                     back_cell.populations[idx].1.amount = PositiveF64::ZERO;
                     continue;
                 };
+                slot.valid = true;
                 species_def.traits.add_offset_into(
                     &front_pop.trait_mean_offset,
                     trait_schema,
-                    &mut scratch.effective_traits,
+                    &mut slot.effective_traits,
                 );
-
                 let amount = front_pop.amount.value();
-                scratch.fitness_eval.clear();
+                slot.fitness_eval.clear();
                 env_interaction.evaluate_fitness(
                     *species_id,
-                    &scratch.effective_traits,
+                    &slot.effective_traits,
                     amount,
                     &ctx,
-                    &mut scratch.fitness_eval,
+                    &mut slot.fitness_eval,
                 );
 
-                let delta = amount * scratch.fitness_eval.net_per_capita_growth;
-                back_cell.populations[idx].1.amount = PositiveF64::new(amount + delta);
-                scratch
-                    .fitness_eval
+                let flux = &slot.fitness_eval.metabolic_flux;
+                demand_core[0] += (-flux.o2_delta).max(0.0);
+                demand_core[1] += (-flux.co2_delta).max(0.0);
+                demand_core[2] += (-flux.ch4_delta).max(0.0);
+                demand_core[3] += (-flux.h2o_delta).max(0.0);
+                demand_core[4] += (-flux.o3_delta).max(0.0);
+                demand_core[5] += (-flux.n2_delta).max(0.0);
+                demand_core[6] += (-flux.h2_delta).max(0.0);
+                demand_om += (-flux.organic_matter_delta).max(0.0);
+                for &(cid, delta) in &flux.custom_gas_deltas {
+                    if delta < 0.0 && cid.index() < custom_gas_len {
+                        scratch.custom_gas_demands[cid.index()] += -delta;
+                    }
+                }
+            }
+
+            // Compute proportional substrate availability ratios against frozen front state.
+            let ratio_for = |avail: f64, demand: f64| -> f64 {
+                if demand > avail && demand > 0.0 {
+                    (avail / demand).clamp(0.0, 1.0)
+                } else {
+                    1.0
+                }
+            };
+            let ratios_core = [
+                ratio_for(front_cell.env.atmosphere.o2.value(), demand_core[0]),
+                ratio_for(front_cell.env.atmosphere.co2.value(), demand_core[1]),
+                ratio_for(front_cell.env.atmosphere.ch4.value(), demand_core[2]),
+                ratio_for(front_cell.env.atmosphere.h2o.value(), demand_core[3]),
+                ratio_for(front_cell.env.atmosphere.o3.value(), demand_core[4]),
+                ratio_for(front_cell.env.atmosphere.n2.value(), demand_core[5]),
+                ratio_for(front_cell.env.atmosphere.h2.value(), demand_core[6]),
+            ];
+            let ratio_om = ratio_for(front_cell.env.organic_matter.value(), demand_om);
+
+            // Phase 2b: apply scaled fluxes, clamped exponential population integration,
+            // extinction floor pruning, and stride-gated microevolution.
+            let dt_eco = evolution_config.dt_eco.max(0.0);
+            let floor = evolution_config.extinction_floor.max(0.0);
+            let run_micro = evolution_config.enabled
+                && tick.is_multiple_of(evolution_config.microevolution_stride.max(1));
+
+            for (idx, (species_id, front_pop)) in front_cell.populations.iter().enumerate() {
+                let slot = &mut scratch.deme_evals[idx];
+                if !slot.valid {
+                    continue;
+                }
+                let Ok(species_def) = registry.get(*species_id) else {
+                    continue;
+                };
+
+                let mut scale_i = 1.0_f64;
+                {
+                    let flux = &slot.fitness_eval.metabolic_flux;
+                    if flux.o2_delta < 0.0 {
+                        scale_i = scale_i.min(ratios_core[0]);
+                    }
+                    if flux.co2_delta < 0.0 {
+                        scale_i = scale_i.min(ratios_core[1]);
+                    }
+                    if flux.ch4_delta < 0.0 {
+                        scale_i = scale_i.min(ratios_core[2]);
+                    }
+                    if flux.h2o_delta < 0.0 {
+                        scale_i = scale_i.min(ratios_core[3]);
+                    }
+                    if flux.o3_delta < 0.0 {
+                        scale_i = scale_i.min(ratios_core[4]);
+                    }
+                    if flux.n2_delta < 0.0 {
+                        scale_i = scale_i.min(ratios_core[5]);
+                    }
+                    if flux.h2_delta < 0.0 {
+                        scale_i = scale_i.min(ratios_core[6]);
+                    }
+                    if flux.organic_matter_delta < 0.0 {
+                        scale_i = scale_i.min(ratio_om);
+                    }
+                    for &(cid, delta) in &flux.custom_gas_deltas {
+                        if delta < 0.0 && cid.index() < custom_gas_len {
+                            let avail = front_cell
+                                .env
+                                .atmosphere
+                                .get(crate::GasKey::Custom(cid))
+                                .value();
+                            let r = ratio_for(avail, scratch.custom_gas_demands[cid.index()]);
+                            scale_i = scale_i.min(r);
+                        }
+                    }
+                }
+
+                if scale_i < 1.0 {
+                    slot.fitness_eval.metabolic_flux.scale_consumption(scale_i);
+                }
+
+                let amount = front_pop.amount.value();
+                let raw_r = slot.fitness_eval.net_per_capita_growth;
+                let r_scaled = if raw_r > 0.0 { raw_r * scale_i } else { raw_r };
+                let new_amount = amount * (r_scaled * dt_eco).clamp(-2.5, 1.5).exp();
+                back_cell.populations[idx].1.amount = if new_amount < floor {
+                    PositiveF64::ZERO
+                } else {
+                    PositiveF64::new(new_amount)
+                };
+                slot.fitness_eval
                     .metabolic_flux
                     .apply_to(&mut back_cell.env);
 
-                if evolution_config.enabled && amount > 0.0 {
+                if run_micro && amount > 0.0 {
+                    let baseline_fitness = raw_r
+                        + if evolution_config.include_species_interaction_gradient {
+                            species_interaction.evaluate_focal_rate(
+                                idx,
+                                &slot.effective_traits,
+                                &ctx,
+                            )
+                        } else {
+                            0.0
+                        };
                     step_cell_microevolution(
                         *species_id,
+                        idx,
                         &species_def.traits,
                         front_pop,
-                        &scratch.effective_traits,
-                        scratch.fitness_eval.net_per_capita_growth,
+                        &slot.effective_traits,
+                        baseline_fitness,
                         &ctx,
                         env_interaction,
+                        species_interaction,
                         evolution_config,
                         &mut scratch.micro,
                         &mut back_cell.populations[idx].1,
@@ -649,8 +849,12 @@ fn process_chunk(
             for (idx, effect) in scratch.effects.iter().enumerate() {
                 if idx < back_cell.populations.len() {
                     let cur = back_cell.populations[idx].1.amount.value();
-                    back_cell.populations[idx].1.amount =
-                        PositiveF64::new(cur + effect.population_delta);
+                    let next = cur + effect.population_delta;
+                    back_cell.populations[idx].1.amount = if next < floor {
+                        PositiveF64::ZERO
+                    } else {
+                        PositiveF64::new(next)
+                    };
                 }
                 if effect.organic_matter_delta != 0.0 {
                     back_cell.env.organic_matter = PositiveF64::new(
@@ -661,7 +865,7 @@ fn process_chunk(
 
             back_cell
                 .populations
-                .retain(|(_, p)| p.amount.value() > 0.0);
+                .retain(|(_, p)| p.amount.value() > 0.0 && p.amount.value() >= floor);
 
             // Phase 4a: emit migration fluxes from frozen snapshot.
             migration.fluxes(&ctx, &mut scratch.fluxes);

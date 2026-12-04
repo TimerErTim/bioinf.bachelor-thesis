@@ -15,8 +15,8 @@ use pbma_core::model::{
 };
 use pbma_core::ports::Recorder;
 use pbma_core::{
-    CborTraceRecorder, EvolutionConfig, MultiRecorder, PlanetPhysicsConfig, SharedRecorder,
-    TickDriver, Topology, World, WorldBuilder,
+    BranchLengthMode, CborTraceRecorder, EvolutionConfig, MultiRecorder, PlanetPhysicsConfig,
+    SharedRecorder, TickDriver, Topology, World, WorldBuilder,
 };
 use pbma_sim::{
     BiochemicalEnvInteraction, BiomechanicsMigration, EcologicalMetricsRecorder,
@@ -258,9 +258,10 @@ fn capture_goe_grid_tick(world: &World, tick: u64) -> GoeGridTick {
                         .effective_core(&pop.trait_mean_offset, world.trait_schema());
                     richness = richness.saturating_add(1);
                     total_pop += amt;
-                    sum_mth += amt * eff.methanogenesis_effort.clamp(0.0, 1.0);
-                    sum_oph += amt * eff.oxygenic_phototrophy.clamp(0.0, 1.0);
-                    sum_aer += amt * eff.aerobic_respiration.clamp(0.0, 1.0);
+                    let oxr = eff.aerobic_redox.clamp(0.0, 1.0);
+                    sum_mth += amt * eff.chemotrophy_effort.clamp(0.0, 1.0) * (1.0 - oxr);
+                    sum_oph += amt * eff.phototrophy_effort.clamp(0.0, 1.0) * oxr;
+                    sum_aer += amt * eff.heterotrophy_effort.clamp(0.0, 1.0) * oxr;
                     if amt > dom_amt {
                         dom_amt = amt;
                         dom_name = sp.name.clone();
@@ -322,13 +323,16 @@ fn capture_exaptation_grid_tick(world: &World, tick: u64) -> ExaptationGridTick 
                         .traits
                         .effective_core(&pop.trait_mean_offset, world.trait_schema());
                     richness = richness.saturating_add(1);
-                    if eff.oxygenic_phototrophy > eff.aerobic_respiration {
+                    let pht = eff.phototrophy_effort.clamp(0.0, 1.0);
+                    let het = eff.heterotrophy_effort.clamp(0.0, 1.0);
+                    let oxr = eff.aerobic_redox.clamp(0.0, 1.0);
+                    if pht * oxr > het * oxr {
                         flora_pop += amt;
                     } else {
                         hetero_pop += amt;
-                        sum_integ += amt * eff.integument_area;
-                        sum_mass += amt * eff.body_mass;
-                        sum_glide += amt * eff.aerodynamic_glide_factor(air_density, gravity);
+                        sum_integ += amt * eff.surface_exchange;
+                        sum_mass += amt * eff.body_mass_kg();
+                        sum_glide += amt * eff.glide_factor(air_density, gravity);
                         if amt > dom_het_amt {
                             dom_het_amt = amt;
                             dom_het = sp.name.clone();
@@ -372,11 +376,15 @@ fn collect_phylogeny_nodes(world: &World) -> Vec<PhylogenyNodeSummary> {
             extinct_tick: n.extinct_tick,
             cause: format!("{:?}", n.cause),
             dominant_metabolism: dominant_metabolism_label(&n.centroid_traits),
-            centroid_mth: n.centroid_traits.core.methanogenesis_effort,
-            centroid_aph: n.centroid_traits.core.anoxygenic_phototrophy,
-            centroid_oph: n.centroid_traits.core.oxygenic_phototrophy,
-            centroid_oxd: n.centroid_traits.core.oxidative_defense,
-            centroid_aer: n.centroid_traits.core.aerobic_respiration,
+            centroid_mth: n.centroid_traits.core.chemotrophy_effort
+                * (1.0 - n.centroid_traits.core.aerobic_redox),
+            centroid_aph: n.centroid_traits.core.phototrophy_effort
+                * (1.0 - n.centroid_traits.core.aerobic_redox),
+            centroid_oph: n.centroid_traits.core.phototrophy_effort
+                * n.centroid_traits.core.aerobic_redox,
+            centroid_oxd: n.centroid_traits.core.defense_investment,
+            centroid_aer: n.centroid_traits.core.heterotrophy_effort
+                * n.centroid_traits.core.aerobic_redox,
         })
         .collect()
 }
@@ -389,12 +397,13 @@ fn gas_total(gas_totals: &[(String, f64)], sym: &str) -> f64 {
 }
 
 fn dominant_metabolism_label(traits: &TraitVector) -> String {
+    let oxr = traits.core.aerobic_redox.clamp(0.0, 1.0);
     let candidates = [
-        ("Oxygenic", traits.core.oxygenic_phototrophy),
-        ("Anoxygenic", traits.core.anoxygenic_phototrophy),
-        ("Methanogen", traits.core.methanogenesis_effort),
-        ("Aerobic", traits.core.aerobic_respiration),
-        ("Fermenter", traits.core.fermentation_effort),
+        ("Oxygenic", traits.core.phototrophy_effort * oxr),
+        ("Anoxygenic", traits.core.phototrophy_effort * (1.0 - oxr)),
+        ("Methanogen", traits.core.chemotrophy_effort * (1.0 - oxr)),
+        ("Aerobic", traits.core.heterotrophy_effort * oxr),
+        ("Fermenter", traits.core.heterotrophy_effort * (1.0 - oxr)),
         ("Predator", traits.core.predation_effort),
     ];
     candidates
@@ -464,12 +473,11 @@ fn run_goe_emergence(
     let methanogen = TraitVector::default()
         .with(CoreTrait::OptimalTemperatureK.into(), 295.0)
         .with(CoreTrait::TemperatureToleranceK.into(), 12.0)
-        .with(CoreTrait::MethanogenesisEffort.into(), 0.75)
-        .with(CoreTrait::OxygenicPhototrophy.into(), 0.0)
-        .with(CoreTrait::AnoxygenicPhototrophy.into(), 0.0)
-        .with(CoreTrait::OxidativeDefense.into(), 0.05)
-        .with(CoreTrait::UvShielding.into(), 0.25)
-        .with(CoreTrait::BodyMass.into(), 0.25);
+        .with(CoreTrait::ChemotrophyEffort.into(), 0.75)
+        .with(CoreTrait::PhototrophyEffort.into(), 0.0)
+        .with(CoreTrait::AerobicRedox.into(), 0.05)
+        .with(CoreTrait::DefenseInvestment.into(), 0.15)
+        .with(CoreTrait::LogBodyMass.into(), -12.0);
 
     let mut world = WorldBuilder::new(16, 10)
         .topology(Topology::Planetary)
@@ -563,15 +571,16 @@ fn run_goe_emergence(
                     let eff = sp
                         .traits
                         .effective_core(&pop.trait_mean_offset, world.trait_schema());
+                    let oxr = eff.aerobic_redox.clamp(0.0, 1.0);
                     total_w += w;
-                    sum_mth += w * eff.methanogenesis_effort.clamp(0.0, 1.0);
-                    sum_aph += w * eff.anoxygenic_phototrophy.clamp(0.0, 1.0);
-                    let oph = eff.oxygenic_phototrophy.clamp(0.0, 1.0);
+                    sum_mth += w * eff.chemotrophy_effort.clamp(0.0, 1.0) * (1.0 - oxr);
+                    sum_aph += w * eff.phototrophy_effort.clamp(0.0, 1.0) * (1.0 - oxr);
+                    let oph = eff.phototrophy_effort.clamp(0.0, 1.0) * oxr;
                     sum_oph += w * oph;
                     max_oph = max_oph.max(oph);
-                    sum_oxd += w * eff.oxidative_defense.clamp(0.0, 1.0);
-                    sum_aer += w * eff.aerobic_respiration.clamp(0.0, 1.0);
-                    sum_uvs += w * eff.uv_shielding.clamp(0.0, 1.0);
+                    sum_oxd += w * eff.defense_investment.clamp(0.0, 1.0);
+                    sum_aer += w * eff.heterotrophy_effort.clamp(0.0, 1.0) * oxr;
+                    sum_uvs += w * eff.defense_investment.clamp(0.0, 1.0);
                 }
             }
         }
@@ -606,7 +615,11 @@ fn run_goe_emergence(
         });
     }
 
-    cbor.lock().expect("lock cbor").flush().expect("flush cbor");
+    {
+        let mut cbor_guard = cbor.lock().expect("lock cbor");
+        cbor_guard.write_phylogeny().expect("write goe phylogeny");
+        cbor_guard.flush().expect("flush cbor");
+    }
     fs::write(
         out_dir.join("goe_metrics.csv"),
         metrics.lock().expect("lock metrics").to_csv(),
@@ -614,7 +627,9 @@ fn run_goe_emergence(
     .expect("write goe csv");
 
     let phylo_nodes = collect_phylogeny_nodes(&world);
-    let newick = world.phylogeny().to_newick(199);
+    let newick = world
+        .phylogeny()
+        .to_newick(199, BranchLengthMode::ChronogramTicks);
     let pass_snap = GoePassSnapshot {
         width: world.width(),
         height: world.height(),
@@ -628,25 +643,24 @@ fn run_anti_demon(out_dir: &Path) -> Vec<AntiDemonRow> {
     let lean_specialist = TraitVector::default()
         .with(CoreTrait::OptimalTemperatureK.into(), 292.0)
         .with(CoreTrait::TemperatureToleranceK.into(), 10.0)
-        .with(CoreTrait::OxygenicPhototrophy.into(), 0.85)
-        .with(CoreTrait::OxidativeDefense.into(), 0.65)
-        .with(CoreTrait::UvShielding.into(), 0.25)
-        .with(CoreTrait::BodyMass.into(), 0.30);
+        .with(CoreTrait::PhototrophyEffort.into(), 0.85)
+        .with(CoreTrait::AerobicRedox.into(), 0.90)
+        .with(CoreTrait::DefenseInvestment.into(), 0.65)
+        .with(CoreTrait::LogBodyMass.into(), -12.0);
 
     let god_species = TraitVector::default()
         .with(CoreTrait::OptimalTemperatureK.into(), 292.0)
         .with(CoreTrait::TemperatureToleranceK.into(), 45.0)
-        .with(CoreTrait::MethanogenesisEffort.into(), 0.85)
-        .with(CoreTrait::AnoxygenicPhototrophy.into(), 0.85)
-        .with(CoreTrait::OxygenicPhototrophy.into(), 0.85)
-        .with(CoreTrait::FermentationEffort.into(), 0.85)
-        .with(CoreTrait::AerobicRespiration.into(), 0.85)
+        .with(CoreTrait::ChemotrophyEffort.into(), 0.85)
+        .with(CoreTrait::PhototrophyEffort.into(), 0.85)
+        .with(CoreTrait::HeterotrophyEffort.into(), 0.85)
+        .with(CoreTrait::EndothermyEffort.into(), 0.85)
         .with(CoreTrait::PredationEffort.into(), 0.50)
-        .with(CoreTrait::OxidativeDefense.into(), 0.90)
-        .with(CoreTrait::UvShielding.into(), 0.90)
-        .with(CoreTrait::ArmorInvestment.into(), 0.80)
+        .with(CoreTrait::AerobicRedox.into(), 0.90)
+        .with(CoreTrait::DefenseInvestment.into(), 0.90)
+        .with(CoreTrait::SurfaceExchange.into(), 0.80)
         .with(CoreTrait::LocomotorPower.into(), 0.80)
-        .with(CoreTrait::BodyMass.into(), 2.0);
+        .with(CoreTrait::LogBodyMass.into(), 0.3);
 
     let mut world = WorldBuilder::new(8, 6)
         .topology(Topology::Toroidal)
@@ -779,20 +793,24 @@ fn run_prehistoric_exaptation(
                     let eff = sp
                         .traits
                         .effective_core(&pop.trait_mean_offset, world.trait_schema());
-                    if eff.oxygenic_phototrophy > eff.aerobic_respiration {
+                    let pht = eff.phototrophy_effort.clamp(0.0, 1.0);
+                    let het = eff.heterotrophy_effort.clamp(0.0, 1.0);
+                    let oxr = eff.aerobic_redox.clamp(0.0, 1.0);
+                    if pht * oxr > het * oxr {
                         flora_pop += w;
                     } else {
                         hetero_pop += w;
                         if is_highland {
                             highland_hetero += w;
                         }
-                        sum_integ += w * eff.integument_area;
-                        max_integ = max_integ.max(eff.integument_area);
-                        sum_mass += w * eff.body_mass;
-                        min_mass = min_mass.min(eff.body_mass);
-                        sum_armor += w * eff.armor_investment;
+                        let mass_kg = eff.body_mass_kg();
+                        sum_integ += w * eff.surface_exchange;
+                        max_integ = max_integ.max(eff.surface_exchange);
+                        sum_mass += w * mass_kg;
+                        min_mass = min_mass.min(mass_kg);
+                        sum_armor += w * eff.defense_investment;
                         sum_loco += w * eff.locomotor_power;
-                        let glide = eff.aerodynamic_glide_factor(air_density, gravity);
+                        let glide = eff.glide_factor(air_density, gravity);
                         sum_glide += w * glide;
                         max_glide = max_glide.max(glide);
                     }
@@ -820,7 +838,13 @@ fn run_prehistoric_exaptation(
         });
     }
 
-    cbor.lock().expect("lock cbor").flush().expect("flush cbor");
+    {
+        let mut cbor_guard = cbor.lock().expect("lock cbor");
+        cbor_guard
+            .write_phylogeny()
+            .expect("write exaptation phylogeny");
+        cbor_guard.flush().expect("flush cbor");
+    }
     fs::write(
         out_dir.join("prehistoric_exaptation_metrics.csv"),
         metrics.lock().expect("lock metrics").to_csv(),
@@ -878,7 +902,7 @@ fn bench_grid(
             let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
             let mut rec = CborTraceRecorder::new(&mut cbor_buf);
             rec.record(ticks, &world);
-            rec.flush().expect("flush bench cbor");
+            rec.finish().expect("flush bench cbor");
             (elapsed_ms / ticks as f64, cbor_buf)
         }
     };
