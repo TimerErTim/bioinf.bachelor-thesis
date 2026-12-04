@@ -235,6 +235,92 @@ fn anti_god_species_lean_specialist_outcompetes_bloated_darwinian_demon() {
 }
 
 #[test]
+fn anti_demon_ablation_gamma_1_vs_1_75() {
+    let run_gamma = |gamma: f64| -> (f64, f64) {
+        let lean_specialist = TraitVector::default()
+            .with(CoreTrait::OptimalTemperatureK.into(), 292.0)
+            .with(CoreTrait::TemperatureToleranceK.into(), 10.0)
+            .with(CoreTrait::PhototrophyEffort.into(), 0.70)
+            .with(CoreTrait::AerobicRedox.into(), 0.90)
+            .with(CoreTrait::DefenseInvestment.into(), 0.65)
+            .with(CoreTrait::LogBodyMass.into(), -12.0);
+
+        let multi_demon = TraitVector::default()
+            .with(CoreTrait::OptimalTemperatureK.into(), 292.0)
+            .with(CoreTrait::TemperatureToleranceK.into(), 10.0)
+            .with(CoreTrait::ChemotrophyEffort.into(), 0.50)
+            .with(CoreTrait::PhototrophyEffort.into(), 0.60)
+            .with(CoreTrait::HeterotrophyEffort.into(), 0.50)
+            .with(CoreTrait::AerobicRedox.into(), 0.85)
+            .with(CoreTrait::DefenseInvestment.into(), 0.65)
+            .with(CoreTrait::LogBodyMass.into(), -12.0);
+
+        let mut allom = pbma_core::AllometricBaseParams::standard();
+        allom.allocation_convexity_gamma = gamma;
+
+        let mut world = WorldBuilder::new(4, 4)
+            .topology(Topology::Toroidal)
+            .day_length(0)
+            .allometry(allom)
+            .temperature_and_light(292.0, 0.9)
+            .gas(GasKey::N2, 75.0)
+            .gas(GasKey::CO2, 200.0)
+            .gas(GasKey::H2O, 200.0)
+            .gas(GasKey::H2, 200.0)
+            .gas(GasKey::O2, 10.0)
+            .organic_matter(200.0)
+            .seed_species_everywhere(Species::new("lean_specialist", lean_specialist), 20.0)
+            .seed_species_everywhere(Species::new("multi_demon", multi_demon), 20.0)
+            .build()
+            .unwrap();
+
+        let physics = PlanetPhysicsConfig {
+            enabled: false,
+            ..PlanetPhysicsConfig::earth_like()
+        };
+        let metrics = SharedRecorder::new(EcologicalMetricsRecorder::new());
+        let mut driver = TickDriver::new(
+            Box::new(BiochemicalEnvInteraction::standard()),
+            Box::new(EcologicalSpeciesInteraction::standard()),
+            Box::new(BiomechanicsMigration::standard()),
+            Box::new(metrics.clone()),
+        )
+        .with_physics_config(physics)
+        .with_evolution_config(EvolutionConfig::disabled());
+
+        for t in 0..45 {
+            driver.tick(&mut world, t);
+        }
+
+        let guard = metrics.lock().unwrap();
+        let last = guard.rows().last().unwrap();
+        let spec_pop = last
+            .species_populations
+            .iter()
+            .find(|(n, _)| n == "lean_specialist")
+            .map_or(0.0, |(_, v)| *v);
+        let demon_pop = last
+            .species_populations
+            .iter()
+            .find(|(n, _)| n == "multi_demon")
+            .map_or(0.0, |(_, v)| *v);
+        (spec_pop, demon_pop)
+    };
+
+    let (spec_lin, demon_lin) = run_gamma(1.0);
+    let (spec_conv, demon_conv) = run_gamma(1.75);
+
+    assert!(
+        demon_lin > demon_conv * 2.0 && demon_lin > 10.0,
+        "at gamma=1.0 demon ({demon_lin}) must thrive compared to gamma=1.75 ({demon_conv})"
+    );
+    assert!(
+        spec_conv > demon_conv * 5.0,
+        "at gamma=1.75 lean specialist ({spec_conv}) must outcompete multi-pathway demon ({demon_conv}); gamma=1.0 had spec={spec_lin}, demon={demon_lin}"
+    );
+}
+
+#[test]
 fn methanogen_to_cyanobacteria_goe_emergence() {
     // Seed ONLY anaerobic methanogens on an anoxic planetary grid.
     let methanogen = TraitVector::default()
@@ -246,28 +332,33 @@ fn methanogen_to_cyanobacteria_goe_emergence() {
         .with(CoreTrait::DefenseInvestment.into(), 0.15)
         .with(CoreTrait::LogBodyMass.into(), -12.6);
 
-    let mut world = WorldBuilder::new(12, 8)
+    let mut world = WorldBuilder::new(8, 6)
         .topology(Topology::Planetary)
         .day_length(0)
-        .latitudinal_temperature(300.0, 270.0)
+        .latitudinal_temperature(296.0, 268.0)
         .gas(GasKey::N2, 78.0)
-        .gas(GasKey::CO2, 12.0)
-        .gas(GasKey::CH4, 4.0)
+        .gas(GasKey::CO2, 22.0)
+        .gas(GasKey::CH4, 1.8)
         .gas(GasKey::H2O, 8.0)
-        .gas(GasKey::H2, 1.0)
+        .gas(GasKey::H2, 0.5)
         .gas(GasKey::O2, 0.0)
         .gas(GasKey::O3, 0.0)
-        .organic_matter(3.0)
+        .organic_matter(2.0)
         .init_terrain(|x, y, _, _, terrain| {
-            let vent = if (x + y) % 4 == 0 { 0.08 } else { 0.0 };
-            *terrain = TerrainProfile {
-                surface_cover: SurfaceCover::shallow_sea(),
-                unevenness: UnevennessHistogram::uniformly_flat(),
-                mean_elevation_m: -30.0,
-                shelter_cover: 0.2,
-                hydrothermal_h2_flux: vent,
-                hydrothermal_co2_flux: vent * 0.5,
-            };
+            let is_land = (x + y) % 3 == 0;
+            if is_land {
+                *terrain = TerrainProfile::flat_lowland();
+            } else {
+                let vent = if (x + y) % 4 == 0 { 0.03 } else { 0.0 };
+                *terrain = TerrainProfile {
+                    surface_cover: SurfaceCover::shallow_sea(),
+                    unevenness: UnevennessHistogram::uniformly_flat(),
+                    mean_elevation_m: -30.0,
+                    shelter_cover: 0.2,
+                    hydrothermal_h2_flux: vent,
+                    hydrothermal_co2_flux: vent,
+                };
+            }
         })
         .seed_species_everywhere(Species::new("methanogen", methanogen), 20.0)
         .build()
@@ -283,10 +374,17 @@ fn methanogen_to_cyanobacteria_goe_emergence() {
     .with_physics_config(PlanetPhysicsConfig::earth_like())
     .with_evolution_config(EvolutionConfig {
         seed: 42,
+        microevolution_stride: 4,
+        dt_evo: 5.0,
+        selection_rate: 0.32,
+        mutation_variance_rate: 0.020,
+        trait_jump_probability: 0.035,
+        max_live_species: 20,
+        gradient_estimator: pbma_core::GradientEstimator::SpsaPerturbation,
         ..EvolutionConfig::standard()
     });
 
-    for t in 0..460 {
+    for t in 0..1_100 {
         driver.tick(&mut world, t);
     }
 
@@ -303,7 +401,11 @@ fn methanogen_to_cyanobacteria_goe_emergence() {
 
     let o2_end = gas_of(last, "O2");
     let o3_end = gas_of(last, "O3");
-    let ch4_start = gas_of(first, "CH4");
+    let ch4_peak = guard
+        .rows()
+        .iter()
+        .map(|row| gas_of(row, "CH4"))
+        .fold(0.0_f64, f64::max);
     let ch4_end = gas_of(last, "CH4");
 
     let mut max_oph = 0.0_f64;
@@ -345,8 +447,8 @@ fn methanogen_to_cyanobacteria_goe_emergence() {
         last.mean_uv
     );
     assert!(
-        ch4_end <= ch4_start * 1.1,
-        "CH4 should decrease or stabilize under oxidation: {ch4_start} -> {ch4_end}"
+        ch4_end < ch4_peak * 0.85,
+        "CH4 should decrease from its Archean peak under O2 oxidation: peak={ch4_peak} -> end={ch4_end}"
     );
 }
 

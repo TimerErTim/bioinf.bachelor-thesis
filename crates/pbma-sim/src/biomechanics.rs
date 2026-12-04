@@ -1,9 +1,11 @@
 //! Biomechanical and aerodynamic dispersal adapter implementing [`MigrationPolicy`].
 //!
-//! Combines overcrowding emigration pressure and `O2`-gated active locomotion
-//! with `TerrainProfile::traversability()` gating, smoothly unlocked into
+//! Combines overcrowding emigration pressure (scaled by `AllometricBaseParams`),
+//! `O2`-gated active locomotion, `MediumAffinity` habitat matching (`water_cover`
+//! vs. terrestrial terrain), `TerrainProfile::traversability()`, and neighbor
+//! crowding avoidance (`CellContext::neighbor_biomass`), smoothly unlocked into
 //! terrain-bypassing, `WindVector`-coupled dispersal as
-//! `aerodynamic_glide_factor(air_density, gravity)` rises.
+//! `CoreTraits::glide_factor(air_density, gravity)` rises.
 
 use pbma_core::Direction;
 use pbma_core::model::GasKey;
@@ -14,7 +16,7 @@ use pbma_core::ports::{CellContext, Flux, MigrationPolicy};
 pub struct BiomechanicsMigration {
     /// Base emigration fraction of excess crowded biomass.
     pub overcrowding_rate: f64,
-    /// Active dispersal rate scaled by `O2`-gated `locomotor_power`.
+    /// Active dispersal rate scaled by `O2`-gated `locomotor_power` and MTE speed scaling.
     pub active_dispersal_rate: f64,
 }
 
@@ -40,11 +42,14 @@ impl MigrationPolicy for BiomechanicsMigration {
         if cell.populations.is_empty() {
             return;
         }
+        let allom = &cell.params.allometry;
         let o2 = cell.env.gas(GasKey::O2).value();
         let o2_gate = o2 / (o2 + 0.4);
         let air_density = cell.env.pressure.air_density_kg_m3;
         let gravity = cell.params.gravity();
         let src_trav = cell.env.terrain.traversability();
+        let cap = allom.carrying_capacity_energy.max(1.0);
+        let crowd_thresh = 0.42 * cap;
 
         for (species, pop) in cell.populations {
             let amount = pop.amount.value();
@@ -58,14 +63,18 @@ impl MigrationPolicy for BiomechanicsMigration {
                 .traits
                 .effective_core(&pop.trait_mean_offset, cell.trait_schema);
 
-            let thresh = 50.0;
-            let crowd_frac = if amount > thresh {
-                self.overcrowding_rate * ((amount - thresh) / amount)
+            let crowd_frac = if amount > crowd_thresh {
+                self.overcrowding_rate * ((amount - crowd_thresh) / amount)
             } else {
                 0.0
             };
-            let active_frac =
-                self.active_dispersal_rate * eff_core.locomotor_power.clamp(0.0, 1.0) * o2_gate;
+
+            let speed_raw = allom.dispersal_speed_factor(eff_core.log_body_mass);
+            let speed_scale = (0.8 + 0.14 * speed_raw.ln().max(0.0)).clamp(0.5, 2.5);
+            let active_frac = self.active_dispersal_rate
+                * speed_scale
+                * eff_core.locomotor_power.clamp(0.0, 1.0)
+                * (0.25 + 0.75 * o2_gate);
 
             let glide = eff_core.glide_factor(air_density, gravity);
             let total_departing = (amount * (crowd_frac + active_frac).clamp(0.0, 0.75))
@@ -75,15 +84,32 @@ impl MigrationPolicy for BiomechanicsMigration {
                 continue;
             }
 
+            let terr_aff = eff_core.medium_affinity.clamp(-1.0, 1.0);
+            let aquatic_pref = (-terr_aff).clamp(0.0, 1.0);
+            let land_pref = terr_aff.clamp(0.0, 1.0);
+            let macro_gate = 1.0 / (1.0 + (-(eff_core.log_body_mass + 6.0) / 0.8).exp());
+
             let mut weights = [0.0_f64; 8];
             let mut weight_sum = 0.0_f64;
             for (idx, (dir, base_w, neighbor)) in cell.neighbors.iter_weighted().enumerate() {
                 let dst_trav = neighbor.terrain.traversability();
                 let ground_trav = (src_trav * dst_trav).sqrt();
                 let eff_trav = ground_trav + glide * (1.0 - ground_trav);
+
+                let dst_water = (neighbor.terrain.surface_cover.deep_water
+                    + neighbor.terrain.surface_cover.shallow_water)
+                    .clamp(0.0, 1.0);
+                let dst_land = 1.0 - dst_water;
+                let habitat_match =
+                    1.0 - 0.65 * macro_gate * (aquatic_pref * dst_land + land_pref * dst_water);
+
+                let nb_mass = cell.neighbor_biomass.get(dir).max(0.0);
+                let crowd_avoid = 1.0 / (1.0 + 0.5 * (nb_mass / cap));
+
                 let wind_align = cell.env.wind.projection_along(dir) / 8.0;
                 let wind_bias = (1.0 + 2.5 * glide * wind_align).max(0.05);
-                let w = base_w * eff_trav * wind_bias;
+
+                let w = base_w * eff_trav * habitat_match.max(0.1) * crowd_avoid * wind_bias;
                 weights[idx] = w;
                 weight_sum += w;
             }

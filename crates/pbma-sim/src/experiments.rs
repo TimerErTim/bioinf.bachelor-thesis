@@ -409,7 +409,7 @@ pub fn prehistoric_exaptation_world(
 }
 
 /// Constructs an oxygenated rugged highland/archipelago world for studying
-/// thermal insulation exaptation (`integument_area`), aerodynamic wind-coupled
+/// thermal insulation exaptation (`surface_exchange`), aerodynamic wind-coupled
 /// dispersal, and allometric predator-prey coevolution.
 ///
 /// # Errors
@@ -514,6 +514,154 @@ pub fn rugged_radiation_world(
     let physics = PlanetPhysicsConfig::earth_like();
     let evolution = EvolutionConfig {
         seed,
+        ..EvolutionConfig::standard()
+    };
+    Ok((world, physics, evolution))
+}
+
+/// Constructs a 5,000-tick deep-time evolutionary biosphere world starting with
+/// anoxic Archean oceans, hydrothermal shelves, closed silicate weathering
+/// (`weathering_enabled = true`), and continental/highland terrain with wind.
+///
+/// Seeded exclusively with primitive anaerobic microbes (`log_body_mass = -13.0`,
+/// `medium_affinity = -0.95`), calibrated with `microevolution_stride = 4` so a
+/// single continuous run spans GOE oxygenation, aquatic macrofauna expansion,
+/// terrestrial colonization, and small endothermic gliders/fliers without
+/// climate runaway.
+///
+/// # Errors
+/// Returns [`pbma_core::Error`] if dimensions are zero or parameters fail validation.
+pub fn deep_time_biosphere_world(
+    width: u32,
+    height: u32,
+    seed: u64,
+) -> Result<(World, PlanetPhysicsConfig, EvolutionConfig)> {
+    let archean_microbe = TraitVector::default()
+        .with(CoreTrait::LogBodyMass.into(), -13.0)
+        .with(CoreTrait::OptimalTemperatureK.into(), 294.0)
+        .with(CoreTrait::TemperatureToleranceK.into(), 12.0)
+        .with(CoreTrait::ChemotrophyEffort.into(), 0.72)
+        .with(CoreTrait::PhototrophyEffort.into(), 0.0)
+        .with(CoreTrait::HeterotrophyEffort.into(), 0.0)
+        .with(CoreTrait::AerobicRedox.into(), 0.05)
+        .with(CoreTrait::DefenseInvestment.into(), 0.15)
+        .with(CoreTrait::MediumAffinity.into(), -0.95);
+
+    let world = WorldBuilder::new(width, height)
+        .topology(Topology::Planetary)
+        .day_length(0)
+        .latitudinal_temperature(302.0, 260.0)
+        .gas(GasKey::N2, 78.0)
+        .gas(GasKey::CO2, 22.0)
+        .gas(GasKey::CH4, 3.5)
+        .gas(GasKey::H2O, 6.0)
+        .gas(GasKey::H2, 1.2)
+        .gas(GasKey::O2, 0.0)
+        .gas(GasKey::O3, 0.0)
+        .organic_matter(10.0)
+        .init_terrain(|x, y, w, h, terrain| {
+            let fx = f64::from(x) / f64::from(w.max(1));
+            let fy = f64::from(y) / f64::from(h.max(1));
+            let ridge = ((fx * std::f64::consts::TAU * 2.0).sin() * 0.5 + 0.5)
+                * ((fy * std::f64::consts::PI).sin());
+            if ridge > 0.72 {
+                *terrain = TerrainProfile {
+                    surface_cover: SurfaceCover {
+                        deep_water: 0.0,
+                        shallow_water: 0.0,
+                        lowland: 0.25,
+                        highland: 0.50,
+                        alpine: 0.25,
+                    },
+                    unevenness: UnevennessHistogram {
+                        flat: 0.10,
+                        rolling: 0.25,
+                        rugged: 0.40,
+                        steep: 0.25,
+                    },
+                    mean_elevation_m: 1650.0 * ridge,
+                    shelter_cover: 0.42,
+                    hydrothermal_h2_flux: 0.0,
+                    hydrothermal_co2_flux: 0.08,
+                };
+            } else if ridge > 0.52 {
+                *terrain = TerrainProfile {
+                    surface_cover: SurfaceCover {
+                        deep_water: 0.0,
+                        shallow_water: 0.25,
+                        lowland: 0.65,
+                        highland: 0.10,
+                        alpine: 0.0,
+                    },
+                    unevenness: UnevennessHistogram {
+                        flat: 0.55,
+                        rolling: 0.30,
+                        rugged: 0.10,
+                        steep: 0.05,
+                    },
+                    mean_elevation_m: 180.0 * ridge,
+                    shelter_cover: 0.28,
+                    hydrothermal_h2_flux: 0.0,
+                    hydrothermal_co2_flux: 0.08,
+                };
+            } else if ridge > 0.26 {
+                let vent = if (x + y).is_multiple_of(4) {
+                    0.10
+                } else {
+                    0.03
+                };
+                *terrain = TerrainProfile {
+                    surface_cover: SurfaceCover::shallow_sea(),
+                    unevenness: UnevennessHistogram::uniformly_flat(),
+                    mean_elevation_m: -40.0,
+                    shelter_cover: 0.20,
+                    hydrothermal_h2_flux: vent,
+                    hydrothermal_co2_flux: 0.14,
+                };
+            } else {
+                *terrain = TerrainProfile {
+                    surface_cover: SurfaceCover::deep_ocean(),
+                    unevenness: UnevennessHistogram::uniformly_flat(),
+                    mean_elevation_m: -2200.0,
+                    shelter_cover: 0.10,
+                    hydrothermal_h2_flux: 0.05,
+                    hydrothermal_co2_flux: 0.10,
+                };
+            }
+        })
+        .init_env(|x, _, w, _, _, _, env| {
+            let fx = f64::from(x) / f64::from(w.max(1));
+            let grad = 2.0 * (fx * std::f64::consts::TAU).sin().max(0.0);
+            env.set_gas(GasKey::N2, PositiveF64::new(78.0 + grad));
+        })
+        .seed_species(
+            Species::new("archean_microbe", archean_microbe),
+            |_, y, _, h| {
+                let fy = f64::from(y) / f64::from(h.max(1));
+                if (0.15..0.85).contains(&fy) {
+                    22.0
+                } else {
+                    6.0
+                }
+            },
+        )
+        .build()?;
+
+    let physics = PlanetPhysicsConfig {
+        weathering_enabled: true,
+        silicate_weathering_rate: 0.00145,
+        ..PlanetPhysicsConfig::earth_like()
+    };
+    let evolution = EvolutionConfig {
+        seed,
+        dt_evo: 5.0,
+        microevolution_stride: 4,
+        trait_jump_probability: 0.035,
+        mutation_variance_rate: 0.020,
+        selection_rate: 0.32,
+        speciation_threshold: 0.85,
+        max_live_species: 28,
+        gradient_estimator: pbma_core::GradientEstimator::SpsaPerturbation,
         ..EvolutionConfig::standard()
     };
     Ok((world, physics, evolution))

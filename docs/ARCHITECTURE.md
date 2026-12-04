@@ -18,12 +18,17 @@ crates/
                env <-> env physics, micro/macroevolution (FD & SPSA),
                distance-based PhylogeneticTree (NJ/UPGMA, Hellinger/W2),
                SpeciesRegistry, World, TickDriver, strided CBOR v3 traces, ports
-  pbma-sim     experimental adapters: BiochemicalEnvInteraction,
-               EcologicalSpeciesInteraction, BiomechanicsMigration,
-               experiments (early_earth_goe_world, rugged_radiation_world, ...),
+  pbma-sim     experimental adapters: MTE-derived BiochemicalEnvInteraction,
+               EcologicalSpeciesInteraction (with evaluate_focal_rate),
+               BiomechanicsMigration, post-hoc FunctionalGuildClassifier
+               (analysis), non-DL Predictability-Reward RL suite (rl::{
+               predictor, conservation, bilinear, rff_ac, tile_q}),
+               scenarios (early_earth_goe_world, rugged_radiation_world,
+               deep_time_biosphere_world, ...), streaming
                EcologicalMetricsRecorder, SplitMixRng
 runnables/
-  pbma-cli     headless runner: scenario/config -> tick loop -> CSV/CBOR
+  pbma-cli     headless runner: scenario/config (--scenario deep-time,
+               --stride <N>) -> tick loop -> CSV/CBOR
   pbma-gui     offline replay inspector consuming pbma-core TRACE_FORMAT_VERSION = 3
 ```
 
@@ -34,7 +39,7 @@ Dependency direction (hexagonal / ports & adapters):
 ```mermaid
 flowchart LR
     core["pbma-core (kernel + physics + evolution + phylogeny + ports)"]
-    sim["pbma-sim (biochemistry + ecology + biomechanics + scenarios)"]
+    sim["pbma-sim (MTE adapters + analysis + rl + scenarios)"]
     cli[pbma-cli]
     gui[pbma-gui]
     cli --> core

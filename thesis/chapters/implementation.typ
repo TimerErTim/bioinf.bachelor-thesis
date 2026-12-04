@@ -26,17 +26,21 @@ The workspace consists of two library crates and two runnable binaries:
   micro- and macroevolution engine (`evolution`), the fluent `WorldBuilder`, the
   `TickDriver`, strided version-3 CBOR trace serialization (`snapshot`), and
   the pluggable port traits (`ports`).
-- `pbma-sim`: concrete experimental adapters implementing the kernel ports:
-  `BiochemicalEnvInteraction` (`EnvironmentInteraction`),
+- `pbma-sim`: concrete experimental and learning adapters implementing the
+  kernel ports: `BiochemicalEnvInteraction` (`EnvironmentInteraction`),
   `EcologicalSpeciesInteraction` (`SpeciesInteraction`), `BiomechanicsMigration`
-  (`MigrationPolicy`), `EcologicalMetricsRecorder` and `VecRecorder`
-  (`Recorder`), `SplitMixRng` (`Rng`), and preconfigured scenario builders
-  (`early_earth_goe_world`, `rugged_radiation_world`).
+  (`MigrationPolicy`), post-hoc `FunctionalGuildClassifier` (`analysis`), the
+  non-deep-learning Predictability-Reward RL suite (`rl::{conservation,
+  predictor, bilinear, rff_ac, tile_q}`), `EcologicalMetricsRecorder` and
+  `VecRecorder` (`Recorder`), `SplitMixRng` (`Rng`), and preconfigured scenario
+  builders (`early_earth_goe_world`, `rugged_radiation_world`,
+  `deep_time_biosphere_world`).
 - `runnables/pbma-cli` and `runnables/pbma-gui`: binaries that wire concrete
   adapters to `TickDriver` or inspect recorded traces. `pbma-cli` runs headless
-  simulations and outputs CSV metrics and optional CBOR traces via
-  `MultiRecorder`, while `pbma-gui` replays `pbma-core::snapshot` CBOR traces
-  (`TRACE_FORMAT_VERSION = 3`) with zero simulation logic in the interface.
+  simulations (`--scenario`, `--stride <N>`) and outputs CSV metrics and
+  optional strided CBOR traces via `MultiRecorder`, while `pbma-gui` replays
+  `pbma-core::snapshot` CBOR traces (`TRACE_FORMAT_VERSION = 3`) with zero
+  simulation logic in the interface.
 
 An earlier standalone prototype crate (`crates/pbma-laya`) is explicitly
 excluded from the workspace `Cargo.toml` (`exclude = ["crates/pbma-laya"]`)
@@ -212,30 +216,52 @@ allocations after warm-up. Random numbers in `step_cell_microevolution` and
 via a stack-allocated SplitMix64 generator (`CellRng`), guaranteeing
 bit-identical results between sequential and `rayon` parallel execution.
 
-== Pluggable adapters and anti-demon trade-offs
+== Pluggable MTE adapters and non-deep-learning RL controllers
 
-In `pbma-sim`, concrete adapters model ecological mechanisms without hardcoding
-high-level species labels:
+In `pbma-sim`, both mechanistic MTE-derived adapters and rule-free adaptive RL
+controllers implement the kernel ports cleanly without hardcoding discrete
+species labels:
 
-- `BiochemicalEnvInteraction` maps the universal metabolic axes
-  (`chemotrophy_effort`, `phototrophy_effort`, `heterotrophy_effort`,
-  `aerobic_redox`) to local substrates (`CO2`, `H2`, `H2O`, `O2`,
-  `organic_matter`, `light`) while enforcing anti-demon constraints: superlinear
-  proteome maintenance cost (`proteome_cost` with $gamma = 1.75$),
-  Huey--Slatkin thermal efficiency buffered by `surface_exchange`,
-  stoichiometric substrate caps with detritus return to `organic_matter`,
-  intracellular ROS stress requiring `defense_investment`, and allometric
-  body-mass scaling ($M^(-0.25)$) with $upright("O")_2$-gated `locomotor_power`.
-- `EcologicalSpeciesInteraction` models niche-overlap competition and
-  allometric predation (governed by `log_body_mass`, `predation_effort`,
-  `defense_investment`, `locomotor_power`, and terrain `shelter_cover`) and
-  implements `evaluate_focal_rate` so selection gradients reflect predation risk
-  and competition, recycling unassimilated prey biomass to `organic_matter`.
-- `BiomechanicsMigration` drives dispersal from crowding (observing
-  `CellContext::neighbor_biomass`) and active locomotion across Moore directions,
-  gated by `TerrainProfile::traversability()` and transitioning to
-  `WindVector`-coupled aerial dispersal as `CoreTraits::glide_factor`
-  increases with `surface_exchange` and `medium_affinity`.
+- `BiochemicalEnvInteraction` derives kinetic rates, mass-specific scaling
+  (`mass_specific_rate`), thermal inertia (`thermal_inertia_factor`), and
+  allocation convexity (`allocation_convexity_gamma`) from
+  `GlobalParams::allometry`. It applies Tier 1 biophysical threshold gating across
+  the 13-axis manifold: `O2`-gated internal oxygen transport above
+  `log_body_mass > -6.0`, terrestrial UV exposure and gravitational support costs
+  when `medium_affinity > 0.0`, `endothermy_effort` cold buffering at basal
+  metabolic cost, smooth redox bridging across anoxygenic/oxygenic phototrophy
+  and anaerobic/aerobic heterotrophy, convex `proteome_cost`, and strictly
+  conservative mortality-only detritus return to `organic_matter`.
+- `EcologicalSpeciesInteraction` caches per-cell effective `CoreTraits` on the
+  stack, exploits distance symmetry (`d(i, j) == d(j, i)`) for niche-overlap
+  competition, computes MTE allometric predation using `optimal_prey_log_mass`,
+  `trophic_assimilation_eta`, `medium_affinity` overlap, `defense_investment`,
+  and terrain `shelter_cover`, and overrides `evaluate_focal_rate` with zero heap
+  allocations so Lande/Fisher selection includes predation and competition.
+- `BiomechanicsMigration` combines `MediumAffinity` habitat matching,
+  `dispersal_speed_factor`, `locomotor_power`, and `CellContext::neighbor_biomass`
+  crowding avoidance across Moore directions, smoothly shifting to
+  `WindVector`-coupled aerial dispersal as `CoreTraits::glide_factor` rises.
+- *Post-hoc analysis and `deep_time_biosphere_world`:* `FunctionalGuildClassifier`
+  (`analysis`) maps continuous traits purely post-hoc into seven `FunctionalGuild`
+  categories (`AnaerobicChemotroph` through `EndothermicFlier`). A single
+  5,000-tick `deep_time_biosphere_world` simulation seeded solely with anaerobic
+  microbes traverses GOE oxygenation, aquatic macrofauna radiation, terrestrial
+  colonization, and endothermic gliders/fliers while silicate weathering
+  prevents climate runaway.
+- *Predictability-Reward RL suite (`pbma-sim::rl`):* `UnlabeledStateEncoder` maps
+  arbitrary trait vectors (including `custom_only` dimensions $D in \{4, 8, 16\}$)
+  into bounded `[-1, 1]` slices without reading trait keys, paired with
+  `ThermodynamicFloor` energy and trophic-transfer ($eta <= 0.35$) safeguards.
+  `OnlineRlsPredictor` maintains zero-allocation Sherman--Morrison forward
+  predictions of peer biomass deltas alongside Welford marginal variance to
+  score `RewardMode` (`RawPredictability`, `SurvivalOnly`, and
+  `PredictiveInformation`). Three pure-Rust controllers implement the kernel
+  ports: `BilinearNesAdapter` (symmetric + skew-antisymmetric pairwise matrix
+  trained via antithetic `train_episode_nes`), `RffActorCriticAdapter`
+  (64-feature Random Fourier Feature linear-Gaussian Actor--Critic), and
+  `TileCodedQAdapter` (overlapping CMAC tile-coded Q-learning over four
+  unlabeled pairwise geometric invariants).
 
 == Telemetry and verification
 
@@ -243,10 +269,11 @@ high-level species labels:
 multiple recorders wrapped in `SharedRecorder`, such as
 `EcologicalMetricsRecorder` ($alpha$, $beta$ @src:whittaker-alpha-beta-diversity,
 $gamma$, Shannon @src:shannon-1948, Gini--Simpson @src:simpson-1949, lineage
-counts, wind/pressure/gas summaries) and `CborTraceRecorder`
-(`TRACE_FORMAT_VERSION = 3`, @src:cbor-rfc8949). Version-3 traces support
-configurable tick strides (`CborTraceRecorder::with_stride`) and separate
-phylogenetic history (`LineageSnapshot` carrying `current_traits`,
+counts, wind/pressure/gas summaries, and $O(1)$-memory streaming via
+`with_csv_writer`) and `CborTraceRecorder` (`TRACE_FORMAT_VERSION = 3`,
+@src:cbor-rfc8949). Version-3 traces support configurable tick strides
+(`CborTraceRecorder::with_stride`, exposed as `--stride <N>` in `pbma-cli`) and
+separate phylogenetic history (`LineageSnapshot` carrying `current_traits`,
 `current_variance`, and `cumulative_phenotypic_path`) into a single terminal
 `TraceFrame::Phylogeny` frame written on `finish()` rather than repeating
 every lineage on every tick. Unit and integration tests verify gas mass
@@ -254,5 +281,6 @@ conservation across all topologies under diffusion and wind advection, exact
 Gaussian-mixture gene flow variance, anti-demon proteome and ROS valley
 trade-offs, proportional substrate sharing, silicate weathering and $upright("H")_2$
 escape, `SpsaPerturbation` and predation-driven defense selection, NJ/UPGMA
-phylogenetic distance metrics, strided CBOR v3 roundtrips, and bit-identical
-traces across sequential and `rayon` parallel runs.
+phylogenetic distance metrics, strided CBOR v3 roundtrips, non-DL RL training on
+unlabeled $D in \{4, 8, 16\}$ traits, and bit-identical traces across sequential
+and `rayon` parallel runs.

@@ -1,7 +1,9 @@
 //! In-memory and ecological insight metrics recorders.
 
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
+use std::fs::File;
+use std::io::{self, BufWriter, Write as _};
+use std::sync::{Arc, Mutex};
 
 use pbma_core::World;
 use pbma_core::ports::Recorder;
@@ -97,20 +99,103 @@ pub struct EcologicalTickMetrics {
     pub gas_totals: Vec<(String, f64)>,
 }
 
+const CSV_HEADER: &str = "tick,total_population,total_gas_mass,total_organic_matter,gamma_diversity,total_lineages,alpha_diversity_occupied,alpha_diversity_world,beta_diversity,shannon_diversity,simpson_diversity,occupied_cells,total_cells,occupancy_fraction,mean_temperature_k,min_temperature_k,max_temperature_k,mean_light,mean_uv,mean_pressure_pa,mean_wind_speed_ms\n";
+
+fn write_csv_row(out: &mut impl std::fmt::Write, r: &EcologicalTickMetrics) {
+    let _ = writeln!(
+        out,
+        "{},{:.6},{:.6},{:.6},{},{},{:.6},{:.6},{:.6},{:.6},{:.6},{},{},{:.6},{:.4},{:.4},{:.4},{:.6},{:.6},{:.2},{:.4}",
+        r.tick,
+        r.total_population,
+        r.total_gas_mass,
+        r.total_organic_matter,
+        r.gamma_diversity,
+        r.total_lineages,
+        r.alpha_diversity_occupied,
+        r.alpha_diversity_world,
+        r.beta_diversity,
+        r.shannon_diversity,
+        r.simpson_diversity,
+        r.occupied_cells,
+        r.total_cells,
+        r.occupancy_fraction,
+        r.mean_temperature_k,
+        r.min_temperature_k,
+        r.max_temperature_k,
+        r.mean_light,
+        r.mean_uv,
+        r.mean_pressure_pa,
+        r.mean_wind_speed_ms,
+    );
+}
+
 /// [`Recorder`] capturing [`EcologicalTickMetrics`] every tick for thesis evaluation.
-#[derive(Debug, Default, Clone)]
+///
+/// Supports either in-memory collection ([`Self::new`]) or $O(1)$-RAM streaming
+/// CSV emission ([`Self::with_csv_writer`]).
+#[derive(Debug, Clone)]
 pub struct EcologicalMetricsRecorder {
     rows: Vec<EcologicalTickMetrics>,
+    csv_writer: Option<Arc<Mutex<BufWriter<File>>>>,
+    store_rows: bool,
+    scratch_line: String,
+    last_io_error: Option<String>,
+}
+
+impl Default for EcologicalMetricsRecorder {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl EcologicalMetricsRecorder {
-    /// Creates an empty insight metrics recorder.
+    /// Creates an empty in-memory insight metrics recorder.
     #[must_use]
     pub fn new() -> Self {
-        Self { rows: Vec::new() }
+        Self {
+            rows: Vec::new(),
+            csv_writer: None,
+            store_rows: true,
+            scratch_line: String::new(),
+            last_io_error: None,
+        }
     }
 
-    /// Returns all recorded per-tick metrics.
+    /// Creates a streaming CSV recorder operating in $O(1)$ memory over long
+    /// horizons (`5,000`--`100,000` ticks) without retaining per-tick rows in RAM.
+    ///
+    /// # Errors
+    /// Returns [`io::Error`] if writing the CSV header fails.
+    pub fn with_csv_writer(file: File) -> io::Result<Self> {
+        let mut writer = BufWriter::new(file);
+        writer.write_all(CSV_HEADER.as_bytes())?;
+        Ok(Self {
+            rows: Vec::new(),
+            csv_writer: Some(Arc::new(Mutex::new(writer))),
+            store_rows: false,
+            scratch_line: String::with_capacity(256),
+            last_io_error: None,
+        })
+    }
+
+    /// Flushes any buffered streaming CSV output and reports any write error.
+    ///
+    /// # Errors
+    /// Returns [`io::Error`] if writing or flushing the CSV stream failed.
+    pub fn flush_csv(&mut self) -> io::Result<()> {
+        if let Some(err) = &self.last_io_error {
+            return Err(io::Error::other(err.clone()));
+        }
+        if let Some(writer) = &self.csv_writer {
+            let mut guard = writer
+                .lock()
+                .map_err(|_| io::Error::other("csv writer mutex poisoned"))?;
+            guard.flush()?;
+        }
+        Ok(())
+    }
+
+    /// Returns all recorded per-tick metrics (empty in streaming-only mode).
     #[must_use]
     pub fn rows(&self) -> &[EcologicalTickMetrics] {
         &self.rows
@@ -125,35 +210,9 @@ impl EcologicalMetricsRecorder {
     /// Formats scalar summary columns as CSV.
     #[must_use]
     pub fn to_csv(&self) -> String {
-        let mut out = String::from(
-            "tick,total_population,total_gas_mass,total_organic_matter,gamma_diversity,total_lineages,alpha_diversity_occupied,alpha_diversity_world,beta_diversity,shannon_diversity,simpson_diversity,occupied_cells,total_cells,occupancy_fraction,mean_temperature_k,min_temperature_k,max_temperature_k,mean_light,mean_uv,mean_pressure_pa,mean_wind_speed_ms\n",
-        );
+        let mut out = String::from(CSV_HEADER);
         for r in &self.rows {
-            let _ = writeln!(
-                out,
-                "{},{:.6},{:.6},{:.6},{},{},{:.6},{:.6},{:.6},{:.6},{:.6},{},{},{:.6},{:.4},{:.4},{:.4},{:.6},{:.6},{:.2},{:.4}",
-                r.tick,
-                r.total_population,
-                r.total_gas_mass,
-                r.total_organic_matter,
-                r.gamma_diversity,
-                r.total_lineages,
-                r.alpha_diversity_occupied,
-                r.alpha_diversity_world,
-                r.beta_diversity,
-                r.shannon_diversity,
-                r.simpson_diversity,
-                r.occupied_cells,
-                r.total_cells,
-                r.occupancy_fraction,
-                r.mean_temperature_k,
-                r.min_temperature_k,
-                r.max_temperature_k,
-                r.mean_light,
-                r.mean_uv,
-                r.mean_pressure_pa,
-                r.mean_wind_speed_ms,
-            );
+            write_csv_row(&mut out, r);
         }
         out
     }
@@ -263,7 +322,7 @@ impl Recorder for EcologicalMetricsRecorder {
             .map(|(i, (_, def))| (def.symbol.clone(), gas_sums[i]))
             .collect();
 
-        self.rows.push(EcologicalTickMetrics {
+        let row = EcologicalTickMetrics {
             tick,
             total_population,
             total_gas_mass,
@@ -291,7 +350,27 @@ impl Recorder for EcologicalMetricsRecorder {
             mean_wind_speed_ms: wind_sum / denom,
             species_populations: species_totals.into_iter().collect(),
             gas_totals,
-        });
+        };
+
+        if let Some(writer) = &self.csv_writer
+            && self.last_io_error.is_none()
+        {
+            self.scratch_line.clear();
+            write_csv_row(&mut self.scratch_line, &row);
+            match writer.lock() {
+                Ok(mut guard) => {
+                    if let Err(err) = guard.write_all(self.scratch_line.as_bytes()) {
+                        self.last_io_error = Some(err.to_string());
+                    }
+                }
+                Err(_) => {
+                    self.last_io_error = Some("csv writer mutex poisoned".to_owned());
+                }
+            }
+        }
+        if self.store_rows {
+            self.rows.push(row);
+        }
     }
 }
 
