@@ -62,8 +62,9 @@
   let top-pad = 28pt
   let bot-pad = 24pt
   let left-pad = 86pt
-  let right-pad = 128pt
-  let row-h = 12.5pt
+  let right-pad = 132pt
+  let row-h = calc.min(12.5pt, calc.max(6.8pt, 360pt / calc.max(n-leaves, 8)))
+  let lbl-size = if row-h < 9pt { 5.4pt } else { 6.4pt }
   let height = top-pad + bot-pad + calc.max(n-leaves, 8) * row-h
   let pw = width - left-pad - right-pad
   let ph = height - top-pad - bot-pad
@@ -99,8 +100,9 @@
       ]]],
     )
 
-    // Vertical time ticks
-    #for tm in (0, 40, 80, 120, 160, 199) {
+    // Vertical time ticks (computed dynamically from max_tick)
+    #for i in range(6) {
+      let tm = calc.round((i / 5.0) * max-tick, digits: 0)
       let tx = mx(tm)
       place(
         top + left,
@@ -150,13 +152,13 @@
         place(
           top + left,
           dx: xe + 2pt,
-          dy: ny - 4.5pt,
+          dy: ny - 4pt,
           box(
             fill: rgb(255, 255, 255, 232),
-            inset: (x: 2pt, y: 0.5pt),
+            inset: (x: 2pt, y: 0.3pt),
             radius: 2pt,
             text(
-              size: 6.3pt,
+              size: lbl-size,
               weight: "bold",
               fill: pal-vermilion,
             )[x (t=#n.extinct_tick)],
@@ -165,15 +167,15 @@
       } else if ch.len() == 0 or n.parent_raw == none {
         place(
           top + left,
-          dx: xe - 2pt,
-          dy: ny - 2pt,
-          circle(radius: 2pt, fill: col),
+          dx: xe - 1.8pt,
+          dy: ny - 1.8pt,
+          circle(radius: 1.8pt, fill: col),
         )
         place(
           top + left,
           dx: xe + 4pt,
-          dy: ny - 4pt,
-          text(size: 6.4pt, fill: pal-dark)[
+          dy: ny - 3.5pt,
+          text(size: lbl-size, fill: pal-dark)[
             #n.name (oph=#calc.round(n.centroid_oph, digits: 2), aer=#calc.round(n.centroid_aer, digits: 2))
           ],
         )

@@ -44,10 +44,10 @@
       card(
         "pbma-sim (Pluggable Adapters)",
         (
-          "BiochemicalEnvInteraction (env <-> species + trade-offs)",
-          "EcologicalSpeciesInteraction (species <-> species, MARL hook)",
+          "BiochemicalEnvInteraction (MTE + Tier-1 gating)",
+          "EcologicalSpeciesInteraction + Non-DL RL (Bilinear/RFF/Tile-Q)",
           "BiomechanicsMigration (terrain + aerodynamic wind lift)",
-          "EcologicalMetricsRecorder & evaluation scenarios",
+          "FunctionalGuildClassifier, streaming CSV & scenarios",
         ),
         rgb("#ECFDF5"),
         pal-green,
@@ -63,7 +63,7 @@
     )[
       #align(center)[
         #text(size: 8.2pt, weight: "bold", fill: pal-dark)[
-          TickDriver::tick Execution Order (Double-Buffered 64x64 Chunks, Bit-Identical Sequential / rayon)
+          TickDriver::tick Execution Order (Double-Buffered 16x16 Chunks, Bit-Identical Sequential / rayon)
         ]
       ]
       #v(5pt)
@@ -93,7 +93,7 @@
         align(center)[#text(size: 8pt, fill: pal-dark)[#sym.arrow.r]],
         step-box("5", "Macroevo", [Swap + splits \ & HGT], pal-blue),
         align(center)[#text(size: 8pt, fill: pal-dark)[#sym.arrow.r]],
-        step-box("6", "Telemetry", [CSV + \ CBOR v2], pal-purple),
+        step-box("6", "Telemetry", [CSV + \ CBOR v3], pal-purple),
       )
       #v(4pt)
       #align(center)[
